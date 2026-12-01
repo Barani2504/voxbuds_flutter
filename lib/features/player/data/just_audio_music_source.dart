@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/services.dart';
@@ -14,14 +15,15 @@ import 'package:voxbuds/features/player/domain/music_source.dart';
 /// native audio platform channels are unavailable (such as headless widget tests).
 class JustAudioMusicSource implements MusicSource {
   /// Creates a [JustAudioMusicSource].
-  JustAudioMusicSource({
-    required CatalogRepository catalog,
+  new({
+    required this.catalog,
     this.enablePlatformAudio = true,
     this.onRemoteSkipNext,
     this.onRemoteSkipPrevious,
-  }) : _catalog = catalog;
+  });
 
-  final CatalogRepository _catalog;
+  /// Catalog repository providing artist & album metadata for MediaSession cards.
+  final CatalogRepository catalog;
 
   /// Whether to attempt initializing native Android `audio_service` / `just_audio`.
   final bool enablePlatformAudio;
@@ -49,13 +51,18 @@ class JustAudioMusicSource implements MusicSource {
   MusicPlaybackSnapshot get currentState => _snapshot;
 
   Future<void> _ensurePlatformInitialized() async {
-    if (!enablePlatformAudio || _platformAttempted) return;
+    final runningInFlutterTest = Platform.environment.containsKey(
+      'FLUTTER_TEST',
+    );
+    if (!enablePlatformAudio || runningInFlutterTest || _platformAttempted) {
+      return;
+    }
     _platformAttempted = true;
     try {
       final handler = VoxAudioHandler(
         onSkipToNext: onRemoteSkipNext,
         onSkipToPrevious: onRemoteSkipPrevious,
-        onLogicalSeek: (pos) => seek(pos),
+        onLogicalSeek: seek,
       );
       await handler.configureAudioSession();
       _handler = await AudioService.init<VoxAudioHandler>(
@@ -75,7 +82,7 @@ class JustAudioMusicSource implements MusicSource {
   }
 
   @override
-  Future<Result<void, VoxError>> loadTrack(
+  Future<Result<void>> loadTrack(
     Song song, {
     Duration initialPosition = Duration.zero,
     bool autoPlay = true,
@@ -101,8 +108,8 @@ class JustAudioMusicSource implements MusicSource {
 
     if (_platformReady && _handler != null) {
       try {
-        final artist = _catalog.artistById(song.artistId);
-        final album = _catalog.albumById(song.albumId);
+        final artist = catalog.artistById(song.artistId);
+        final album = catalog.albumById(song.albumId);
         await _handler!.loadSong(
           song: song,
           artistName: artist.name,
@@ -112,10 +119,7 @@ class JustAudioMusicSource implements MusicSource {
         );
       } on Object catch (error) {
         return Err(
-          VoxError(
-            code: 'audio_load_failed',
-            message: 'Could not load audio for ${song.title}: $error',
-          ),
+          UnexpectedVoxError('Could not load audio for ${song.title}: $error'),
         );
       }
     }
@@ -123,7 +127,7 @@ class JustAudioMusicSource implements MusicSource {
   }
 
   @override
-  Future<Result<void, VoxError>> play() async {
+  Future<Result<void>> play() async {
     await _ensurePlatformInitialized();
     _emit(_snapshot.copyWith(playing: true, completed: false));
     _syncClock(true);
@@ -131,28 +135,28 @@ class JustAudioMusicSource implements MusicSource {
       try {
         await _handler!.play();
       } on Object catch (error) {
-        return Err(VoxError(code: 'audio_play_failed', message: '$error'));
+        return Err(UnexpectedVoxError('Could not resume playback: $error'));
       }
     }
     return const Ok(null);
   }
 
   @override
-  Future<Result<void, VoxError>> pause() async {
+  Future<Result<void>> pause() async {
     _emit(_snapshot.copyWith(playing: false));
     _syncClock(false);
     if (_platformReady && _handler != null) {
       try {
         await _handler!.pause();
       } on Object catch (error) {
-        return Err(VoxError(code: 'audio_pause_failed', message: '$error'));
+        return Err(UnexpectedVoxError('Could not pause playback: $error'));
       }
     }
     return const Ok(null);
   }
 
   @override
-  Future<Result<void, VoxError>> seek(Duration position) async {
+  Future<Result<void>> seek(Duration position) async {
     final maxMs = _snapshot.duration.inMilliseconds;
     final clampedMs = position.inMilliseconds.clamp(0, maxMs);
     final clamped = Duration(milliseconds: clampedMs);
@@ -161,21 +165,23 @@ class JustAudioMusicSource implements MusicSource {
       try {
         await _handler!.seek(clamped);
       } on Object catch (error) {
-        return Err(VoxError(code: 'audio_seek_failed', message: '$error'));
+        return Err(UnexpectedVoxError('Could not seek playback: $error'));
       }
     }
     return const Ok(null);
   }
 
   @override
-  Future<Result<void, VoxError>> setSpeed(double speed) async {
+  Future<Result<void>> setSpeed(double speed) async {
     final clamped = speed.clamp(0.5, 3.0);
     _emit(_snapshot.copyWith(speed: clamped));
     if (_platformReady && _handler != null) {
       try {
         await _handler!.setSpeed(clamped);
       } on Object catch (error) {
-        return Err(VoxError(code: 'audio_speed_failed', message: '$error'));
+        return Err(
+          UnexpectedVoxError('Could not update playback speed: $error'),
+        );
       }
     }
     return const Ok(null);
@@ -193,16 +199,13 @@ class JustAudioMusicSource implements MusicSource {
       final now = DateTime.now();
       final prev = _lastTickAt ?? now;
       _lastTickAt = now;
-      final elapsedMs =
-          (now.difference(prev).inMilliseconds * _snapshot.speed).round();
+      final elapsedMs = (now.difference(prev).inMilliseconds * _snapshot.speed)
+          .round();
       final nextMs = _snapshot.position.inMilliseconds + elapsedMs;
       final totalMs = _snapshot.duration.inMilliseconds;
       if (nextMs >= totalMs && totalMs > 0) {
         _emit(
-          _snapshot.copyWith(
-            position: _snapshot.duration,
-            completed: true,
-          ),
+          _snapshot.copyWith(position: _snapshot.duration, completed: true),
         );
       } else {
         final nextPos = Duration(milliseconds: nextMs);

@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:voxbuds/app.dart';
 import 'package:voxbuds/core/l10n/generated/app_localizations.dart';
 import 'package:voxbuds/core/theme/sonic_fingerprint_art.dart';
 import 'package:voxbuds/core/theme/vox_theme.dart';
@@ -16,7 +15,6 @@ class HomePlaceholderScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final flavor = ref.watch(appFlavorProvider);
     final colors = context.voxColors;
     final type = context.voxType;
     final catalog = ref.watch(catalogRepositoryProvider);
@@ -45,26 +43,21 @@ class HomePlaceholderScreen extends ConsumerWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
-            Text(
-              flavor.applicationId,
-              style: type.caption.copyWith(color: colors.muted),
-            ),
             const SizedBox(height: 20),
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: colors.surface,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(24),
                 border: Border.all(color: colors.line),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Listening Room player ready', style: type.title),
+                  Text('Your room is tuned', style: type.title),
                   const SizedBox(height: 6),
                   Text(
-                    'Jump into the full player, kinetic lyrics, or editable queue from here or by tapping the Vox Orb.',
+                    'Jump into playback, live lyrics, or your queue from here or tap the Vox Orb.',
                     style: type.body.copyWith(color: colors.muted),
                   ),
                   const SizedBox(height: 14),
@@ -74,15 +67,15 @@ class HomePlaceholderScreen extends ConsumerWidget {
                     children: [
                       FilledButton(
                         onPressed: () => context.push('/now-playing'),
-                        child: const Text('Open player'),
+                        child: const Text('Now playing'),
                       ),
                       OutlinedButton(
                         onPressed: () => context.push('/lyrics'),
-                        child: const Text('Open lyrics'),
+                        child: const Text('Lyrics'),
                       ),
                       OutlinedButton(
                         onPressed: () => context.push('/queue'),
-                        child: const Text('Open queue'),
+                        child: const Text('Queue'),
                       ),
                     ],
                   ),

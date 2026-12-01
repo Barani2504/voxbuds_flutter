@@ -17,7 +17,7 @@ enum EchoKind {
 @immutable
 class EchoMarker {
   /// Creates an [EchoMarker] enforcing product length budgets.
-  EchoMarker({
+  const new({
     required this.id,
     required this.songId,
     required this.atSeconds,

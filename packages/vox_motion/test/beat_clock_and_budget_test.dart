@@ -58,12 +58,12 @@ void main() {
       expect(hot.label, 'Euphoric');
     });
 
-    test('moodRampColor maps Lagoon -> Marigold -> Persimmon', () {
+    test('moodRampColor maps Cyan -> Violet -> Magenta', () {
       final calm = moodRampColor(const MoodPoint(x: 0, y: 0.5));
       final hot = moodRampColor(const MoodPoint(x: 1, y: 0.5));
       expect(calm, isNot(hot));
-      expect(calm.g, greaterThan(calm.r));
-      expect(hot.r, greaterThan(hot.b));
+      expect(calm.b, greaterThan(calm.r));
+      expect(hot.r, greaterThan(hot.g));
     });
   });
 

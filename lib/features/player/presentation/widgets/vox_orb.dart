@@ -6,22 +6,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vox_motion/vox_motion.dart';
 import 'package:voxbuds/core/theme/sonic_fingerprint_art.dart';
+import 'package:voxbuds/core/theme/vox_colors.dart';
 import 'package:voxbuds/core/theme/vox_theme.dart';
 import 'package:voxbuds/features/player/presentation/controllers/player_controller.dart';
 import 'package:voxbuds/features/player/presentation/widgets/song_menu_sheet.dart';
 
-/// Floating edge-snapping Vox Orb anchored above the 5-tab bar.
+/// Floating frosted-glass Vox Orb anchored above the 5-tab bar.
 ///
-/// Uses a solid Sodium `#FFB300` progress ring (no gradients), syncs subtle `<=2%`
+/// Renders a 3-stop Aurora progress ring with soft violet glow, subtle `<=2%`
 /// beat pulse via `BeatClockScope`, opens NowPlaying on tap, and opens Feel Mode
-/// + quick actions (`Like`, `Next`, `Queue`, `CalmSwitch`) on long press.
+/// + frosted glass quick-action panel on long press.
 class VoxOrb extends ConsumerStatefulWidget {
   /// Creates a [VoxOrb].
   const new({
     required this.onOpenNowPlaying,
     required this.onOpenQueue,
     super.key,
-    this.bottomClearance = 80,
+    this.bottomClearance = 92,
   });
 
   /// Navigation callback for opening `NowPlaying`.
@@ -60,10 +61,7 @@ class _VoxOrbState extends ConsumerState<VoxOrb>
   void _ensureInitialPosition(Size bounds) {
     if (!_positioned && bounds.width > 0 && bounds.height > 0) {
       _x = bounds.width - _orbSize - _margin;
-      _y = math.max(
-        72,
-        bounds.height - _orbSize - widget.bottomClearance,
-      );
+      _y = math.max(72, bounds.height - _orbSize - widget.bottomClearance);
       _positioned = true;
     } else if (_positioned) {
       _x = _dockRight ? bounds.width - _orbSize - _margin : _margin;
@@ -132,9 +130,7 @@ class _VoxOrbState extends ConsumerState<VoxOrb>
                     _panelOpen = false;
                     _feeling = false;
                   }),
-                  child: ColoredBox(
-                    color: colors.bg.withValues(alpha: 0.72),
-                  ),
+                  child: ColoredBox(color: colors.bg.withValues(alpha: 0.72)),
                 ),
               ),
             if (_feeling)
@@ -149,7 +145,7 @@ class _VoxOrbState extends ConsumerState<VoxOrb>
                     children: [
                       RingBurst(
                         trigger: _feelBurstTrigger,
-                        color: colors.sodium,
+                        color: VoxPalette.magenta,
                         radius: 999,
                         maxScale: 1.55,
                       ),
@@ -168,14 +164,11 @@ class _VoxOrbState extends ConsumerState<VoxOrb>
               Positioned(
                 left: 16,
                 right: 16,
-                top: math.max(16, _y - 236),
-                child: Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: colors.raised,
-                    borderRadius: BorderRadius.circular(28),
-                    border: Border.all(color: colors.line),
-                  ),
+                top: math.max(16, _y - 246),
+                child: VoxGlass.readable(
+                  borderRadius: 28,
+                  glowColor: VoxPalette.violet,
+                  padding: const EdgeInsets.all(18),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -190,20 +183,31 @@ class _VoxOrbState extends ConsumerState<VoxOrb>
                               style: type.title,
                             ),
                           ),
-                          Text(
-                            '${playerState.currentSong.bpm} BPM',
-                            style: type.caption,
+                          VoxGlass.pill(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            child: Text(
+                              '${playerState.currentSong.bpm} BPM',
+                              style: type.caption.copyWith(color: colors.link),
+                            ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 14),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                         children: [
                           _OrbQuickAction(
-                            icon: playerState.isLiked(playerState.currentSong.id)
+                            icon:
+                                playerState.isLiked(playerState.currentSong.id)
                                 ? Icons.favorite
                                 : Icons.favorite_border,
+                            color:
+                                playerState.isLiked(playerState.currentSong.id)
+                                ? VoxPalette.magenta
+                                : null,
                             label:
                                 playerState.isLiked(playerState.currentSong.id)
                                 ? 'Unlike'
@@ -314,9 +318,6 @@ class _VoxOrbState extends ConsumerState<VoxOrb>
                     key: dropBus.orbKey,
                     child: _OrbCircleBody(
                       seedId: album.id,
-                      palette: [
-                        for (final crew in album.crewColors) crew.color,
-                      ],
                       progress: playerState.progress,
                       playing: playerState.playing,
                       clock: clock,
@@ -335,14 +336,12 @@ class _VoxOrbState extends ConsumerState<VoxOrb>
 class _OrbCircleBody extends StatelessWidget {
   const new({
     required this.seedId,
-    required this.palette,
     required this.progress,
     required this.playing,
     required this.clock,
   });
 
   final String seedId;
-  final List<Color> palette;
   final double progress;
   final bool playing;
   final BeatClock? clock;
@@ -359,14 +358,27 @@ class _OrbCircleBody extends StatelessWidget {
             width: 60,
             height: 60,
             decoration: BoxDecoration(
-              color: colors.raised,
+              color: colors.surface.withValues(alpha: 0.86),
               shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: VoxPalette.violet.withValues(alpha: 0.42),
+                  blurRadius: 24,
+                  spreadRadius: -2,
+                ),
+                BoxShadow(
+                  color: playing
+                      ? VoxPalette.cyan.withValues(alpha: 0.25)
+                      : VoxPalette.magenta.withValues(alpha: 0.18),
+                  blurRadius: 16,
+                  spreadRadius: -4,
+                ),
+              ],
             ),
             child: CustomPaint(
               painter: _OrbProgressPainter(
                 progress: progress,
                 trackColor: colors.line,
-                activeColor: colors.sodium,
                 strokeWidth: 3 * frame.ringThicknessScale,
               ),
               child: Padding(
@@ -375,13 +387,9 @@ class _OrbCircleBody extends StatelessWidget {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      SonicFingerprintArt(
-                        seedId: seedId,
-                        size: 50,
-                        palette: palette,
-                      ),
+                      SonicFingerprintArt(seedId: seedId, size: 50, radius: 99),
                       ColoredBox(
-                        color: Colors.black.withValues(alpha: 0.28),
+                        color: Colors.black.withValues(alpha: 0.30),
                         child: Icon(
                           playing ? Icons.pause : Icons.play_arrow,
                           color: Colors.white,
@@ -410,19 +418,18 @@ class _OrbProgressPainter extends CustomPainter {
   const new({
     required this.progress,
     required this.trackColor,
-    required this.activeColor,
     required this.strokeWidth,
   });
 
   final double progress;
   final Color trackColor;
-  final Color activeColor;
   final double strokeWidth;
 
   @override
   void paint(Canvas canvas, Size size) {
     final center = size.center(Offset.zero);
     final radius = (size.shortestSide - strokeWidth) / 2;
+    final rect = Rect.fromCircle(center: center, radius: radius);
 
     canvas
       ..drawCircle(
@@ -434,12 +441,20 @@ class _OrbProgressPainter extends CustomPainter {
           ..strokeWidth = strokeWidth,
       )
       ..drawArc(
-        Rect.fromCircle(center: center, radius: radius),
+        rect,
         -math.pi / 2,
         2 * math.pi * progress.clamp(0.0, 1.0),
         false,
         Paint()
-          ..color = activeColor
+          ..shader = const SweepGradient(
+            startAngle: -math.pi / 2,
+            colors: [
+              VoxPalette.cyan,
+              VoxPalette.violet,
+              VoxPalette.magenta,
+              VoxPalette.cyan,
+            ],
+          ).createShader(rect)
           ..style = PaintingStyle.stroke
           ..strokeCap = StrokeCap.round
           ..strokeWidth = strokeWidth,
@@ -450,7 +465,6 @@ class _OrbProgressPainter extends CustomPainter {
   bool shouldRepaint(_OrbProgressPainter oldDelegate) =>
       oldDelegate.progress != progress ||
       oldDelegate.trackColor != trackColor ||
-      oldDelegate.activeColor != activeColor ||
       oldDelegate.strokeWidth != strokeWidth;
 }
 
@@ -459,19 +473,20 @@ class _OrbQuickAction extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onTap,
+    this.color,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback onTap;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.voxColors;
     final type = context.voxType;
 
-    return InkWell(
-      borderRadius: BorderRadius.circular(8),
+    return PressSquish(
       onTap: onTap,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
@@ -480,7 +495,7 @@ class _OrbQuickAction extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 20, color: colors.ink),
+              Icon(icon, size: 20, color: color ?? colors.ink),
               const SizedBox(height: 4),
               Text(label, style: type.caption),
             ],

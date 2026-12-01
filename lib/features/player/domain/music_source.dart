@@ -21,7 +21,7 @@ class MusicPlaybackSnapshot {
     position: Duration.zero,
     duration: Duration(seconds: 222),
     playing: false,
-    speed: 1.0,
+    speed: 1,
   );
 
   /// Loaded track id.
@@ -78,23 +78,23 @@ abstract interface class MusicSource {
   MusicPlaybackSnapshot get currentState;
 
   /// Loads [song] and prepares playback from [initialPosition].
-  Future<Result<void, VoxError>> loadTrack(
+  Future<Result<void>> loadTrack(
     Song song, {
     Duration initialPosition = Duration.zero,
     bool autoPlay = true,
   });
 
   /// Starts or resumes playback.
-  Future<Result<void, VoxError>> play();
+  Future<Result<void>> play();
 
   /// Pauses playback.
-  Future<Result<void, VoxError>> pause();
+  Future<Result<void>> pause();
 
   /// Seeks to [position].
-  Future<Result<void, VoxError>> seek(Duration position);
+  Future<Result<void>> seek(Duration position);
 
   /// Sets playback speed (supports `0.5..3.0` and `+/- 2%` drift nudges).
-  Future<Result<void, VoxError>> setSpeed(double speed);
+  Future<Result<void>> setSpeed(double speed);
 
   /// Releases audio resources.
   Future<void> dispose();

@@ -20,7 +20,7 @@ enum LibraryTabFilter {
   /// Offline downloads.
   downloads('Downloads');
 
-  const LibraryTabFilter(this.label);
+  new(this.label);
 
   /// User-facing label.
   final String label;
@@ -37,7 +37,7 @@ enum LibrarySortOption {
   /// Grouped by creator.
   creator('Creator');
 
-  const LibrarySortOption(this.label);
+  new(this.label);
 
   /// User-facing label.
   final String label;
@@ -60,7 +60,7 @@ enum PlaylistSortOption {
   /// Shortest to longest duration.
   duration('Duration');
 
-  const PlaylistSortOption(this.label);
+  new(this.label);
 
   /// User-facing label.
   final String label;
@@ -176,15 +176,13 @@ class LibraryController extends Notifier<LibraryState> {
     state = state.copyWith(playlists: updated);
   }
 
-  /// Reorders tracks inside [playlistId].
+  /// Reorders tracks inside [playlistId] (`newIndex` pre-adjusted by `onReorderItem`).
   void reorderPlaylistTrack(String playlistId, int oldIndex, int newIndex) {
     final updated = state.playlists.map((p) {
       if (p.id != playlistId) return p;
       final nextIds = [...p.songIds];
-      var target = newIndex;
-      if (target > oldIndex) target -= 1;
       final moved = nextIds.removeAt(oldIndex);
-      nextIds.insert(target, moved);
+      nextIds.insert(newIndex.clamp(0, nextIds.length), moved);
       return p.copyWith(songIds: nextIds);
     }).toList();
     state = state.copyWith(playlists: updated);

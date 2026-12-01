@@ -4,10 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vox_motion/vox_motion.dart';
-import 'package:voxbuds/core/theme/crew_identity.dart';
 import 'package:voxbuds/core/theme/sonic_fingerprint_art.dart';
+import 'package:voxbuds/core/theme/vox_colors.dart';
 import 'package:voxbuds/core/theme/vox_contrast_helpers.dart';
 import 'package:voxbuds/core/theme/vox_theme.dart';
+import 'package:voxbuds/core/theme/vox_widgets.dart';
 import 'package:voxbuds/features/player/domain/catalog_models.dart';
 import 'package:voxbuds/features/player/presentation/controllers/player_controller.dart';
 import 'package:voxbuds/features/player/presentation/widgets/song_row.dart';
@@ -35,7 +36,7 @@ enum SearchFilter {
   /// Show matching friends.
   friends('Friends');
 
-  const SearchFilter(this.label);
+  new(this.label);
 
   /// Sentence-case pill label.
   final String label;
@@ -156,6 +157,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           ].take(5).toList();
 
     return Scaffold(
+      backgroundColor: Colors.transparent,
       body: Stack(
         children: [
           SafeArea(
@@ -164,56 +166,54 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               children: [
                 Text('Search', style: type.display),
                 const SizedBox(height: 16),
-                Container(
-                  height: 54,
+                VoxGlass.pill(
+                  blurSigma: 18,
+                  darkOverlay: false,
                   padding: const EdgeInsets.only(left: 14, right: 4),
-                  decoration: BoxDecoration(
-                    color: colors.raised,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: colors.line),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(Icons.search, color: colors.muted),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: TextField(
-                          controller: _queryController,
-                          onChanged: _onQueryChanged,
-                          decoration: const InputDecoration(
-                            hintText: 'Songs, artists, podcasts, friends',
-                            border: InputBorder.none,
+                  child: SizedBox(
+                    height: 52,
+                    child: Row(
+                      children: [
+                        Icon(Icons.search, color: colors.link),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: TextField(
+                            controller: _queryController,
+                            onChanged: _onQueryChanged,
+                            style: type.body,
+                            decoration: InputDecoration(
+                              hintText: 'Songs, artists, podcasts, friends',
+                              hintStyle: type.caption,
+                              border: InputBorder.none,
+                            ),
                           ),
                         ),
-                      ),
-                      if (_queryController.text.isNotEmpty)
+                        if (_queryController.text.isNotEmpty)
+                          IconButton(
+                            tooltip: 'Clear search',
+                            onPressed: () => _applyQuery(''),
+                            icon: Icon(Icons.close, color: colors.muted),
+                          ),
                         IconButton(
-                          tooltip: 'Clear search',
-                          onPressed: () => _applyQuery(''),
-                          icon: Icon(Icons.close, color: colors.muted),
+                          tooltip: 'Voice search',
+                          onPressed: () =>
+                              setState(() => _listenMode = 'voice'),
+                          icon: Icon(Icons.mic_none, color: colors.ink),
                         ),
-                      IconButton(
-                        tooltip: 'Voice search',
-                        onPressed: () => setState(() => _listenMode = 'voice'),
-                        icon: Icon(Icons.mic_none, color: colors.ink),
-                      ),
-                      IconButton(
-                        tooltip: 'Recognize song',
-                        onPressed: () =>
-                            setState(() => _listenMode = 'recognize'),
-                        icon: Icon(Icons.graphic_eq, color: colors.brand),
-                      ),
-                    ],
+                        IconButton(
+                          tooltip: 'Recognize song',
+                          onPressed: () =>
+                              setState(() => _listenMode = 'recognize'),
+                          icon: Icon(Icons.graphic_eq, color: colors.cyan),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
                 if (suggestions.isNotEmpty && _filter == SearchFilter.all) ...[
-                  const SizedBox(height: 8),
-                  Container(
-                    decoration: BoxDecoration(
-                      color: colors.surface,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: colors.line),
-                    ),
+                  const SizedBox(height: 10),
+                  VoxGlass.readable(
+                    borderRadius: 22,
                     child: Column(
                       children: [
                         for (final item in suggestions)
@@ -255,28 +255,29 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 if (_debouncedTerm.isEmpty) ...[
                   const SizedBox(height: 24),
                   Text('Recent searches', style: type.title),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 10),
                   for (final recent in catalog.recentSearches)
-                    InkWell(
-                      onTap: () => _applyQuery(recent),
-                      child: Container(
-                        constraints: const BoxConstraints(minHeight: 48),
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        decoration: BoxDecoration(
-                          border: Border(
-                            bottom: BorderSide(color: colors.line),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: PressSquish(
+                        onTap: () => _applyQuery(recent),
+                        child: VoxGlass.readable(
+                          borderRadius: 16,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
                           ),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(Icons.history, size: 18, color: colors.muted),
-                            const SizedBox(width: 12),
-                            Expanded(child: Text(recent, style: type.body)),
-                          ],
+                          child: Row(
+                            children: [
+                              Icon(Icons.history, size: 18, color: colors.link),
+                              const SizedBox(width: 12),
+                              Expanded(child: Text(recent, style: type.body)),
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 22),
                   Text('Trending searches', style: type.title),
                   const SizedBox(height: 10),
                   Wrap(
@@ -284,14 +285,19 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                     runSpacing: 8,
                     children: [
                       for (final trend in catalog.trendingSearches)
-                        ActionChip(
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
+                        PressSquish(
+                          onTap: () => _applyQuery(trend),
+                          child: VoxGlass.pill(
+                            darkOverlay: false,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 8,
+                            ),
+                            child: Text(
+                              trend,
+                              style: type.caption.copyWith(color: colors.ink),
+                            ),
                           ),
-                          side: BorderSide(color: colors.line),
-                          backgroundColor: colors.surface,
-                          label: Text(trend),
-                          onPressed: () => _applyQuery(trend),
                         ),
                     ],
                   ),
@@ -312,13 +318,30 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                     itemBuilder: (context, index) {
                       final genre = catalog.genres[index];
                       final labelColor = bestInkOrWhiteOn(genre.color);
-                      return InkWell(
+                      return PressSquish(
                         onTap: () => _applyQuery(genre.name),
                         child: Container(
                           padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
-                            color: genre.color,
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(20),
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [
+                                genre.color,
+                                Color.lerp(genre.color, VoxPalette.violet, 0.45)!,
+                              ],
+                            ),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.22),
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: genre.color.withValues(alpha: 0.28),
+                                blurRadius: 14,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
                           ),
                           child: Align(
                             alignment: Alignment.topLeft,
@@ -340,13 +363,37 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                         for (final pill in SearchFilter.values)
                           Padding(
                             padding: const EdgeInsets.only(right: 8),
-                            child: ChoiceChip(
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(8),
+                            child: PressSquish(
+                              onTap: () => setState(() => _filter = pill),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 8,
+                                ),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(999),
+                                  gradient: _filter == pill
+                                      ? colors.auroraButtonGradient
+                                      : null,
+                                  color: _filter == pill
+                                      ? null
+                                      : colors.glassFill,
+                                  border: Border.all(
+                                    color: _filter == pill
+                                        ? Colors.transparent
+                                        : colors.line,
+                                  ),
+                                ),
+                                child: Text(
+                                  pill.label,
+                                  style: type.caption.copyWith(
+                                    color: _filter == pill
+                                        ? Colors.white
+                                        : colors.ink,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
                               ),
-                              label: Text(pill.label),
-                              selected: _filter == pill,
-                              onSelected: (_) => setState(() => _filter = pill),
                             ),
                           ),
                       ],
@@ -359,13 +406,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                       matchedPlaylists.isEmpty &&
                       matchedPodcasts.isEmpty &&
                       matchedFriends.isEmpty)
-                    Container(
+                    VoxGlass.readable(
                       padding: const EdgeInsets.all(24),
-                      decoration: BoxDecoration(
-                        color: colors.surface,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: colors.line),
-                      ),
                       child: Column(
                         children: [
                           Text('No matches found', style: type.title),
@@ -375,10 +417,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                             textAlign: TextAlign.center,
                             style: type.body.copyWith(color: colors.muted),
                           ),
-                          const SizedBox(height: 12),
-                          OutlinedButton(
+                          const SizedBox(height: 14),
+                          VoxGlassButton(
+                            label: 'Clear search',
                             onPressed: () => _applyQuery(''),
-                            child: const Text('Clear search'),
                           ),
                         ],
                       ),
@@ -432,15 +474,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                         ListTile(
                           contentPadding: EdgeInsets.zero,
                           minTileHeight: 60,
-                          leading: ClipRRect(
-                            borderRadius: BorderRadius.circular(6),
-                            child: SonicFingerprintArt(
-                              seedId: album.id,
-                              size: 48,
-                              palette: [
-                                for (final crew in album.crewColors) crew.color,
-                              ],
-                            ),
+                          leading: SonicFingerprintArt(
+                            seedId: album.id,
+                            size: 48,
                           ),
                           title: Text(album.title, style: type.body),
                           subtitle: Text(
@@ -461,16 +497,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                           minTileHeight: 60,
                           onTap: () =>
                               context.push('/library/playlist/${playlist.id}'),
-                          leading: ClipRRect(
-                            borderRadius: BorderRadius.circular(6),
-                            child: SonicFingerprintArt(
-                              seedId: playlist.id,
-                              size: 48,
-                              palette: [
-                                for (final crew in playlist.crewColors)
-                                  crew.color,
-                              ],
-                            ),
+                          leading: SonicFingerprintArt(
+                            seedId: playlist.id,
+                            size: 48,
                           ),
                           title: Text(playlist.title, style: type.body),
                           subtitle: Text(
@@ -489,13 +518,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                         ListTile(
                           contentPadding: EdgeInsets.zero,
                           minTileHeight: 60,
-                          leading: ClipRRect(
-                            borderRadius: BorderRadius.circular(6),
-                            child: SonicFingerprintArt(
-                              seedId: show.id,
-                              size: 48,
-                              palette: [show.crew.color, CrewIdentity.sky.color],
-                            ),
+                          leading: SonicFingerprintArt(
+                            seedId: show.id,
+                            size: 48,
                           ),
                           title: Text(show.title, style: type.body),
                           subtitle: Text(
@@ -604,8 +629,8 @@ class _ListenOverlay extends StatelessWidget {
     final isVoice = mode == 'voice';
 
     return Positioned.fill(
-      child: ColoredBox(
-        color: colors.bg,
+      child: AuroraBackdrop(
+        isDark: colors.brightness == Brightness.dark,
         child: SafeArea(
           child: Padding(
             padding: const EdgeInsets.all(24),
@@ -613,10 +638,13 @@ class _ListenOverlay extends StatelessWidget {
               children: [
                 Align(
                   alignment: Alignment.topRight,
-                  child: IconButton(
-                    tooltip: 'Cancel',
-                    onPressed: onClose,
-                    icon: Icon(Icons.close, color: colors.ink),
+                  child: VoxGlass.pill(
+                    darkOverlay: false,
+                    child: IconButton(
+                      tooltip: 'Cancel',
+                      onPressed: onClose,
+                      icon: Icon(Icons.close, color: colors.ink),
+                    ),
                   ),
                 ),
                 const Spacer(),
@@ -624,19 +652,25 @@ class _ListenOverlay extends StatelessWidget {
                   width: 96,
                   height: 96,
                   decoration: BoxDecoration(
-                    color: colors.brand,
+                    gradient: colors.auroraButtonGradient,
                     shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: VoxPalette.violet.withValues(alpha: 0.45),
+                        blurRadius: 28,
+                      ),
+                    ],
                   ),
                   child: Icon(
                     isVoice ? Icons.mic : Icons.graphic_eq,
                     size: 40,
-                    color: colors.onBrand,
+                    color: Colors.white,
                   ),
                 ),
                 const SizedBox(height: 24),
                 Text(
                   isVoice ? 'Try voice search' : 'Hold near the music',
-                  style: type.headline,
+                  style: type.title,
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 8),
@@ -648,14 +682,10 @@ class _ListenOverlay extends StatelessWidget {
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 24),
-                FilledButton(
+                VoxAuroraButton(
+                  label: isVoice ? 'Search "Mira Sol"' : 'Match "Corazón Neón"',
                   onPressed: () =>
                       onResult(isVoice ? 'Mira Sol' : 'Corazón Neón'),
-                  child: Text(
-                    isVoice
-                        ? 'Search "Mira Sol"'
-                        : 'Match "Corazón Neón"',
-                  ),
                 ),
                 const Spacer(),
               ],

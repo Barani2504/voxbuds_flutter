@@ -42,6 +42,9 @@ dependencies:
   json_annotation: ^4.12.0
   just_audio: ^0.10.6
   material_ui: ^1.1.0
+  qr_flutter: ^4.1.0
+  sensors_plus: ^7.1.1
+  share_plus: ^13.3.1
   vox_motion:
     path: ./packages/vox_motion
 

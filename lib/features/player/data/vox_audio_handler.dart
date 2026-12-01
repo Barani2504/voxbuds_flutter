@@ -10,18 +10,18 @@ import 'package:voxbuds/features/player/domain/catalog_models.dart';
 /// notifications, audio focus/becoming-noisy handling, and `just_audio` loops.
 class VoxAudioHandler extends BaseAudioHandler with SeekHandler {
   /// Creates a [VoxAudioHandler].
-  VoxAudioHandler({
-    VoidCallback? onSkipToNext,
-    VoidCallback? onSkipToPrevious,
-    void Function(Duration logicalPosition)? onLogicalSeek,
-  }) : _onSkipToNext = onSkipToNext,
-       _onSkipToPrevious = onSkipToPrevious,
-       _onLogicalSeek = onLogicalSeek;
+  new({this.onSkipToNext, this.onSkipToPrevious, this.onLogicalSeek});
 
   AudioPlayer? _player;
-  final VoidCallback? _onSkipToNext;
-  final VoidCallback? _onSkipToPrevious;
-  final void Function(Duration logicalPosition)? _onLogicalSeek;
+
+  /// Callback fired when user presses Skip Next on the lock screen or notification.
+  final VoidCallback? onSkipToNext;
+
+  /// Callback fired when user presses Skip Previous on the lock screen or notification.
+  final VoidCallback? onSkipToPrevious;
+
+  /// Callback fired when user seeks on the notification scrubber.
+  final void Function(Duration logicalPosition)? onLogicalSeek;
 
   /// Configures audio session focus and headphone unplug interruption handling.
   Future<void> configureAudioSession() async {
@@ -29,7 +29,7 @@ class VoxAudioHandler extends BaseAudioHandler with SeekHandler {
     final session = await AudioSession.instance;
     await session.configure(const AudioSessionConfiguration.music());
     session.becomingNoisyEventStream.listen((_) {
-      pause();
+      unawaited(pause());
     });
     player.playerStateStream.listen((state) {
       _broadcastState(playing: state.playing, speed: player.speed);
@@ -57,12 +57,12 @@ class VoxAudioHandler extends BaseAudioHandler with SeekHandler {
     await player.setAsset(song.audioAssetPath);
     await player.setLoopMode(LoopMode.one);
     if (initialPosition > Duration.zero) {
-      // Map logical position modulo loop stem length so stem audio stays seamless.
       final stemDur = player.duration;
       if (stemDur != null && stemDur > Duration.zero) {
         await player.seek(
           Duration(
-            milliseconds: initialPosition.inMilliseconds % stemDur.inMilliseconds,
+            milliseconds:
+                initialPosition.inMilliseconds % stemDur.inMilliseconds,
           ),
         );
       }
@@ -93,12 +93,14 @@ class VoxAudioHandler extends BaseAudioHandler with SeekHandler {
 
   @override
   Future<void> seek(Duration position) async {
-    _onLogicalSeek?.call(position);
+    onLogicalSeek?.call(position);
     final player = _player;
     final stemDur = player?.duration;
     if (player != null && stemDur != null && stemDur > Duration.zero) {
       await player.seek(
-        Duration(milliseconds: position.inMilliseconds % stemDur.inMilliseconds),
+        Duration(
+          milliseconds: position.inMilliseconds % stemDur.inMilliseconds,
+        ),
       );
     }
     _broadcastState(
@@ -112,20 +114,17 @@ class VoxAudioHandler extends BaseAudioHandler with SeekHandler {
   Future<void> setSpeed(double speed) async {
     final clamped = speed.clamp(0.5, 3.0);
     await _player?.setSpeed(clamped);
-    _broadcastState(
-      playing: _player?.playing ?? false,
-      speed: clamped,
-    );
+    _broadcastState(playing: _player?.playing ?? false, speed: clamped);
   }
 
   @override
   Future<void> skipToNext() async {
-    _onSkipToNext?.call();
+    onSkipToNext?.call();
   }
 
   @override
   Future<void> skipToPrevious() async {
-    _onSkipToPrevious?.call();
+    onSkipToPrevious?.call();
   }
 
   /// Syncs external logical clock updates into the Android lock-screen notification.

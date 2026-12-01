@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:voxbuds/core/theme/crew_identity.dart';
 
@@ -13,7 +12,7 @@ enum AudioQualityTier {
   /// Lossless up to 24-bit / 192 kHz FLAC.
   lossless('Lossless', 'Up to 24-bit / 192 kHz FLAC');
 
-  const AudioQualityTier(this.label, this.description);
+  new(this.label, this.description);
 
   /// User-facing sentence-case label.
   final String label;
@@ -35,7 +34,7 @@ enum ShuffleMode {
 }
 
 /// Queue repeat mode.
-enum RepeatMode {
+enum VoxRepeatMode {
   /// Stop after the queue completes unless autoplay is enabled.
   off,
 
@@ -57,7 +56,7 @@ enum ReleaseType {
   /// Extended play.
   ep('EP');
 
-  const ReleaseType(this.label);
+  new(this.label);
 
   /// User-facing label.
   final String label;
@@ -77,7 +76,7 @@ enum PlaylistPrivacy {
   /// Discoverable by listeners.
   public('Public');
 
-  const PlaylistPrivacy(this.label);
+  new(this.label);
 
   /// User-facing label.
   final String label;
@@ -263,10 +262,7 @@ class Playlist {
   final bool downloaded;
 
   /// Returns a copy with updated fields.
-  Playlist copyWith({
-    List<String>? songIds,
-    bool? downloaded,
-  }) {
+  Playlist copyWith({List<String>? songIds, bool? downloaded}) {
     return Playlist(
       id: id,
       title: title,

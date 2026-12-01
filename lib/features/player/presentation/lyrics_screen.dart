@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui' show FontVariation;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -77,10 +76,7 @@ class _LyricsScreenState extends ConsumerState<LyricsScreen> {
     final lines = catalog.lyricsForSong(song.id);
     _ensureBackdrop(album, isDark);
 
-    final backdrop = _resolvedBackdrop ?? colors.bg;
-    final onBackdrop = VoxContrast.bestLabelOn(backdrop, ink: colors.ink);
-    final mutedOnBackdrop =
-        Color.lerp(onBackdrop, backdrop, 0.36) ?? onBackdrop;
+    final artTint = _resolvedBackdrop ?? VoxPalette.violet;
 
     final localSeconds = state.position.inSeconds % 78;
     var activeIndex = 0;
@@ -90,22 +86,29 @@ class _LyricsScreenState extends ConsumerState<LyricsScreen> {
       }
     }
 
-    if (activeIndex != _lastActiveIndex && _scrollController.hasClients) {
+    if (activeIndex != _lastActiveIndex) {
       _lastActiveIndex = activeIndex;
-      final targetOffset = (activeIndex * 76.0 - 120).clamp(
-        0.0,
-        _scrollController.position.maxScrollExtent,
-      );
-      if (motion.isStill) {
-        _scrollController.jumpTo(targetOffset);
-      } else {
-        unawaited(
+      void scrollToActive() {
+        if (!_scrollController.hasClients) return;
+        final targetOffset = (activeIndex * 76.0 - 120).clamp(
+          0.0,
+          _scrollController.position.maxScrollExtent,
+        );
+        if (motion.isStill) {
+          _scrollController.jumpTo(targetOffset);
+        } else {
           _scrollController.animateTo(
             targetOffset,
             duration: VoxMotionDurations.standard,
             curve: VoxMotionCurves.easeOut,
-          ),
-        );
+          );
+        }
+      }
+
+      if (_scrollController.hasClients) {
+        scrollToActive();
+      } else {
+        WidgetsBinding.instance.addPostFrameCallback((_) => scrollToActive());
       }
     }
 
@@ -115,172 +118,219 @@ class _LyricsScreenState extends ConsumerState<LyricsScreen> {
         ? lines[activeIndex + 1].seconds
         : lineStart + 5;
     final lineFraction =
-        ((localSeconds - lineStart) / (lineEnd - lineStart).clamp(1, 30))
-            .clamp(0.0, 1.0);
+        ((localSeconds - lineStart) / (lineEnd - lineStart).clamp(1, 30)).clamp(
+          0.0,
+          1.0,
+        );
 
     return Scaffold(
-      backgroundColor: backdrop,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-              child: Row(
-                children: [
-                  IconButton(
-                    tooltip: 'Back to player',
-                    constraints: const BoxConstraints(
-                      minWidth: 48,
-                      minHeight: 48,
+      backgroundColor: colors.bg,
+      body: AuroraBackdrop(
+        tintColor: artTint,
+        calmLevel: motion.effectiveLevel,
+        isDark: isDark,
+        child: SafeArea(
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                child: Row(
+                  children: [
+                    VoxGlass.pill(
+                      darkOverlay: false,
+                      child: IconButton(
+                        tooltip: 'Back to player',
+                        constraints: const BoxConstraints(
+                          minWidth: 44,
+                          minHeight: 44,
+                        ),
+                        onPressed: () => context.pop(),
+                        icon: Icon(
+                          Icons.keyboard_arrow_down,
+                          color: colors.ink,
+                        ),
+                      ),
                     ),
-                    onPressed: () => context.pop(),
-                    icon: Icon(Icons.keyboard_arrow_down, color: onBackdrop),
-                  ),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(6),
-                    child: SonicFingerprintArt(
-                      seedId: album.id,
-                      size: 40,
-                      palette: [
-                        for (final crew in album.crewColors) crew.color,
-                      ],
+                    const SizedBox(width: 10),
+                    SonicFingerprintArt(seedId: album.id, size: 42, radius: 12),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            song.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: type.bodyStrong.copyWith(color: colors.ink),
+                          ),
+                          Text(
+                            artist.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: type.caption.copyWith(color: colors.muted),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          song.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: type.body.copyWith(
-                            color: onBackdrop,
-                            fontWeight: FontWeight.w600,
+                  ],
+                ),
+              ),
+              Divider(height: 1, color: colors.line),
+              Expanded(
+                child: ShaderMask(
+                  shaderCallback: (bounds) => const LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.transparent,
+                      Colors.black,
+                      Colors.black,
+                      Colors.transparent,
+                    ],
+                    stops: [0.0, 0.14, 0.80, 1.0],
+                  ).createShader(bounds),
+                  blendMode: BlendMode.dstIn,
+                  child: ListView.builder(
+                    controller: _scrollController,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 44,
+                    ),
+                    itemCount: lines.length,
+                    itemBuilder: (context, index) {
+                      final line = lines[index];
+                      final isCurrent = index == activeIndex;
+                      final isPast = index < activeIndex;
+                      final section = catalog.lyricSectionForIndex(index);
+
+                      return InkWell(
+                        onTap: () => unawaited(
+                          controller.seekProgress(
+                            line.seconds / song.durationSeconds.clamp(1, 9999),
                           ),
                         ),
-                        Text(
-                          artist.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: type.caption.copyWith(color: mutedOnBackdrop),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          child: line.text == '♪'
+                              ? Row(
+                                  children: [
+                                    Icon(
+                                      Icons.graphic_eq,
+                                      size: 20,
+                                      color: isCurrent
+                                          ? colors.cyan
+                                          : colors.muted,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      'Instrumental',
+                                      style: type.title.copyWith(
+                                        color: isCurrent
+                                            ? colors.ink
+                                            : colors.muted.withValues(
+                                                alpha: 0.65,
+                                              ),
+                                      ),
+                                    ),
+                                  ],
+                                )
+                              : isCurrent
+                              ? RepaintBoundary(
+                                  child: _KineticActiveLine(
+                                    text: line.text,
+                                    energy: section.energy,
+                                    progress: lineFraction,
+                                    fullMotion: motion.isFull && state.playing,
+                                    activeColor: colors.ink,
+                                    dimmedColor: colors.muted,
+                                  ),
+                                )
+                              : Text(
+                                  line.text,
+                                  style: type.title.copyWith(
+                                    color: isPast
+                                        ? colors.muted.withValues(alpha: 0.65)
+                                        : colors.muted,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+              VoxGlass.surface(
+                borderRadius: 0,
+                scrimOpacity: 0.80,
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        PressSquish(
+                          onTap: () => unawaited(controller.togglePlay()),
+                          child: Container(
+                            width: 48,
+                            height: 48,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: colors.auroraButtonGradient,
+                            ),
+                            child: Icon(
+                              state.playing ? Icons.pause : Icons.play_arrow,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(999),
+                                child: LinearProgressIndicator(
+                                  value: state.progress,
+                                  minHeight: 5,
+                                  backgroundColor: colors.line,
+                                  color: colors.cyan,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    formatTrackSeconds(
+                                      state.position.inSeconds,
+                                    ),
+                                    style: type.caption,
+                                  ),
+                                  Text(
+                                    formatTrackSeconds(song.durationSeconds),
+                                    style: type.caption,
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
                       ],
                     ),
-                  ),
-                ],
-              ),
-            ),
-            Divider(height: 1, color: colors.line),
-            Expanded(
-              child: ListView.builder(
-                controller: _scrollController,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 24,
-                  vertical: 40,
+                    const SizedBox(height: 8),
+                    Text(
+                      '${activeSection.name}, tap any line to jump',
+                      style: type.caption,
+                    ),
+                  ],
                 ),
-                itemCount: lines.length,
-                itemBuilder: (context, index) {
-                  final line = lines[index];
-                  final isCurrent = index == activeIndex;
-                  final isPast = index < activeIndex;
-                  final section = catalog.lyricSectionForIndex(index);
-
-                  return InkWell(
-                    onTap: () => unawaited(
-                      controller.seekProgress(
-                        line.seconds / song.durationSeconds.clamp(1, 9999),
-                      ),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      child: isCurrent
-                          ? RepaintBoundary(
-                              child: _KineticActiveLine(
-                                text: line.text,
-                                energy: section.energy,
-                                progress: lineFraction,
-                                fullMotion: motion.isFull && state.playing,
-                                activeColor: onBackdrop,
-                                dimmedColor: mutedOnBackdrop,
-                              ),
-                            )
-                          : Text(
-                              line.text,
-                              style: type.headline.copyWith(
-                                color: isPast
-                                    ? mutedOnBackdrop.withValues(alpha: 0.65)
-                                    : mutedOnBackdrop,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                    ),
-                  );
-                },
               ),
-            ),
-            Container(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-              decoration: BoxDecoration(
-                color: colors.surface,
-                border: Border(top: BorderSide(color: colors.line)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      FilledButton(
-                        style: FilledButton.styleFrom(
-                          shape: const CircleBorder(),
-                          minimumSize: const Size(48, 48),
-                          padding: EdgeInsets.zero,
-                        ),
-                        onPressed: () => unawaited(controller.togglePlay()),
-                        child: Icon(
-                          state.playing ? Icons.pause : Icons.play_arrow,
-                        ),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            LinearProgressIndicator(
-                              value: state.progress,
-                              minHeight: 6,
-                              backgroundColor: colors.line,
-                              color: colors.brand,
-                            ),
-                            const SizedBox(height: 6),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  formatTrackSeconds(state.position.inSeconds),
-                                  style: type.caption,
-                                ),
-                                Text(
-                                  formatTrackSeconds(song.durationSeconds),
-                                  style: type.caption,
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    '${activeSection.name}, tap any line to jump',
-                    style: type.caption,
-                  ),
-                ],
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -325,6 +375,14 @@ class _KineticActiveLine extends StatelessWidget {
               fontSize: 30,
               height: 1.15,
               color: i <= litIndex ? activeColor : dimmedColor,
+              shadows: fullMotion && i == litIndex
+                  ? [
+                      Shadow(
+                        color: VoxPalette.violet.withValues(alpha: 0.65),
+                        blurRadius: 18,
+                      ),
+                    ]
+                  : null,
               fontVariations: [
                 FontVariation(
                   'wght',

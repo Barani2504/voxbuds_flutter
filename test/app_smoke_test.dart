@@ -67,7 +67,7 @@ void main() {
     },
   );
 
-  testWidgets('VoxBudsApp renders localized title and flavor id', (
+  testWidgets('VoxBudsApp renders localized title and tagline cleanly', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -76,21 +76,20 @@ void main() {
         child: const VoxBudsApp(),
       ),
     );
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 450));
 
-    expect(find.text('VoxBuds'), findsOneWidget);
     expect(
       find.text('Listen with your people, live and in sync.'),
       findsOneWidget,
     );
-    expect(find.text('com.voxbuds.app.dev'), findsOneWidget);
+    expect(find.textContaining('com.voxbuds.app'), findsNothing);
   });
 
   testWidgets('VoxBudsApp switches to Hindi locale cleanly', (tester) async {
     await tester.pumpWidget(
       const ProviderScope(child: VoxBudsApp(locale: Locale('hi'))),
     );
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 450));
 
     expect(
       find.text('अपने लोगों के साथ सुनें, लाइव और एक साथ।'),

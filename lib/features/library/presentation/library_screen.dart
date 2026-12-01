@@ -1,12 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vox_motion/vox_motion.dart';
 import 'package:voxbuds/core/theme/crew_identity.dart';
 import 'package:voxbuds/core/theme/sonic_fingerprint_art.dart';
+import 'package:voxbuds/core/theme/vox_colors.dart';
 import 'package:voxbuds/core/theme/vox_theme.dart';
 import 'package:voxbuds/features/library/presentation/controllers/library_controller.dart';
-import 'package:voxbuds/features/player/domain/catalog_models.dart';
+import 'package:voxbuds/features/player/domain/catalog_repository.dart';
 import 'package:voxbuds/features/player/presentation/controllers/player_controller.dart';
 
 /// User Library tab supporting Playlists, Albums, Artists, Podcasts, and
@@ -25,40 +28,50 @@ class LibraryScreen extends ConsumerWidget {
     final libraryState = ref.watch(libraryControllerProvider);
     final libraryController = ref.read(libraryControllerProvider.notifier);
 
-    final items = _buildItems(
-      catalog: catalog,
-      libraryState: libraryState,
-    );
+    final items = _buildItems(catalog: catalog, libraryState: libraryState);
+
+    final meCrew = CrewIdentity.forUserId('me');
 
     return Scaffold(
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
           children: [
             Row(
               children: [
-                PresenceOrb(
-                  name: 'Ari Vance',
-                  crewColor: CrewIdentity.forUserId('me').color,
-                  labelColor: CrewIdentity.forUserId('me').contrastLabel,
-                  glyph: CrewIdentity.forUserId('me').glyph,
-                  size: 36,
-                  liveAmbientEnabled: false,
+                Container(
+                  padding: const EdgeInsets.all(2),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: meCrew.gradient,
+                  ),
+                  child: PresenceOrb(
+                    name: 'Ari Vance',
+                    crewColor: meCrew.color,
+                    labelColor: meCrew.contrastLabel,
+                    glyph: meCrew.glyph,
+                    size: 36,
+                    liveAmbientEnabled: false,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(child: Text('Your Library', style: type.display)),
-                IconButton(
-                  tooltip: libraryState.isGrid ? 'List view' : 'Grid view',
-                  constraints: const BoxConstraints(
-                    minWidth: 48,
-                    minHeight: 48,
-                  ),
-                  onPressed: libraryController.toggleViewMode,
-                  icon: Icon(
-                    libraryState.isGrid
-                        ? Icons.view_list_outlined
-                        : Icons.grid_view_outlined,
-                    color: colors.ink,
+                VoxGlass.pill(
+                  darkOverlay: false,
+                  child: IconButton(
+                    tooltip: libraryState.isGrid ? 'List view' : 'Grid view',
+                    constraints: const BoxConstraints(
+                      minWidth: 44,
+                      minHeight: 44,
+                    ),
+                    onPressed: libraryController.toggleViewMode,
+                    icon: Icon(
+                      libraryState.isGrid
+                          ? Icons.view_list_outlined
+                          : Icons.grid_view_outlined,
+                      color: colors.ink,
+                    ),
                   ),
                 ),
               ],
@@ -71,13 +84,37 @@ class LibraryScreen extends ConsumerWidget {
                   for (final tab in LibraryTabFilter.values)
                     Padding(
                       padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
+                      child: PressSquish(
+                        onTap: () => libraryController.setTab(tab),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(999),
+                            gradient: libraryState.activeTab == tab
+                                ? colors.auroraButtonGradient
+                                : null,
+                            color: libraryState.activeTab == tab
+                                ? null
+                                : colors.glassFill,
+                            border: Border.all(
+                              color: libraryState.activeTab == tab
+                                  ? Colors.transparent
+                                  : colors.line,
+                            ),
+                          ),
+                          child: Text(
+                            tab.label,
+                            style: type.caption.copyWith(
+                              color: libraryState.activeTab == tab
+                                  ? Colors.white
+                                  : colors.ink,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                         ),
-                        label: Text(tab.label),
-                        selected: libraryState.activeTab == tab,
-                        onSelected: (_) => libraryController.setTab(tab),
                       ),
                     ),
                 ],
@@ -98,24 +135,16 @@ class LibraryScreen extends ConsumerWidget {
                 title: 'Liked Songs',
                 subtitle: 'Playlist, ${playerState.likedIds.length} songs',
                 seedId: 'liked',
-                palette: [
-                  CrewIdentity.rose.color,
-                  CrewIdentity.orchid.color,
-                  CrewIdentity.sky.color,
-                ],
+                accentColor: CrewIdentity.rose.color,
                 leadingIcon: Icons.favorite,
                 pinned: true,
-                onTap: () => context.push('/library/playlist/liked'),
+                onTap: () => unawaited(context.push('/library/playlist/liked')),
               ),
               _LibraryEntryTile(
                 title: 'Moods',
                 subtitle: 'Folder, 3 playlists',
                 seedId: 'folder_moods',
-                palette: [
-                  CrewIdentity.lagoon.color,
-                  CrewIdentity.moss.color,
-                  CrewIdentity.clay.color,
-                ],
+                accentColor: CrewIdentity.lagoon.color,
                 leadingIcon: Icons.folder_outlined,
                 onTap: () =>
                     playerController.notify('Folder Moods, 3 playlists'),
@@ -141,17 +170,12 @@ class LibraryScreen extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(
-                              item.isArtist ? 999 : 6,
-                            ),
-                            child: AspectRatio(
-                              aspectRatio: 1,
-                              child: SonicFingerprintArt(
-                                seedId: item.seedId,
-                                size: 180,
-                                palette: item.palette,
-                              ),
+                          child: AspectRatio(
+                            aspectRatio: 1,
+                            child: SonicFingerprintArt(
+                              seedId: item.seedId,
+                              size: 180,
+                              radius: item.isArtist ? 99 : 6,
                             ),
                           ),
                         ),
@@ -181,7 +205,7 @@ class LibraryScreen extends ConsumerWidget {
                   title: item.title,
                   subtitle: item.subtitle,
                   seedId: item.seedId,
-                  palette: item.palette,
+                  accentColor: colors.brand,
                   pinned: item.pinned,
                   downloaded: item.downloaded,
                   isRound: item.isArtist,
@@ -194,7 +218,7 @@ class LibraryScreen extends ConsumerWidget {
   }
 
   List<_LibraryEntry> _buildItems({
-    required dynamic catalog,
+    required CatalogRepository catalog,
     required LibraryState libraryState,
   }) {
     final entries = <_LibraryEntry>[];
@@ -211,75 +235,75 @@ class LibraryScreen extends ConsumerWidget {
               subtitle:
                   '${playlist.collaboratorIds.isEmpty ? 'Playlist' : 'Collab'}, $by',
               seedId: playlist.id,
-              palette: [for (final c in playlist.crewColors) c.color],
               pinned: playlist.pinned,
               downloaded: playlist.downloaded,
               creator: by,
               onOpen: (context, _) =>
-                  context.push('/library/playlist/${playlist.id}'),
+                  unawaited(context.push('/library/playlist/${playlist.id}')),
             ),
           );
         }
       case LibraryTabFilter.albums:
-        for (final album in catalog.albums as List<Album>) {
-          final artist = (catalog.artistById(album.artistId) as Artist).name;
+        for (final album in catalog.albums) {
+          final artist = catalog.artistById(album.artistId).name;
           entries.add(
             _LibraryEntry(
               title: album.title,
               subtitle: '${album.type.label}, $artist',
               seedId: album.id,
-              palette: [for (final c in album.crewColors) c.color],
               creator: artist,
               onOpen: (context, controller) {
-                final albumSongs = (catalog.songs as List<Song>)
+                final albumSongs = catalog.songs
                     .where((s) => s.albumId == album.id)
                     .toList();
                 if (albumSongs.isNotEmpty) {
-                  controller.playSong(
-                    albumSongs.first,
-                    contextIds: albumSongs.map((s) => s.id).toList(),
-                    contextName: album.title,
+                  unawaited(
+                    controller.playSong(
+                      albumSongs.first,
+                      contextIds: albumSongs.map((s) => s.id).toList(),
+                      contextName: album.title,
+                    ),
                   );
-                  context.push('/now-playing');
+                  unawaited(context.push('/now-playing'));
                 }
               },
             ),
           );
         }
       case LibraryTabFilter.artists:
-        for (final artist in catalog.artists as List<Artist>) {
+        for (final artist in catalog.artists) {
           entries.add(
             _LibraryEntry(
               title: artist.name,
               subtitle: artist.genre,
               seedId: artist.id,
-              palette: [artist.crew.color, CrewIdentity.sky.color],
               creator: artist.name,
               isArtist: true,
               onOpen: (context, controller) {
-                final artistSongs = (catalog.songs as List<Song>)
+                final artistSongs = catalog.songs
                     .where((s) => s.artistId == artist.id)
                     .toList();
                 if (artistSongs.isNotEmpty) {
-                  controller.playSong(
-                    artistSongs.first,
-                    contextIds: artistSongs.map((s) => s.id).toList(),
-                    contextName: artist.name,
+                  unawaited(
+                    controller.playSong(
+                      artistSongs.first,
+                      contextIds: artistSongs.map((s) => s.id).toList(),
+                      contextName: artist.name,
+                    ),
                   );
-                  context.push('/now-playing');
+                  unawaited(context.push('/now-playing'));
                 }
               },
             ),
           );
         }
       case LibraryTabFilter.podcasts:
-        for (final show in catalog.podcasts as List<PodcastShow>) {
+        for (final show in catalog.podcasts) {
           entries.add(
             _LibraryEntry(
               title: show.title,
               subtitle: '${show.category}, ${show.host}',
               seedId: show.id,
-              palette: [show.crew.color, CrewIdentity.lagoon.color],
               creator: show.host,
               onOpen: (_, controller) =>
                   controller.notify('Selected podcast ${show.title}'),
@@ -295,11 +319,10 @@ class LibraryScreen extends ConsumerWidget {
               title: playlist.title,
               subtitle: 'Downloaded, ${playlist.songIds.length} songs',
               seedId: playlist.id,
-              palette: [for (final c in playlist.crewColors) c.color],
               downloaded: true,
               creator: 'You',
               onOpen: (context, _) =>
-                  context.push('/library/playlist/${playlist.id}'),
+                  unawaited(context.push('/library/playlist/${playlist.id}')),
             ),
           );
         }
@@ -319,7 +342,6 @@ class _LibraryEntry {
     required this.title,
     required this.subtitle,
     required this.seedId,
-    required this.palette,
     required this.creator,
     required this.onOpen,
     this.pinned = false,
@@ -330,7 +352,6 @@ class _LibraryEntry {
   final String title;
   final String subtitle;
   final String seedId;
-  final List<Color> palette;
   final String creator;
   final bool pinned;
   final bool downloaded;
@@ -343,7 +364,7 @@ class _LibraryEntryTile extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.seedId,
-    required this.palette,
+    required this.accentColor,
     required this.onTap,
     this.leadingIcon,
     this.pinned = false,
@@ -354,7 +375,7 @@ class _LibraryEntryTile extends StatelessWidget {
   final String title;
   final String subtitle;
   final String seedId;
-  final List<Color> palette;
+  final Color accentColor;
   final IconData? leadingIcon;
   final bool pinned;
   final bool downloaded;
@@ -381,19 +402,16 @@ class _LibraryEntryTile extends StatelessWidget {
                 width: 56,
                 height: 56,
                 decoration: BoxDecoration(
-                  color: palette.first,
+                  color: accentColor,
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Icon(leadingIcon, color: Colors.white),
               )
             else
-              ClipRRect(
-                borderRadius: BorderRadius.circular(isRound ? 999 : 6),
-                child: SonicFingerprintArt(
-                  seedId: seedId,
-                  size: 56,
-                  palette: palette,
-                ),
+              SonicFingerprintArt(
+                seedId: seedId,
+                size: 56,
+                radius: isRound ? 99 : 6,
               ),
             const SizedBox(width: 14),
             Expanded(

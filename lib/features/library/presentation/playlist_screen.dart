@@ -95,7 +95,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
 
     _ensureBackdrop(playlist, isDark);
     final headerBg = _headerBackdrop ?? colors.surface;
-    final onHeader = VoxContrast.bestLabelOn(headerBg, ink: colors.ink);
+    final onHeader = VoxContrast.bestLabelOn(headerBg, ink: colors.text);
 
     final tracks = playlist.songIds.map(catalog.songById).toList();
     final filtered = tracks.where((song) {
@@ -147,56 +147,48 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
         children: [
           CustomScrollView(
             slivers: [
+              SliverAppBar(
+                pinned: true,
+                elevation: 0,
+                scrolledUnderElevation: 0,
+                backgroundColor: headerBg,
+                foregroundColor: onHeader,
+                leading: IconButton(
+                  tooltip: 'Back',
+                  onPressed: () => context.pop(),
+                  icon: Icon(Icons.chevron_left, color: onHeader),
+                ),
+              ),
               SliverToBoxAdapter(
-                child: Container(
+                child: ColoredBox(
                   color: headerBg,
-                  child: SafeArea(
-                    bottom: false,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          IconButton(
-                            tooltip: 'Back',
-                            constraints: const BoxConstraints(
-                              minWidth: 48,
-                              minHeight: 48,
-                            ),
-                            onPressed: () => context.pop(),
-                            icon: Icon(Icons.chevron_left, color: onHeader),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Center(
+                          child: SonicFingerprintArt(
+                            seedId: playlist.id,
+                            size: 176,
                           ),
-                          const SizedBox(height: 8),
-                          Center(
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(6),
-                              child: SonicFingerprintArt(
-                                seedId: playlist.id,
-                                size: 176,
-                                palette: [
-                                  for (final crew in playlist.crewColors)
-                                    crew.color,
-                                ],
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          Text(
-                            playlist.title,
-                            style: type.display.copyWith(color: onHeader),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            playlist.description,
-                            style: type.body.copyWith(color: onHeader),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            '${tracks.length} songs, $totalMin min',
-                            style: type.caption.copyWith(color: onHeader),
-                          ),
-                        ],
-                      ),
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          playlist.title,
+                          style: type.display.copyWith(color: onHeader),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          playlist.description,
+                          style: type.body.copyWith(color: onHeader),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          '${tracks.length} songs, $totalMin min',
+                          style: type.caption.copyWith(color: onHeader),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -210,40 +202,48 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                   ),
                   child: Row(
                     children: [
-                      if (widget.playlistId != 'liked')
-                        IconButton(
-                          tooltip: playlist.downloaded
-                              ? 'Downloaded'
-                              : 'Download',
-                          constraints: const BoxConstraints(
-                            minWidth: 48,
-                            minHeight: 48,
-                          ),
-                          onPressed: () {
-                            libraryController.toggleDownload(playlist.id);
-                            playerController.notify(
-                              playlist.downloaded
-                                  ? 'Removed offline copy'
-                                  : 'Saved offline in Lossless',
-                            );
-                          },
-                          icon: Icon(
-                            playlist.downloaded
-                                ? Icons.download_done
-                                : Icons.download_outlined,
-                            color: playlist.downloaded
-                                ? colors.success
-                                : colors.ink,
-                          ),
+                      Expanded(
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            if (widget.playlistId != 'liked')
+                              IconButton(
+                                tooltip: playlist.downloaded
+                                    ? 'Downloaded'
+                                    : 'Download',
+                                constraints: const BoxConstraints(
+                                  minWidth: 48,
+                                  minHeight: 48,
+                                ),
+                                onPressed: () {
+                                  libraryController.toggleDownload(playlist.id);
+                                  playerController.notify(
+                                    playlist.downloaded
+                                        ? 'Removed offline copy'
+                                        : 'Saved offline in Lossless',
+                                  );
+                                },
+                                icon: Icon(
+                                  playlist.downloaded
+                                      ? Icons.download_done
+                                      : Icons.download_outlined,
+                                  color: playlist.downloaded
+                                      ? colors.success
+                                      : colors.text,
+                                ),
+                              ),
+                            Chip(
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              label: Text(playlist.privacy.label),
+                            ),
+                          ],
                         ),
-                      const SizedBox(width: 8),
-                      Chip(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        label: Text(playlist.privacy.label),
                       ),
-                      const Spacer(),
+                      const SizedBox(width: 8),
                       IconButton(
                         tooltip: 'Shuffle play',
                         constraints: const BoxConstraints(
@@ -264,7 +264,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                                   ),
                                 );
                               },
-                        icon: Icon(Icons.shuffle, color: colors.ink),
+                        icon: Icon(Icons.shuffle, color: colors.text),
                       ),
                       const SizedBox(width: 8),
                       FilledButton.icon(
@@ -377,7 +377,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
               else if (canReorder)
                 SliverReorderableList(
                   itemCount: filtered.length,
-                  onReorder: (oldIndex, newIndex) => libraryController
+                  onReorderItem: (oldIndex, newIndex) => libraryController
                       .reorderPlaylistTrack(playlist.id, oldIndex, newIndex),
                   itemBuilder: (context, index) {
                     final song = filtered[index];
@@ -466,16 +466,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                       ),
                       child: Row(
                         children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(6),
-                            child: SonicFingerprintArt(
-                              seedId: album.id,
-                              size: 44,
-                              palette: [
-                                for (final c in album.crewColors) c.color,
-                              ],
-                            ),
-                          ),
+                          SonicFingerprintArt(seedId: album.id, size: 44),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Column(
@@ -541,7 +532,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                         for (final id in _selectedIds) {
                           playerController.addToQueue(catalog.songById(id));
                         }
-                        setState(() => _selectedIds.clear());
+                        setState(_selectedIds.clear);
                       },
                       icon: const Icon(Icons.add_to_queue),
                     ),
@@ -554,7 +545,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                           _selectedIds,
                         );
                         playerController.notify('Removed $count songs');
-                        setState(() => _selectedIds.clear());
+                        setState(_selectedIds.clear);
                       },
                       icon: Icon(Icons.delete_outline, color: colors.error),
                     ),

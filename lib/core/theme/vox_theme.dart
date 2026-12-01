@@ -3,13 +3,16 @@ import 'package:vox_motion/vox_motion.dart';
 import 'package:voxbuds/core/theme/vox_colors.dart';
 import 'package:voxbuds/core/theme/vox_type.dart';
 
-/// Role-based corner radii defined by the Listening Room spec.
+/// Role-based corner radii defined by Midnight Violet Glass (24-28 cards,
+/// 999 pills/controls, 16-20 artwork & rows).
 abstract final class VoxRadii {
-  static const double chip = 8;
-  static const double coverArt = 6;
-  static const double listRow = 0;
-  static const double chatBubble = 18;
-  static const double chatBubbleTail = 4;
+  static const double pill = 999;
+  static const double chip = 999;
+  static const double card = 26;
+  static const double coverArt = 16;
+  static const double listRow = 18;
+  static const double chatBubble = 20;
+  static const double chatBubbleTail = 6;
   static const double sheet = 28;
 }
 
@@ -85,7 +88,7 @@ abstract final class VoxTheme {
         labelSmall: type.caption,
       ),
       appBarTheme: AppBarTheme(
-        backgroundColor: colors.bg,
+        backgroundColor: Colors.transparent,
         foregroundColor: colors.text,
         elevation: 0,
         scrolledUnderElevation: 0,
@@ -93,11 +96,13 @@ abstract final class VoxTheme {
         titleTextStyle: type.title,
       ),
       cardTheme: CardThemeData(
-        color: colors.surface,
+        color: colors.surface.withValues(alpha: 0.78),
         elevation: 0,
         shadowColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
-        shape: const RoundedRectangleBorder(),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(VoxRadii.card),
+        ),
         margin: EdgeInsets.zero,
       ),
       dividerTheme: DividerThemeData(
@@ -106,13 +111,13 @@ abstract final class VoxTheme {
         space: 1,
       ),
       chipTheme: ChipThemeData(
-        backgroundColor: colors.raised,
+        backgroundColor: colors.glassFill,
         selectedColor: colors.brand,
         labelStyle: type.caption.copyWith(color: colors.text),
         secondaryLabelStyle: type.caption.copyWith(color: colors.onBrand),
-        side: BorderSide(color: colors.uiBorder),
+        side: BorderSide(color: colors.line),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(VoxRadii.chip),
+          borderRadius: BorderRadius.circular(VoxRadii.pill),
         ),
         elevation: 0,
       ),
@@ -132,9 +137,9 @@ abstract final class VoxTheme {
           foregroundColor: colors.onBrand,
           minimumSize: const Size(48, 48),
           elevation: 0,
-          shadowColor: Colors.transparent,
+          shadowColor: VoxPalette.violet.withValues(alpha: 0.35),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(VoxRadii.chip),
+            borderRadius: BorderRadius.circular(VoxRadii.pill),
           ),
           textStyle: type.bodyStrong,
         ),
@@ -142,10 +147,11 @@ abstract final class VoxTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: colors.text,
+          backgroundColor: colors.glassFill,
           minimumSize: const Size(48, 48),
-          side: BorderSide(color: colors.uiBorder),
+          side: BorderSide(color: colors.line),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(VoxRadii.chip),
+            borderRadius: BorderRadius.circular(VoxRadii.pill),
           ),
           textStyle: type.bodyStrong,
         ),

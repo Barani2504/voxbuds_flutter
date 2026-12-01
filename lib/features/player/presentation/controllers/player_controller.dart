@@ -99,7 +99,7 @@ class PlayerState {
   final ShuffleMode shuffle;
 
   /// Active repeat mode.
-  final RepeatMode repeat;
+  final VoxRepeatMode repeat;
 
   /// Stream quality setting.
   final AudioQualityTier quality;
@@ -177,7 +177,7 @@ class PlayerState {
     Set<String>? likedIds,
     Set<String>? hiddenIds,
     ShuffleMode? shuffle,
-    RepeatMode? repeat,
+    VoxRepeatMode? repeat,
     AudioQualityTier? quality,
     double? speed,
     String? activeDevice,
@@ -254,10 +254,10 @@ class PlayerController extends Notifier<PlayerState> {
       }
     }
 
-    _sub?.cancel();
+    unawaited(_sub?.cancel());
     _sub = source.stateStream.listen(_onSnapshot);
     ref.onDispose(() {
-      _sub?.cancel();
+      unawaited(_sub?.cancel());
       _sub = null;
     });
 
@@ -278,12 +278,12 @@ class PlayerController extends Notifier<PlayerState> {
       contextQueue: initialContext,
       contextName: initialPlaylist.title,
       autoplay: true,
-      likedIds: {'s1', 's4', 's10', 's16', 's25', 's29', 's18'},
+      likedIds: const {'s1', 's4', 's10', 's16', 's25', 's29', 's18'},
       hiddenIds: const {},
       shuffle: ShuffleMode.off,
-      repeat: RepeatMode.off,
+      repeat: VoxRepeatMode.off,
       quality: AudioQualityTier.lossless,
-      speed: 1.0,
+      speed: 1,
       activeDevice: 'This phone',
       scrubbing: false,
       artStyle: PlayerArtStyle.cover,
@@ -305,7 +305,8 @@ class PlayerController extends Notifier<PlayerState> {
     if (snapshot.playing && sec != _lastPositionSec) {
       final now = DateTime.now();
       for (final echo in state.visibleEchoes) {
-        final crossed = _lastPositionSec < echo.atSeconds &&
+        final crossed =
+            _lastPositionSec < echo.atSeconds &&
             sec >= echo.atSeconds &&
             sec - echo.atSeconds <= 3;
         if (!crossed) continue;
@@ -409,7 +410,7 @@ class PlayerController extends Notifier<PlayerState> {
   /// Advances to next track (`userQueue` -> `contextQueue` -> `autoplay`).
   Future<void> next() async {
     final catalog = ref.read(catalogRepositoryProvider);
-    if (state.repeat == RepeatMode.one) {
+    if (state.repeat == VoxRepeatMode.one) {
       await seekProgress(0);
       return;
     }
@@ -424,7 +425,7 @@ class PlayerController extends Notifier<PlayerState> {
       final previous = state.currentSong;
       final upcoming = state.contextQueue.first;
       final rest = state.contextQueue.sublist(1);
-      final nextQueue = state.repeat == RepeatMode.all
+      final nextQueue = state.repeat == VoxRepeatMode.all
           ? [...rest, previous]
           : rest;
       state = state.copyWith(contextQueue: nextQueue);
@@ -484,13 +485,11 @@ class PlayerController extends Notifier<PlayerState> {
     state = state.copyWith(userQueue: nextQueue);
   }
 
-  /// Reorders user queue using `ReorderableListView` indices.
+  /// Reorders user queue (`newIndex` pre-adjusted by `SliverReorderableList.onReorderItem`).
   void reorderUserQueue(int oldIndex, int newIndex) {
     final updated = [...state.userQueue];
-    var target = newIndex;
-    if (target > oldIndex) target -= 1;
     final moved = updated.removeAt(oldIndex);
-    updated.insert(target, moved);
+    updated.insert(newIndex.clamp(0, updated.length), moved);
     state = state.copyWith(userQueue: updated);
   }
 
@@ -550,9 +549,9 @@ class PlayerController extends Notifier<PlayerState> {
   /// Cycles repeat mode (`off` -> `all` -> `one`).
   void cycleRepeat() {
     final nextMode = switch (state.repeat) {
-      RepeatMode.off => RepeatMode.all,
-      RepeatMode.all => RepeatMode.one,
-      RepeatMode.one => RepeatMode.off,
+      VoxRepeatMode.off => VoxRepeatMode.all,
+      VoxRepeatMode.all => VoxRepeatMode.one,
+      VoxRepeatMode.one => VoxRepeatMode.off,
     };
     state = state.copyWith(repeat: nextMode);
   }

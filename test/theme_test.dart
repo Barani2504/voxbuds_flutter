@@ -8,13 +8,16 @@ import 'package:voxbuds/core/theme/vox_theme.dart';
 import 'package:voxbuds/core/theme/vox_type.dart';
 
 void main() {
-  test('CrewIdentity assigns deterministic color and glyph per userId', () {
-    final a = CrewIdentity.forUserId('user_maya');
-    final b = CrewIdentity.forUserId('user_maya');
-    expect(a, equals(b));
-    expect(CrewIdentity.values.map((c) => c.glyph).toSet().length, 8);
-    expect(CrewIdentity.values.map((c) => c.letterCode).toSet().length, 8);
-  });
+  test(
+    'CrewIdentity assigns deterministic gradient pair and glyph per userId',
+    () {
+      final a = CrewIdentity.forUserId('user_maya');
+      final b = CrewIdentity.forUserId('user_maya');
+      expect(a, equals(b));
+      expect(CrewIdentity.values.map((c) => c.glyph).toSet().length, 6);
+      expect(CrewIdentity.values.map((c) => c.letterCode).toSet().length, 6);
+    },
+  );
 
   test('VoxColors.lerp interpolates Day to Night smoothly', () {
     final day = VoxColors.day();
@@ -63,11 +66,13 @@ void main() {
     expect(nightTheme.shadowColor, Colors.transparent);
     expect(dayTheme.cardTheme.elevation, 0);
     expect(nightTheme.appBarTheme.elevation, 0);
-    expect(VoxRadii.chip, 8);
-    expect(VoxRadii.coverArt, 6);
-    expect(VoxRadii.listRow, 0);
-    expect(VoxRadii.chatBubble, 18);
-    expect(VoxRadii.chatBubbleTail, 4);
+    expect(VoxRadii.pill, 999);
+    expect(VoxRadii.chip, 999);
+    expect(VoxRadii.card, 26);
+    expect(VoxRadii.coverArt, 16);
+    expect(VoxRadii.listRow, 18);
+    expect(VoxRadii.chatBubble, 20);
+    expect(VoxRadii.chatBubbleTail, 6);
     expect(VoxRadii.sheet, 28);
   });
 
@@ -76,7 +81,7 @@ void main() {
     (tester) async {
       await tester.pumpWidget(
         MaterialApp(
-          theme: VoxTheme.day(),
+          theme: VoxTheme.night(),
           home: const Scaffold(
             body: Center(child: SonicFingerprintArt(seedId: 's1', size: 72)),
           ),
@@ -84,10 +89,7 @@ void main() {
       );
 
       expect(find.byType(SonicFingerprintArt), findsOneWidget);
-      expect(
-        find.bySemanticsLabel('Sonic Fingerprint artwork'),
-        findsOneWidget,
-      );
+      expect(find.bySemanticsLabel('Cover artwork for s1'), findsOneWidget);
     },
   );
 }

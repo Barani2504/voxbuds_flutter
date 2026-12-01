@@ -72,18 +72,9 @@ class _SongMenuContentState extends ConsumerState<_SongMenuContent> {
                     IconButton(
                       tooltip: 'Back',
                       onPressed: () => setState(() => _page = _MenuPage.main),
-                      icon: Icon(Icons.chevron_left, color: colors.ink),
+                      icon: Icon(Icons.chevron_left, color: colors.text),
                     ),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(6),
-                    child: SonicFingerprintArt(
-                      seedId: album.id,
-                      size: 52,
-                      palette: [
-                        for (final crew in album.crewColors) crew.color,
-                      ],
-                    ),
-                  ),
+                  SonicFingerprintArt(seedId: album.id, size: 52),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -228,10 +219,7 @@ class _SongMenuContentState extends ConsumerState<_SongMenuContent> {
                         const SizedBox(height: 16),
                         Text('Release', style: type.caption),
                         const SizedBox(height: 4),
-                        Text(
-                          '${album.title}, ${album.year}',
-                          style: type.body,
-                        ),
+                        Text('${album.title}, ${album.year}', style: type.body),
                         const SizedBox(height: 16),
                         Text('Audio rights & stream', style: type.caption),
                         const SizedBox(height: 4),
@@ -278,15 +266,14 @@ class _MenuActionRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
           child: Row(
             children: [
-              Icon(icon, size: 22, color: colors.ink),
+              Icon(icon, size: 22, color: colors.text),
               const SizedBox(width: 16),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(label, style: type.body),
-                    if (subtitle != null)
-                      Text(subtitle!, style: type.caption),
+                    if (subtitle != null) Text(subtitle!, style: type.caption),
                   ],
                 ),
               ),

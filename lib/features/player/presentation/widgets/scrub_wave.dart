@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vox_motion/vox_motion.dart';
+import 'package:voxbuds/core/theme/vox_colors.dart';
 import 'package:voxbuds/core/theme/vox_theme.dart';
 import 'package:voxbuds/features/player/domain/echo_marker.dart';
 
@@ -66,7 +68,8 @@ class _ScrubWaveState extends ConsumerState<ScrubWave> {
   double? _dragProgress;
 
   List<double> get _heights => List<double>.generate(_barCount, (i) {
-    final v = math.sin(i * 0.37 * widget.seed + widget.seed) *
+    final v =
+        math.sin(i * 0.37 * widget.seed + widget.seed) *
         math.sin(i * 0.11 + widget.seed * 2);
     return 0.22 + v.abs() * 0.78;
   });
@@ -82,7 +85,6 @@ class _ScrubWaveState extends ConsumerState<ScrubWave> {
     final type = context.voxType;
     final motion = ref.watch(motionLevelProvider);
     final effectiveProgress = _dragProgress ?? widget.progress;
-    final playedColor = widget.activeBarColor ?? colors.brand;
     final restColor = widget.inactiveBarColor ?? colors.line;
 
     return Semantics(
@@ -102,7 +104,7 @@ class _ScrubWaveState extends ConsumerState<ScrubWave> {
               setState(() => _dragProgress = next);
               widget.onScrubChanged(true);
               widget.onSeek(next);
-              HapticFeedback.selectionClick();
+              unawaited(HapticFeedback.selectionClick());
             },
             onHorizontalDragUpdate: (details) {
               final next = _fractionAt(details.localPosition.dx, width);
@@ -129,7 +131,6 @@ class _ScrubWaveState extends ConsumerState<ScrubWave> {
                   SizedBox(
                     height: 44,
                     child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         for (var i = 0; i < _barCount; i++)
                           Expanded(
@@ -150,7 +151,14 @@ class _ScrubWaveState extends ConsumerState<ScrubWave> {
                                         ? 1.15
                                         : 1.0),
                                 decoration: BoxDecoration(
-                                  color: i <= headIndex ? playedColor : restColor,
+                                  gradient: i <= headIndex
+                                      ? const LinearGradient(
+                                          begin: Alignment.bottomCenter,
+                                          end: Alignment.topCenter,
+                                          colors: VoxPalette.auroraCyanStops,
+                                        )
+                                      : null,
+                                  color: i <= headIndex ? null : restColor,
                                   borderRadius: BorderRadius.circular(2),
                                 ),
                               ),
@@ -180,12 +188,20 @@ class _ScrubWaveState extends ConsumerState<ScrubWave> {
                               width: 24,
                               height: 24,
                               decoration: BoxDecoration(
-                                color: echo.crew.color,
+                                gradient: echo.crew.gradient,
                                 shape: BoxShape.circle,
                                 border: Border.all(
                                   color: colors.raised,
                                   width: 1.5,
                                 ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: echo.crew.color.withValues(
+                                      alpha: 0.45,
+                                    ),
+                                    blurRadius: 8,
+                                  ),
+                                ],
                               ),
                               alignment: Alignment.center,
                               child: Text(

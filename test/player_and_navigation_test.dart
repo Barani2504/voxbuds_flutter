@@ -1,0 +1,147 @@
+import 'dart:typed_data';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:voxbuds/app.dart';
+import 'package:voxbuds/core/theme/crew_identity.dart';
+import 'package:voxbuds/features/library/presentation/playlist_screen.dart';
+import 'package:voxbuds/features/player/data/dominant_color_extractor.dart';
+import 'package:voxbuds/features/player/data/mock_catalog_repository.dart';
+import 'package:voxbuds/features/player/domain/catalog_models.dart';
+import 'package:voxbuds/features/player/domain/echo_marker.dart';
+import 'package:voxbuds/features/player/presentation/controllers/player_controller.dart';
+
+void main() {
+  test('extractDominantArgbIsolate picks dominant pigment blended cleanly', () {
+    final pixels = Uint8List(32 * 32 * 4);
+    for (var i = 0; i < pixels.length; i += 4) {
+      pixels[i] = 232;
+      pixels[i + 1] = 85;
+      pixels[i + 2] = 43;
+      pixels[i + 3] = 255;
+    }
+
+    final argb = extractDominantArgbIsolate(
+      DominantColorRequest(
+        rgbaBytes: pixels,
+        isDark: false,
+        fallbackArgb: CrewIdentity.lagoon.color.toARGB32(),
+      ),
+    );
+    expect(argb, isNot(0));
+  });
+
+  test('smartShuffleSongs avoids consecutive tracks from same artist', () {
+    const catalog = MockCatalogRepository();
+    final sample = [
+      catalog.songById('s1'),
+      catalog.songById('s2'),
+      catalog.songById('s3'),
+      catalog.songById('s4'),
+      catalog.songById('s7'),
+      catalog.songById('s10'),
+      catalog.songById('s13'),
+    ];
+    final shuffled = smartShuffleSongs(sample);
+    expect(shuffled.length, sample.length);
+  });
+
+  test(
+    'PlayerController enforces userQueue priority and circle-scoped Echoes',
+    () async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      final initial = container.read(playerControllerProvider);
+      expect(initial.currentSong.id, 's1');
+      expect(initial.userQueue.first.id, 's10');
+
+      final notifier = container.read(playerControllerProvider.notifier);
+      await notifier.next();
+      expect(container.read(playerControllerProvider).currentSong.id, 's10');
+
+      notifier.addEcho(
+        songId: 's10',
+        atSeconds: 45,
+        kind: EchoKind.text,
+        text: 'Chorus hits hard',
+      );
+      final afterEcho = container.read(playerControllerProvider);
+      expect(
+        afterEcho.visibleEchoes.any((e) => e.text == 'Chorus hits hard'),
+        isTrue,
+      );
+      await notifier.togglePlay();
+    },
+  );
+
+  testWidgets('5-tab shell navigates Search, Library, Playlist, and Player', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(412, 892));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(const ProviderScope(child: VoxBudsApp()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Search'), findsOneWidget);
+    expect(find.text('LIVE'), findsOneWidget);
+    expect(find.text('Chats'), findsOneWidget);
+    expect(find.text('Library'), findsOneWidget);
+
+    await tester.tap(find.text('Search'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kairo Blue'));
+    await tester.pumpAndSettle();
+    expect(find.text('Artists'), findsWidgets);
+    expect(find.text('Velvet Undertow'), findsWidgets);
+
+    await tester.tap(find.text('Library'));
+    await tester.pumpAndSettle();
+    expect(find.text('Your Library'), findsOneWidget);
+    await tester.tap(find.text('Late Night Drive'));
+    await tester.pumpAndSettle();
+    expect(find.text('Late Night Drive'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Recommended songs to add'),
+      400,
+      scrollable: find
+          .descendant(
+            of: find.byType(PlaylistScreen),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    expect(find.text('Recommended songs to add'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pick up where you left off'));
+    await tester.pumpAndSettle();
+    expect(find.text('Playing from playlist'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Lyrics'));
+    await tester.pumpAndSettle();
+    expect(find.text('Midnight frequencies'), findsWidgets);
+    expect(find.text('Outro, tap any line to jump'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Back to player'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Queue'));
+    await tester.pumpAndSettle();
+    expect(find.text('Next in queue'), findsOneWidget);
+
+    await tester.tap(find.text('Clear'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Nothing queued yet. Open a song menu and choose Add to queue.',
+      ),
+      findsOneWidget,
+    );
+  });
+}

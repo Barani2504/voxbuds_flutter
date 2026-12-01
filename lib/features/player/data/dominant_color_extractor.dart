@@ -60,15 +60,11 @@ int extractDominantArgbIsolate(DominantColorRequest request) {
     chosen = Color.fromARGB(255, r, g, b);
   }
 
-  final targetSurface = request.isDark ? VoxPalette.nightBg : VoxPalette.dayBg;
-  // Blend dominant pigment into Listening Room ground so backdrop stays flat,
-  // calm, and readable across Day and Night modes.
-  final blended = Color.lerp(
-    chosen,
-    targetSurface,
-    request.isDark ? 0.62 : 0.78,
-  );
-  return (blended ?? targetSurface).toARGB32();
+  final targetBrand = request.isDark ? VoxPalette.violet : VoxPalette.lavender;
+  // Blend dominant cover pigment 60% with Violet so Aurora backdrops stay cohesive
+  // on brand across Dark and Lavender Mist modes.
+  final blended = Color.lerp(chosen, targetBrand, 0.60);
+  return (blended ?? targetBrand).toARGB32();
 }
 
 /// Renders geometric cover art offscreen, extracts one flat dominant backdrop color
@@ -89,9 +85,8 @@ class DominantColorCache {
     final seedColor = crewColors.isEmpty
         ? CrewIdentity.lagoon.color
         : crewColors.first.color;
-    final targetSurface = isDark ? VoxPalette.nightBg : VoxPalette.dayBg;
-    return Color.lerp(seedColor, targetSurface, isDark ? 0.62 : 0.78) ??
-        targetSurface;
+    final targetBrand = isDark ? VoxPalette.violet : VoxPalette.lavender;
+    return Color.lerp(seedColor, targetBrand, 0.60) ?? targetBrand;
   }
 
   /// Extracts and caches one flat dominant color in a `compute()` isolate.
@@ -113,19 +108,16 @@ class DominantColorCache {
 
     // Rasterize a 32x32 geometric cover thumbnail to obtain real RGBA pixels.
     final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder);
-    canvas.drawRect(
-      const Rect.fromLTWH(0, 0, 32, 32),
-      Paint()..color = primary,
-    );
-    canvas.drawCircle(
-      Offset(12.0 + (shapeIndex % 3) * 4, 16),
-      10,
-      Paint()..color = secondary,
-    );
+    Canvas(recorder)
+      ..drawRect(const Rect.fromLTWH(0, 0, 32, 32), Paint()..color = primary)
+      ..drawCircle(
+        Offset(12.0 + (shapeIndex % 3) * 4, 16),
+        10,
+        Paint()..color = secondary,
+      );
     final picture = recorder.endRecording();
     final image = await picture.toImage(32, 32);
-    final byteData = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+    final byteData = await image.toByteData();
     image.dispose();
     picture.dispose();
 

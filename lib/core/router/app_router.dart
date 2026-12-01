@@ -1,25 +1,46 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:voxbuds/features/chats/presentation/chats_placeholder_screen.dart';
-import 'package:voxbuds/features/home/presentation/home_placeholder_screen.dart';
+import 'package:voxbuds/features/chats/presentation/chats_screen.dart';
+import 'package:voxbuds/features/chats/presentation/conversation_screen.dart';
+import 'package:voxbuds/features/contacts/presentation/add_friend_screen.dart';
+import 'package:voxbuds/features/contacts/presentation/contacts_screen.dart';
+import 'package:voxbuds/features/home/presentation/home_screen.dart';
 import 'package:voxbuds/features/library/presentation/library_screen.dart';
 import 'package:voxbuds/features/library/presentation/playlist_screen.dart';
+import 'package:voxbuds/features/onboarding/presentation/onboarding_screen.dart';
 import 'package:voxbuds/features/player/presentation/lyrics_screen.dart';
 import 'package:voxbuds/features/player/presentation/now_playing_screen.dart';
 import 'package:voxbuds/features/player/presentation/queue_screen.dart';
+import 'package:voxbuds/features/profile/presentation/profile_screen.dart';
 import 'package:voxbuds/features/search/presentation/search_screen.dart';
 import 'package:voxbuds/features/sessions/presentation/sessions_placeholder_screen.dart';
+import 'package:voxbuds/features/settings/presentation/settings_screen.dart';
 import 'package:voxbuds/features/shell/presentation/vox_shell.dart';
+import 'package:voxbuds/features/system_states/presentation/system_states_screen.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'voxRoot');
 
-/// Application `GoRouter` wiring the 5-tab Listening Room shell and full-screen routes.
+/// Application `GoRouter` wiring the 5-tab Listening Room shell, deep links
+/// (`/i/:code`), and pushed full-screen routes.
 final appRouterProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
     navigatorKey: _rootNavigatorKey,
     initialLocation: '/home',
     routes: [
+      GoRoute(
+        parentNavigatorKey: _rootNavigatorKey,
+        path: '/onboarding',
+        builder: (context, state) => OnboardingScreen(
+          initialInviteCode: state.uri.queryParameters['code'],
+        ),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootNavigatorKey,
+        path: '/i/:code',
+        builder: (context, state) =>
+            OnboardingScreen(initialInviteCode: state.pathParameters['code']),
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
           return VoxShell(navigationShell: navigationShell);
@@ -29,7 +50,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/home',
-                builder: (context, state) => const HomePlaceholderScreen(),
+                builder: (context, state) => const HomeScreen(),
               ),
             ],
           ),
@@ -53,7 +74,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/chats',
-                builder: (context, state) => const ChatsPlaceholderScreen(),
+                builder: (context, state) => const ChatsScreen(),
+                routes: [
+                  GoRoute(
+                    parentNavigatorKey: _rootNavigatorKey,
+                    path: 'thread/:chatId',
+                    builder: (context, state) => ConversationScreen(
+                      chatId: state.pathParameters['chatId'] ?? 'c1',
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -64,6 +94,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 builder: (context, state) => const LibraryScreen(),
                 routes: [
                   GoRoute(
+                    parentNavigatorKey: _rootNavigatorKey,
                     path: 'playlist/:playlistId',
                     builder: (context, state) => PlaylistScreen(
                       playlistId: state.pathParameters['playlistId'] ?? 'p1',
@@ -89,6 +120,33 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: _rootNavigatorKey,
         path: '/queue',
         builder: (context, state) => const QueueScreen(),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootNavigatorKey,
+        path: '/contacts',
+        builder: (context, state) => ContactsScreen(
+          initialPanel: state.uri.queryParameters['panel'] ?? 'contacts',
+        ),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootNavigatorKey,
+        path: '/add-friend',
+        builder: (context, state) => const AddFriendScreen(),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootNavigatorKey,
+        path: '/settings',
+        builder: (context, state) => const SettingsScreen(),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootNavigatorKey,
+        path: '/profile',
+        builder: (context, state) => const ProfileScreen(),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootNavigatorKey,
+        path: '/system-states',
+        builder: (context, state) => const SystemStatesScreen(),
       ),
     ],
   );

@@ -1,15 +1,19 @@
+
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vox_motion/vox_motion.dart';
-import 'package:voxbuds/core/theme/crew_identity.dart';
 import 'package:voxbuds/core/theme/sonic_fingerprint_art.dart';
+import 'package:voxbuds/core/theme/vox_colors.dart';
 import 'package:voxbuds/core/theme/vox_theme.dart';
 import 'package:voxbuds/features/player/domain/catalog_models.dart';
 import 'package:voxbuds/features/player/presentation/controllers/player_controller.dart';
 import 'package:voxbuds/features/player/presentation/widgets/song_menu_sheet.dart';
 
-/// Full-bleed editorial track row following Listening Room tokens (radius 0, 48dp+ height).
-class SongRow extends ConsumerWidget {
+/// Translucent Midnight Violet Glass track row with rounded corners, cyan live
+/// playing signal dot, and magenta heart micro-burst.
+class SongRow extends ConsumerStatefulWidget {
   /// Creates a [SongRow].
   const new({
     required this.song,
@@ -44,172 +48,244 @@ class SongRow extends ConsumerWidget {
   final VoidCallback? onToggleSelect;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SongRow> createState() => _SongRowState();
+}
+
+class _SongRowState extends ConsumerState<SongRow> {
+  int _heartBurst = 0;
+
+  @override
+  Widget build(BuildContext context) {
     final colors = context.voxColors;
     final type = context.voxType;
     final catalog = ref.watch(catalogRepositoryProvider);
     final playerState = ref.watch(playerControllerProvider);
     final controller = ref.read(playerControllerProvider.notifier);
 
-    final artist = catalog.artistById(song.artistId);
-    final album = catalog.albumById(song.albumId);
-    final isCurrent = playerState.currentSong.id == song.id;
-    final isLiked = playerState.isLiked(song.id);
+    final artist = catalog.artistById(widget.song.artistId);
+    final album = catalog.albumById(widget.song.albumId);
+    final isCurrent = playerState.currentSong.id == widget.song.id;
+    final isLiked = playerState.isLiked(widget.song.id);
 
-    final subtitle = showAlbum
+    final subtitle = widget.showAlbum
         ? '${artist.name}, ${album.title}'
         : artist.name;
 
     return Semantics(
       button: true,
-      selected: isCurrent || selected,
-      label: '${song.title}, ${artist.name}',
-      child: Material(
-        color: selected
-            ? colors.surface
-            : isCurrent
-            ? colors.raised
-            : Colors.transparent,
-        child: InkWell(
-          onTap: () {
-            if (onToggleSelect != null) {
-              onToggleSelect!();
-              return;
-            }
+      selected: isCurrent || widget.selected,
+      label: '${widget.song.title}, ${artist.name}',
+      child: PressSquish(
+        scaleDown: 0.985,
+        onTap: () {
+          if (widget.onToggleSelect != null) {
+            widget.onToggleSelect!();
+            return;
+          }
+          unawaited(
             controller.playSong(
-              song,
-              contextIds: contextSongIds,
-              contextName: contextName,
-            );
-          },
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 60),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            decoration: BoxDecoration(
-              border: Border(
-                bottom: BorderSide(color: colors.line, width: 1),
-              ),
+              widget.song,
+              contextIds: widget.contextSongIds,
+              contextName: widget.contextName,
             ),
-            child: Row(
-              children: [
-                if (onToggleSelect != null) ...[
-                  Icon(
-                    selected
-                        ? Icons.check_box
-                        : Icons.check_box_outline_blank,
-                    color: selected ? colors.brand : colors.muted,
-                  ),
-                  const SizedBox(width: 12),
-                ] else if (index != null) ...[
-                  SizedBox(
-                    width: 24,
-                    child: isCurrent
-                        ? Center(
-                            child: EqTypingIndicator(
-                              playing: playerState.playing,
-                              bpm: song.bpm,
-                              color: colors.ink,
-                            ),
-                          )
-                        : Text(
-                            '${index! + 1}',
-                            textAlign: TextAlign.center,
-                            style: type.caption,
-                          ),
-                  ),
-                  const SizedBox(width: 12),
-                ],
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(6),
-                  child: SonicFingerprintArt(
-                    seedId: album.id,
-                    size: 48,
-                    palette: [
-                      for (final crew in album.crewColors) crew.color,
-                    ],
-                  ),
+          );
+        },
+        child: Container(
+          margin: const EdgeInsets.symmetric(vertical: 3),
+          constraints: const BoxConstraints(minHeight: 62),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(VoxRadii.listRow),
+            color: widget.selected
+                ? colors.brand.withValues(alpha: 0.16)
+                : isCurrent
+                ? VoxPalette.violet.withValues(alpha: 0.15)
+                : colors.glassFill.withValues(alpha: 0.35),
+            border: Border.all(
+              color: isCurrent
+                  ? VoxPalette.lavender.withValues(alpha: 0.36)
+                  : widget.selected
+                  ? colors.brand.withValues(alpha: 0.45)
+                  : colors.line.withValues(alpha: 0.55),
+            ),
+          ),
+          child: Row(
+            children: [
+              if (widget.onToggleSelect != null) ...[
+                Icon(
+                  widget.selected
+                      ? Icons.check_box
+                      : Icons.check_box_outline_blank,
+                  color: widget.selected ? colors.link : colors.muted,
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Row(
-                        children: [
-                          if (isCurrent) ...[
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 2,
-                              ),
-                              margin: const EdgeInsets.only(right: 8),
-                              decoration: BoxDecoration(
-                                color: colors.sodium,
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                'Now playing',
-                                style: type.caption.copyWith(
-                                  color: colors.onSodium,
-                                  fontWeight: FontWeight.w600,
+                const SizedBox(width: 10),
+              ] else if (widget.index != null) ...[
+                SizedBox(
+                  width: 24,
+                  child: isCurrent
+                      ? Center(
+                          child: playerState.playing
+                              ? EqTyping(
+                                  color: colors.cyan,
+                                  bpm: widget.song.bpm,
+                                )
+                              : Icon(
+                                  Icons.equalizer,
+                                  size: 18,
+                                  color: colors.cyan,
                                 ),
+                        )
+                      : Text(
+                          '${widget.index! + 1}',
+                          textAlign: TextAlign.center,
+                          style: type.caption,
+                        ),
+                ),
+                const SizedBox(width: 10),
+              ],
+              SonicFingerprintArt(
+                seedId: album.id,
+                size: 48,
+                radius: 14,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      widget.song.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: type.body.copyWith(
+                        color: isCurrent ? colors.ink : colors.ink,
+                        fontWeight: isCurrent
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final showBadge =
+                            isCurrent && constraints.maxWidth >= 130;
+                        return Row(
+                          children: [
+                            if (showBadge)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 2,
+                                ),
+                                margin: const EdgeInsets.only(right: 6),
+                                decoration: BoxDecoration(
+                                  color: VoxPalette.cyan.withValues(
+                                    alpha: 0.16,
+                                  ),
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(
+                                    color: VoxPalette.cyan.withValues(
+                                      alpha: 0.45,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Flexible(
+                                    child: Text(
+                                      'Playing',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: type.caption.copyWith(
+                                        color: colors.cyan,
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Container(
+                                      width: 5,
+                                      height: 5,
+                                      decoration: const BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        color: VoxPalette.cyan,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      'Playing',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: type.caption.copyWith(
+                                        color: colors.cyan,
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            Expanded(
+                              child: Text(
+                                subtitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: type.caption,
                               ),
                             ),
                           ],
-                          Expanded(
-                            child: Text(
-                              song.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: type.body.copyWith(
-                                fontWeight: isCurrent
-                                    ? FontWeight.w600
-                                    : FontWeight.w500,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: type.caption,
-                      ),
-                    ],
-                  ),
+                        );
+                      },
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 8),
-                Text(
-                  formatTrackSeconds(song.durationSeconds),
-                  style: type.caption,
-                ),
-                IconButton(
-                  tooltip: isLiked ? 'Unlike' : 'Like',
-                  constraints: const BoxConstraints(
-                    minWidth: 48,
-                    minHeight: 48,
+              ),
+              const SizedBox(width: 8),
+              Text(
+                formatTrackSeconds(widget.song.durationSeconds),
+                style: type.caption,
+              ),
+              Stack(
+                alignment: Alignment.center,
+                children: [
+                  RingBurst(
+                    trigger: _heartBurst,
+                    color: VoxPalette.magenta,
+                    radius: 20,
+                    maxScale: 1.8,
                   ),
-                  onPressed: () => controller.toggleLike(song.id),
-                  icon: Icon(
-                    isLiked ? Icons.favorite : Icons.favorite_border,
-                    size: 20,
-                    color: isLiked ? CrewIdentity.rose.color : colors.muted,
+                  IconButton(
+                    tooltip: isLiked ? 'Unlike' : 'Like',
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
+                    onPressed: () {
+                      if (!isLiked) setState(() => _heartBurst++);
+                      controller.toggleLike(widget.song.id);
+                    },
+                    icon: Icon(
+                      isLiked ? Icons.favorite : Icons.favorite_border,
+                      size: 20,
+                      color: isLiked ? VoxPalette.magenta : colors.muted,
+                    ),
                   ),
+                ],
+              ),
+              IconButton(
+                tooltip: 'More options',
+                constraints: const BoxConstraints(
+                  minWidth: 48,
+                  minHeight: 48,
                 ),
-                IconButton(
-                  tooltip: 'More options',
-                  constraints: const BoxConstraints(
-                    minWidth: 48,
-                    minHeight: 48,
-                  ),
-                  onPressed: () => showSongMenuSheet(context, song),
-                  icon: Icon(Icons.more_horiz, color: colors.muted),
-                ),
-              ],
-            ),
+                onPressed: () =>
+                    unawaited(showSongMenuSheet(context, widget.song)),
+                icon: Icon(Icons.more_horiz, color: colors.muted),
+              ),
+            ],
           ),
         ),
       ),

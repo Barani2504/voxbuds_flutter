@@ -129,25 +129,25 @@ class MoodPoint {
   int get hashCode => Object.hash(x, y);
 }
 
-/// Functional mood ramp built from crew colors:
-/// Lagoon (`#1E9E9A`) calm -> Marigold (`#F0A202`) mid -> Persimmon (`#E8552B`) energetic,
+/// Functional mood ramp built from the Midnight Violet Glass palette:
+/// Cyan (`#22D3EE`) calm -> Violet (`#7C3AED`) mid -> Magenta (`#EC4899`) energetic,
 /// with [MoodPoint.y] shifting lightness.
 Color moodRampColor(MoodPoint mood) {
-  const calmLagoon = Color(0xFF1E9E9A);
-  const midMarigold = Color(0xFFF0A202);
-  const hotPersimmon = Color(0xFFE8552B);
+  const calmCyan = Color(0xFF22D3EE);
+  const midViolet = Color(0xFF7C3AED);
+  const hotMagenta = Color(0xFFEC4899);
 
   final x = mood.x.clamp(0.0, 1.0);
   final y = mood.y.clamp(0.0, 1.0);
 
   final base = x <= 0.5
-      ? Color.lerp(calmLagoon, midMarigold, x * 2)!
-      : Color.lerp(midMarigold, hotPersimmon, (x - 0.5) * 2)!;
+      ? Color.lerp(calmCyan, midViolet, x * 2)!
+      : Color.lerp(midViolet, hotMagenta, (x - 0.5) * 2)!;
 
   final hsl = HSLColor.fromColor(base);
-  final lightnessShift = (y - 0.5) * 0.22;
+  final lightnessShift = (y - 0.5) * 0.18;
   return hsl
-      .withLightness((hsl.lightness + lightnessShift).clamp(0.28, 0.68))
+      .withLightness((hsl.lightness + lightnessShift).clamp(0.36, 0.72))
       .toColor();
 }
 
