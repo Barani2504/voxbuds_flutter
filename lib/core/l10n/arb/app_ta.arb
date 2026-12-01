@@ -1,0 +1,17 @@
+{
+  "@@locale": "ta",
+  "appTitle": "VoxBuds",
+  "tagline": "உங்கள் நண்பர்களுடன் நேரலையில் ஒன்றாகக் கேளுங்கள்.",
+  "navHome": "முகப்பு",
+  "navSearch": "தேடல்",
+  "navLive": "நேரலை",
+  "navChats": "உரையாடல்",
+  "navLibrary": "நூலகம்",
+  "actionSendSong": "பாடல் அனுப்பு",
+  "actionStartSession": "அமர்வு தொடங்கு",
+  "actionJoin": "இணை",
+  "calmFull": "முழுமை",
+  "calmGentle": "மென்மை",
+  "calmStill": "அமைதி",
+  "privacyNote": "தனிப்பட்ட செய்திகள் பரிமாற்றத்திலும் சேமிப்பிலும் பாதுகாக்கப்படுகின்றன."
+}

@@ -1,0 +1,17 @@
+{
+  "@@locale": "ar",
+  "appTitle": "VoxBuds",
+  "tagline": "استمع مع أصدقائك مباشرة وبالتزامن.",
+  "navHome": "الرئيسية",
+  "navSearch": "بحث",
+  "navLive": "مباشر",
+  "navChats": "الدردشات",
+  "navLibrary": "المكتبة",
+  "actionSendSong": "إرسال أغنية",
+  "actionStartSession": "بدء جلسة",
+  "actionJoin": "انضمام",
+  "calmFull": "كامل",
+  "calmGentle": "لطيف",
+  "calmStill": "ساكن",
+  "privacyNote": "الرسائل الخاصة محمية أثناء النقل والتخزين."
+}

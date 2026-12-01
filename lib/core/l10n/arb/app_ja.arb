@@ -1,0 +1,17 @@
+{
+  "@@locale": "ja",
+  "appTitle": "VoxBuds",
+  "tagline": "仲間と一緒に、ライブでシンクロして聴こう。",
+  "navHome": "ホーム",
+  "navSearch": "検索",
+  "navLive": "ライブ",
+  "navChats": "チャット",
+  "navLibrary": "ライブラリ",
+  "actionSendSong": "曲を送る",
+  "actionStartSession": "セッションを開始",
+  "actionJoin": "参加",
+  "calmFull": "フル",
+  "calmGentle": "ジェントル",
+  "calmStill": "スティル",
+  "privacyNote": "プライベートメッセージは通信中および保存時に保護されます。"
+}

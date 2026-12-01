@@ -1,0 +1,17 @@
+{
+  "@@locale": "de",
+  "appTitle": "VoxBuds",
+  "tagline": "Hör mit deinen Leuten, live und synchron.",
+  "navHome": "Start",
+  "navSearch": "Suche",
+  "navLive": "Live",
+  "navChats": "Chats",
+  "navLibrary": "Mediathek",
+  "actionSendSong": "Song senden",
+  "actionStartSession": "Session starten",
+  "actionJoin": "Beitreten",
+  "calmFull": "Voll",
+  "calmGentle": "Sanft",
+  "calmStill": "Ruhig",
+  "privacyNote": "Private Nachrichten sind bei Übertragung und Speicherung geschützt."
+}

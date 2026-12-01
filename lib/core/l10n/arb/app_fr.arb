@@ -1,0 +1,17 @@
+{
+  "@@locale": "fr",
+  "appTitle": "VoxBuds",
+  "tagline": "Écoutez avec vos proches, en direct et en synchro.",
+  "navHome": "Accueil",
+  "navSearch": "Rechercher",
+  "navLive": "En direct",
+  "navChats": "Messages",
+  "navLibrary": "Bibliothèque",
+  "actionSendSong": "Envoyer un titre",
+  "actionStartSession": "Lancer une session",
+  "actionJoin": "Rejoindre",
+  "calmFull": "Complet",
+  "calmGentle": "Doux",
+  "calmStill": "Immobile",
+  "privacyNote": "Messages privés protégés en transit et au repos."
+}

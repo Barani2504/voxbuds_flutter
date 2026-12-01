@@ -1,0 +1,17 @@
+{
+  "@@locale": "kn",
+  "appTitle": "VoxBuds",
+  "tagline": "ನಿಮ್ಮವರೊಂದಿಗೆ ಕೇಳಿ, ಲೈವ್ ಮತ್ತು ಸಿಂಕ್‌ನಲ್ಲಿ.",
+  "navHome": "ಹೋಮ್",
+  "navSearch": "ಹುಡುಕಿ",
+  "navLive": "ಲೈವ್",
+  "navChats": "ಚಾಟ್ಸ್",
+  "navLibrary": "ಲೈಬ್ರರಿ",
+  "actionSendSong": "ಹಾಡು ಕಳುಹಿಸಿ",
+  "actionStartSession": "ಸೆಷನ್ ಪ್ರಾರಂಭಿಸಿ",
+  "actionJoin": "ಸೇರಿ",
+  "calmFull": "ಪೂರ್ಣ",
+  "calmGentle": "ಸೌಮ್ಯ",
+  "calmStill": "ಸ್ಥಿರ",
+  "privacyNote": "ಖಾಸಗಿ ಸಂದೇಶಗಳು ಸಾಗಣೆಯಲ್ಲಿ ಮತ್ತು ಸಂಗ್ರಹಣೆಯಲ್ಲಿ ಸುರಕ್ಷಿತವಾಗಿವೆ."
+}

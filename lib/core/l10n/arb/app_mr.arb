@@ -1,0 +1,17 @@
+{
+  "@@locale": "mr",
+  "appTitle": "VoxBuds",
+  "tagline": "तुमच्या माणसांसोबत ऐका, लाइव्ह आणि एकत्र.",
+  "navHome": "होम",
+  "navSearch": "शोधा",
+  "navLive": "लाइव्ह",
+  "navChats": "चॅट्स",
+  "navLibrary": "लायब्ररी",
+  "actionSendSong": "गाणे पाठवा",
+  "actionStartSession": "सेशन सुरू करा",
+  "actionJoin": "सामील व्हा",
+  "calmFull": "पूर्ण",
+  "calmGentle": "सौम्य",
+  "calmStill": "स्थिर",
+  "privacyNote": "खाजगी संदेश पाठवताना आणि साठवताना सुरक्षित आहेत."
+}

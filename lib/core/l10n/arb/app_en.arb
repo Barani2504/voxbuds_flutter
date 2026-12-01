@@ -1,0 +1,23 @@
+{
+  "@@locale": "en",
+  "appTitle": "VoxBuds",
+  "@appTitle": {
+    "description": "Application display name"
+  },
+  "tagline": "Listen with your people, live and in sync.",
+  "@tagline": {
+    "description": "Product tagline shown in onboarding and about screens"
+  },
+  "navHome": "Home",
+  "navSearch": "Search",
+  "navLive": "Live",
+  "navChats": "Chats",
+  "navLibrary": "Library",
+  "actionSendSong": "Send song",
+  "actionStartSession": "Start session",
+  "actionJoin": "Join",
+  "calmFull": "Full",
+  "calmGentle": "Gentle",
+  "calmStill": "Still",
+  "privacyNote": "Private messages protected in transit and at rest."
+}

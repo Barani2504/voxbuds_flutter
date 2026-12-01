@@ -1,0 +1,17 @@
+{
+  "@@locale": "te",
+  "appTitle": "VoxBuds",
+  "tagline": "మీ వారితో కలిసి వినండి, లైవ్‌గా మరియు ఒకే సమయానికి.",
+  "navHome": "హోమ్",
+  "navSearch": "శోధన",
+  "navLive": "లైవ్",
+  "navChats": "చాట్స్",
+  "navLibrary": "లైబ్రరీ",
+  "actionSendSong": "పాట పంపండి",
+  "actionStartSession": "సెషన్ ప్రారంభించండి",
+  "actionJoin": "చేరండి",
+  "calmFull": "పూర్తి",
+  "calmGentle": "మృదువైన",
+  "calmStill": "నిశ్చల",
+  "privacyNote": "వ్యక్తిగత సందేశాలు రవాణాలోనూ నిల్వలోనూ రక్షించబడతాయి."
+}

@@ -1,0 +1,17 @@
+{
+  "@@locale": "zh",
+  "appTitle": "VoxBuds",
+  "tagline": "与你的好友实时同步一起听。",
+  "navHome": "主页",
+  "navSearch": "搜索",
+  "navLive": "直播",
+  "navChats": "聊天",
+  "navLibrary": "音乐库",
+  "actionSendSong": "发送歌曲",
+  "actionStartSession": "开始房间",
+  "actionJoin": "加入",
+  "calmFull": "完整",
+  "calmGentle": "轻柔",
+  "calmStill": "静止",
+  "privacyNote": "私人消息在传输和存储中均受保护。"
+}

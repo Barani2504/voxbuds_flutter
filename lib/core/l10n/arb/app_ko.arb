@@ -1,0 +1,17 @@
+{
+  "@@locale": "ko",
+  "appTitle": "VoxBuds",
+  "tagline": "내 사람들과 함께 라이브로 맞춰 들으세요.",
+  "navHome": "홈",
+  "navSearch": "검색",
+  "navLive": "라이브",
+  "navChats": "채팅",
+  "navLibrary": "라이브러리",
+  "actionSendSong": "노래 보내기",
+  "actionStartSession": "세션 시작",
+  "actionJoin": "참여",
+  "calmFull": "전체",
+  "calmGentle": "부드럽게",
+  "calmStill": "정지",
+  "privacyNote": "비공개 메시지는 전송 및 저장 시 보호됩니다."
+}

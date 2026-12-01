@@ -1,0 +1,17 @@
+{
+  "@@locale": "ml",
+  "appTitle": "VoxBuds",
+  "tagline": "നിങ്ങളുടെ പ്രിയപ്പെട്ടവരോടൊപ്പം തത്സമയം ഒന്നിച്ച് കേൾക്കൂ.",
+  "navHome": "ഹോം",
+  "navSearch": "തിരയുക",
+  "navLive": "ലൈവ്",
+  "navChats": "ചാറ്റുകൾ",
+  "navLibrary": "ലൈബ്രറി",
+  "actionSendSong": "പാട്ട് അയയ്ക്കുക",
+  "actionStartSession": "സെഷൻ തുടങ്ങുക",
+  "actionJoin": "ചേരുക",
+  "calmFull": "പൂർണ്ണം",
+  "calmGentle": "സൗമ്യം",
+  "calmStill": "നിശ്ചലം",
+  "privacyNote": "സ്വകാര്യ സന്ദേശങ്ങൾ കൈമാറ്റത്തിലും സംഭരണത്തിലും സുരക്ഷിതമാണ്."
+}

@@ -1,0 +1,17 @@
+{
+  "@@locale": "pt",
+  "appTitle": "VoxBuds",
+  "tagline": "Ouça com a sua galera, ao vivo e em sincronia.",
+  "navHome": "Início",
+  "navSearch": "Buscar",
+  "navLive": "Ao vivo",
+  "navChats": "Conversas",
+  "navLibrary": "Biblioteca",
+  "actionSendSong": "Enviar música",
+  "actionStartSession": "Iniciar sessão",
+  "actionJoin": "Entrar",
+  "calmFull": "Completo",
+  "calmGentle": "Suave",
+  "calmStill": "Parado",
+  "privacyNote": "Mensagens privadas protegidas em trânsito e em repouso."
+}
