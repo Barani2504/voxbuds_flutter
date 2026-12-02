@@ -8,7 +8,8 @@ const Map<String, List<double>> sessionArcPresets = {
   'Wind-down': [0.7, 0.6, 0.5, 0.42, 0.35, 0.28, 0.2, 0.12],
 };
 
-/// Flat Listening Room energy curve showing upcoming 60-minute tempo trajectory.
+/// Smooth 3-stop Aurora energy curve showing upcoming 60-minute tempo trajectory,
+/// matching React `MoodCompass.tsx` (`SessionArc`).
 class SessionArc extends StatelessWidget {
   /// Creates a [SessionArc].
   const new({
@@ -16,13 +17,13 @@ class SessionArc extends StatelessWidget {
     required this.color,
     super.key,
     this.progress = 0.18,
-    this.height = 48,
+    this.height = 44,
   });
 
   /// Normalized energy control points (`0.0..1.0`).
   final List<double> points;
 
-  /// Flat stroke color derived from the active mood/crew token.
+  /// Fallback tint color for the subtle under-curve wash.
   final Color color;
 
   /// Playhead fraction along the curve (`0.0..1.0`).
@@ -34,6 +35,7 @@ class SessionArc extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Semantics(
       label: 'Session Arc energy over the next hour',
       child: SizedBox(
@@ -42,9 +44,10 @@ class SessionArc extends StatelessWidget {
         child: CustomPaint(
           painter: _SessionArcPainter(
             points: points,
-            color: color,
-            fillColor: color.withValues(alpha: 0.14),
-            guideColor: scheme.outlineVariant,
+            fillColor: isDark
+                ? Colors.white.withValues(alpha: 0.055)
+                : color.withValues(alpha: 0.12),
+            guideColor: scheme.onSurface.withValues(alpha: 0.32),
             dotColor: scheme.onSurface,
             progress: progress.clamp(0.0, 1.0),
           ),
@@ -57,7 +60,6 @@ class SessionArc extends StatelessWidget {
 class _SessionArcPainter extends CustomPainter {
   const new({
     required this.points,
-    required this.color,
     required this.fillColor,
     required this.guideColor,
     required this.dotColor,
@@ -65,7 +67,6 @@ class _SessionArcPainter extends CustomPainter {
   });
 
   final List<double> points;
-  final Color color;
   final Color fillColor;
   final Color guideColor;
   final Color dotColor;
@@ -74,6 +75,7 @@ class _SessionArcPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (points.length < 2) return;
+    final rect = Offset.zero & size;
     final coords = <Offset>[
       for (var i = 0; i < points.length; i++)
         Offset(
@@ -100,32 +102,42 @@ class _SessionArcPainter extends CustomPainter {
       ..drawPath(
         path,
         Paint()
-          ..color = color
+          ..shader = const LinearGradient(
+            colors: [
+              Color(0xFF7C3AED),
+              Color(0xFFEC4899),
+              Color(0xFF22D3EE),
+            ],
+            stops: [0.0, 0.55, 1.0],
+          ).createShader(rect)
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 2
+          ..strokeWidth = 2.0
           ..strokeCap = StrokeCap.round,
       );
 
     final playX = progress * size.width;
-    canvas.drawLine(
-      Offset(playX, 0),
-      Offset(playX, size.height),
-      Paint()
-        ..color = guideColor
-        ..strokeWidth = 1,
-    );
+    final dashPaint = Paint()
+      ..color = guideColor
+      ..strokeWidth = 1;
+    for (var y = 0.0; y < size.height; y += 4.5) {
+      canvas.drawLine(
+        Offset(playX, y),
+        Offset(playX, (y + 2.2).clamp(0.0, size.height)),
+        dashPaint,
+      );
+    }
 
     final scaled = progress * (coords.length - 1);
     final idx = scaled.floor().clamp(0, coords.length - 2);
     final localT = scaled - idx;
     final playY =
         coords[idx].dy + (coords[idx + 1].dy - coords[idx].dy) * localT;
-    canvas.drawCircle(Offset(playX, playY), 3.5, Paint()..color = dotColor);
+    canvas.drawCircle(Offset(playX, playY), 3, Paint()..color = dotColor);
   }
 
   @override
   bool shouldRepaint(_SessionArcPainter oldDelegate) =>
       oldDelegate.points != points ||
-      oldDelegate.color != color ||
+      oldDelegate.fillColor != fillColor ||
       oldDelegate.progress != progress;
 }

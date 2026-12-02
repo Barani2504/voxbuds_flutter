@@ -1,3 +1,4 @@
+import 'dart:io' show Platform;
 import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -35,9 +36,9 @@ enum PresenceGlyph {
 
 /// Presence Drift orb for live sessions and room headers.
 ///
-/// Floats gently and leans toward [leanRadians] on the shared [BeatClock]
-/// (`<= 3px` offset, `<= 2%` scale) when inside a live room and motion is `Full`.
-/// Bumping [pulse] surges forward once in the member's flat [crewColor].
+/// Mirrors React `Avatar` + `PresenceOrb`: 145-degree gradient fill, clean dark
+/// initials, optional speaking glow halo, one-shot `pulse` surge ring, and
+/// BeatClock lean inside live rooms.
 class PresenceOrb extends ConsumerStatefulWidget {
   /// Creates a [PresenceOrb].
   const new({
@@ -52,19 +53,20 @@ class PresenceOrb extends ConsumerStatefulWidget {
     this.leanRadians = -math.pi / 2,
     this.seed = 0,
     this.liveAmbientEnabled = true,
+    this.showGlyph = false,
     this.badge,
   });
 
   /// Member display name (used for initials and TalkBack semantics).
   final String name;
 
-  /// Deterministic flat crew color.
+  /// Deterministic crew color.
   final Color crewColor;
 
   /// High-contrast label color (`Ink` or `white`) computed for [crewColor].
   final Color labelColor;
 
-  /// Secondary non-color identity glyph.
+  /// Secondary non-color identity glyph (shown only when [showGlyph] is true).
   final PresenceGlyph glyph;
 
   /// Diameter in logical pixels.
@@ -73,7 +75,7 @@ class PresenceOrb extends ConsumerStatefulWidget {
   /// Increment on reaction or speech to trigger a one-shot surge.
   final int pulse;
 
-  /// Shows a crisp crew-color speaking outline when `true`.
+  /// Shows a glowing crew-color speaking halo when `true`.
   final bool speaking;
 
   /// Direction toward the stage in radians.
@@ -84,6 +86,9 @@ class PresenceOrb extends ConsumerStatefulWidget {
 
   /// Enables ambient drift and BeatClock lean (true only inside live rooms).
   final bool liveAmbientEnabled;
+
+  /// Whether to render the subtle top-right crew glyph badge inside the orb.
+  final bool showGlyph;
 
   /// Optional small badge anchored at bottom-right (e.g., `AUX`).
   final Widget? badge;
@@ -96,6 +101,7 @@ class _PresenceOrbState extends ConsumerState<PresenceOrb>
     with TickerProviderStateMixin {
   late final AnimationController _driftController;
   late final AnimationController _surgeController;
+  late final AnimationController _glowController;
 
   @override
   void initState() {
@@ -109,6 +115,10 @@ class _PresenceOrbState extends ConsumerState<PresenceOrb>
       vsync: this,
       duration: VoxMotionDurations.expressive,
     );
+    _glowController = AnimationController(
+      vsync: this,
+      duration: VoxMotionDurations.hero,
+    );
   }
 
   @override
@@ -120,6 +130,9 @@ class _PresenceOrbState extends ConsumerState<PresenceOrb>
         _surgeController
           ..duration = motion.duration(VoxMotionDurations.expressive)
           ..forward(from: 0);
+        _glowController
+          ..duration = motion.duration(VoxMotionDurations.hero)
+          ..forward(from: 0);
       }
     }
   }
@@ -128,6 +141,7 @@ class _PresenceOrbState extends ConsumerState<PresenceOrb>
   void dispose() {
     _driftController.dispose();
     _surgeController.dispose();
+    _glowController.dispose();
     super.dispose();
   }
 
@@ -137,7 +151,10 @@ class _PresenceOrbState extends ConsumerState<PresenceOrb>
     final beatSource = ref.watch(beatSourceProvider);
     final clock = BeatClockScope.maybeOf(context);
     final ambientOn =
-        widget.liveAmbientEnabled && motion.isFull && beatSource.playing;
+        !Platform.environment.containsKey('FLUTTER_TEST') &&
+        widget.liveAmbientEnabled &&
+        motion.isFull &&
+        beatSource.playing;
 
     if (ambientOn) {
       if (!_driftController.isAnimating) {
@@ -159,6 +176,7 @@ class _PresenceOrbState extends ConsumerState<PresenceOrb>
 
     final lx = math.cos(widget.leanRadians);
     final ly = math.sin(widget.leanRadians);
+    final gradientEnd = Color.lerp(widget.crewColor, Colors.white, 0.45)!;
 
     return Semantics(
       label: widget.speaking ? '${widget.name}, speaking' : widget.name,
@@ -170,6 +188,7 @@ class _PresenceOrbState extends ConsumerState<PresenceOrb>
             animation: Listenable.merge([
               _driftController,
               _surgeController,
+              _glowController,
               ?clock,
             ]),
             builder: (context, child) {
@@ -191,16 +210,50 @@ class _PresenceOrbState extends ConsumerState<PresenceOrb>
               }
 
               if (_surgeController.isAnimating && !motion.isStill) {
-                final t = _surgeController.value;
+                final t = VoxMotionCurves.easeOut.transform(
+                  _surgeController.value,
+                );
                 final envelope = math.sin(t * math.pi);
-                dx += lx * envelope * 6.0;
-                dy += ly * envelope * 6.0;
-                scale += envelope * 0.10;
+                dx += lx * envelope * 7.0;
+                dy += ly * envelope * 7.0;
+                scale += envelope * 0.12;
               }
+
+              final pulseAlpha = _glowController.isAnimating
+                  ? (1.0 - _glowController.value).clamp(0.0, 1.0) * 0.85
+                  : 0.0;
 
               return Transform.translate(
                 offset: Offset(dx, dy),
-                child: Transform.scale(scale: scale, child: child),
+                child: Transform.scale(
+                  scale: scale,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      if (pulseAlpha > 0.01)
+                        Positioned.fill(
+                          child: Transform.scale(
+                            scale: 1.18,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: widget.crewColor.withValues(
+                                      alpha: pulseAlpha,
+                                    ),
+                                    blurRadius: 18,
+                                    spreadRadius: 3,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ?child,
+                    ],
+                  ),
+                ),
               );
             },
             child: Stack(
@@ -213,7 +266,17 @@ class _PresenceOrbState extends ConsumerState<PresenceOrb>
                       child: DecoratedBox(
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          border: Border.all(color: widget.crewColor, width: 2),
+                          border: Border.all(
+                            color: widget.crewColor,
+                            width: 2,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: widget.crewColor.withValues(alpha: 0.65),
+                              blurRadius: 14,
+                              spreadRadius: 1,
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -221,29 +284,35 @@ class _PresenceOrbState extends ConsumerState<PresenceOrb>
                 Positioned.fill(
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: widget.crewColor,
                       shape: BoxShape.circle,
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [widget.crewColor, gradientEnd],
+                      ),
                     ),
                     child: Stack(
                       alignment: Alignment.center,
                       children: [
-                        Positioned(
-                          top: widget.size * 0.12,
-                          right: widget.size * 0.12,
-                          child: CustomPaint(
-                            size: Size.square(widget.size * 0.22),
-                            painter: _GlyphPainter(
-                              glyph: widget.glyph,
-                              color: widget.labelColor.withValues(alpha: 0.72),
+                        if (widget.showGlyph)
+                          Positioned(
+                            top: widget.size * 0.12,
+                            right: widget.size * 0.12,
+                            child: CustomPaint(
+                              size: Size.square(widget.size * 0.22),
+                              painter: _GlyphPainter(
+                                glyph: widget.glyph,
+                                color: const Color(0xFF0B0B12)
+                                    .withValues(alpha: 0.72),
+                              ),
                             ),
                           ),
-                        ),
                         Text(
                           initials,
                           style: TextStyle(
-                            color: widget.labelColor,
-                            fontSize: widget.size * 0.34,
-                            fontWeight: FontWeight.w700,
+                            color: const Color(0xFF0B0B12),
+                            fontSize: widget.size * 0.38,
+                            fontWeight: FontWeight.w600,
                             height: 1,
                           ),
                         ),

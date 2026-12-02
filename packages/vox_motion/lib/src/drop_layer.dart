@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vox_motion/src/drop_bus.dart';
@@ -9,7 +11,8 @@ import 'package:vox_motion/src/tokens.dart';
 
 /// Drop-to-Send overlay using a bounded `CustomPainter` metaball pass
 /// (`saveLayer` scoped tightly to the droplet path, never full-screen) +
-/// `ColorFilter.matrix` alpha threshold for crisp flat crew-color droplets.
+/// `ColorFilter.matrix` alpha threshold with squash-and-stretch droplet physics
+/// and landing haptics matching React `DropLayer.tsx`.
 class DropLayer extends ConsumerStatefulWidget {
   /// Creates a [DropLayer] wrapping [child].
   const new({required this.child, super.key});
@@ -97,6 +100,7 @@ class _DropLayerState extends ConsumerState<DropLayer>
     controller
       ..addStatusListener((status) {
         if (status != AnimationStatus.completed || !mounted) return;
+        unawaited(HapticFeedback.selectionClick());
         request.onLand?.call();
         if (request.toOrb) {
           ref.read(dropBusProvider).emitOrb(OrbDropReaction.gulp);
@@ -181,7 +185,11 @@ class _ActiveDrop {
 }
 
 class _LandingRipple {
-  new({required this.center, required this.color, required this.controller});
+  new({
+    required this.center,
+    required this.color,
+    required this.controller,
+  });
 
   final Offset center;
   final Color color;
@@ -195,26 +203,10 @@ class _DropMetaballPainter extends CustomPainter {
   final List<_LandingRipple> ripples;
 
   static const ColorFilter _gooThreshold = ColorFilter.matrix(<double>[
-    1,
-    0,
-    0,
-    0,
-    0,
-    0,
-    1,
-    0,
-    0,
-    0,
-    0,
-    0,
-    1,
-    0,
-    0,
-    0,
-    0,
-    0,
-    22,
-    -10 * 255,
+    1, 0, 0, 0, 0,
+    0, 1, 0, 0, 0,
+    0, 0, 1, 0, 0,
+    0, 0, 0, 22, -10 * 255,
   ]);
 
   @override
@@ -233,7 +225,7 @@ class _DropMetaballPainter extends CustomPainter {
     final b = d.to;
 
     final dist = (b - a).distance;
-    final lift = math.max(64, dist * 0.42);
+    final lift = math.max<double>(70, dist * 0.45);
     final control = Offset(
       a.dx + (b.dx - a.dx) * 0.52,
       math.min(a.dy, b.dy) - lift,
@@ -246,15 +238,15 @@ class _DropMetaballPainter extends CustomPainter {
       inv * inv * a.dy + 2 * inv * arcT * control.dy + arcT * arcT * b.dy,
     );
 
-    final sourceRadius = t < 0.35 ? 20.0 * (0.55 + (t / 0.35) * 0.45) : 0.0;
+    final sourceRadius = t < 0.35 ? 24.0 * (0.5 + (t / 0.35) * 0.55) : 0.0;
     final puddleRadius = t > 0.72 ? 18.0 * ((t - 0.72) / 0.28) : 0.0;
-    final dropRadius = 12.0 * (0.8 + 0.2 * math.sin(t * math.pi));
+    final stretchX = t < 0.5 ? (0.6 + t * 0.8) : (1.0 + (t - 0.5) * 0.7);
+    final stretchY = t < 0.5 ? (0.6 + t * 1.1) : (1.15 - (t - 0.5) * 1.1);
 
-    // Bound saveLayer strictly around the active blobs rather than the full viewport.
-    final minX = math.min(a.dx, math.min(b.dx, pos.dx)) - 42;
-    final minY = math.min(a.dy, math.min(b.dy, pos.dy)) - 42;
-    final maxX = math.max(a.dx, math.max(b.dx, pos.dx)) + 42;
-    final maxY = math.max(a.dy, math.max(b.dy, pos.dy)) + 42;
+    final minX = math.min(a.dx, math.min(b.dx, pos.dx)) - 48;
+    final minY = math.min(a.dy, math.min(b.dy, pos.dy)) - 48;
+    final maxX = math.max(a.dx, math.max(b.dx, pos.dx)) + 48;
+    final maxY = math.max(a.dy, math.max(b.dy, pos.dy)) + 48;
     final bounds = Rect.fromLTRB(minX, minY, maxX, maxY);
 
     final layerPaint = Paint()..colorFilter = _gooThreshold;
@@ -266,7 +258,14 @@ class _DropMetaballPainter extends CustomPainter {
     if (sourceRadius > 1) {
       canvas.drawCircle(a, sourceRadius, blobPaint);
     }
-    canvas.drawCircle(pos, dropRadius, blobPaint);
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: pos,
+        width: 24 * stretchX,
+        height: 24 * stretchY,
+      ),
+      blobPaint,
+    );
     if (puddleRadius > 1) {
       canvas.drawCircle(b, puddleRadius, blobPaint);
     }
@@ -275,8 +274,8 @@ class _DropMetaballPainter extends CustomPainter {
 
   void _paintRipple(Canvas canvas, _LandingRipple r) {
     final eased = VoxMotionCurves.easeOut.transform(r.controller.value);
-    final radius = 14.0 + eased * 28.0;
-    final opacity = (0.75 * (1.0 - eased)).clamp(0.0, 1.0);
+    final radius = 12.0 + eased * 32.0;
+    final opacity = (0.70 * (1.0 - eased)).clamp(0.0, 1.0);
     if (opacity <= 0.01) return;
 
     final paint = Paint()

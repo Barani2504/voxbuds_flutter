@@ -7,18 +7,25 @@ import 'package:vox_motion/vox_motion.dart';
 import 'package:voxbuds/core/theme/crew_identity.dart';
 import 'package:voxbuds/core/theme/theme_controller.dart';
 import 'package:voxbuds/core/theme/vox_theme.dart';
+import 'package:voxbuds/core/theme/vox_widgets.dart';
 import 'package:voxbuds/features/social/presentation/controllers/social_controller.dart';
 
 /// Opens the Listening Room avatar sheet from Home or Chats (`radius 28`).
 Future<void> showProfileSheet(BuildContext context) {
-  final colors = context.voxColors;
   return showModalBottomSheet<void>(
     context: context,
-    backgroundColor: colors.raised,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-    ),
-    builder: (context) => const _ProfileSheetContent(),
+    backgroundColor: Colors.transparent,
+    builder: (context) {
+      final colors = context.voxColors;
+      return Container(
+        decoration: BoxDecoration(
+          color: colors.surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          border: Border.all(color: colors.line),
+        ),
+        child: const _ProfileSheetContent(),
+      );
+    },
   );
 }
 
@@ -59,13 +66,17 @@ class _ProfileSheetContent extends ConsumerWidget {
                     onTap: () => pushAndClose('/profile'),
                     child: Row(
                       children: [
-                        PresenceOrb(
-                          name: profile.displayName,
-                          crewColor: profile.crew.color,
-                          labelColor: profile.crew.contrastLabel,
-                          glyph: profile.crew.glyph,
-                          size: 56,
-                          liveAmbientEnabled: false,
+                        Container(
+                          padding: const EdgeInsets.all(2.5),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: profile.crew.gradient,
+                          ),
+                          child: VoxAvatar(
+                            name: profile.displayName,
+                            color: profile.crew.color,
+                            size: 54,
+                          ),
                         ),
                         const SizedBox(width: 14),
                         Expanded(
@@ -101,13 +112,13 @@ class _ProfileSheetContent extends ConsumerWidget {
             Row(
               children: [
                 Expanded(
-                  child: InkWell(
+                  child: PressSquish(
                     onTap: () => pushAndClose('/profile'),
                     child: Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: colors.surface,
-                        borderRadius: BorderRadius.circular(8),
+                        color: colors.raised,
+                        borderRadius: BorderRadius.circular(20),
                         border: Border.all(color: colors.line),
                       ),
                       child: Column(
@@ -127,13 +138,13 @@ class _ProfileSheetContent extends ConsumerWidget {
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: InkWell(
+                  child: PressSquish(
                     onTap: () => pushAndClose('/profile'),
                     child: Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: colors.surface,
-                        borderRadius: BorderRadius.circular(8),
+                        color: colors.raised,
+                        borderRadius: BorderRadius.circular(20),
                         border: Border.all(color: colors.line),
                       ),
                       child: Column(

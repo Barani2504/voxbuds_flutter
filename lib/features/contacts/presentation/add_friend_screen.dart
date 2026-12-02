@@ -8,7 +8,9 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:vox_motion/vox_motion.dart';
 import 'package:voxbuds/core/share/share_card_exporter.dart';
 import 'package:voxbuds/core/theme/sonic_fingerprint_art.dart';
+import 'package:voxbuds/core/theme/vox_colors.dart';
 import 'package:voxbuds/core/theme/vox_theme.dart';
+import 'package:voxbuds/core/theme/vox_widgets.dart';
 import 'package:voxbuds/features/player/presentation/controllers/player_controller.dart';
 import 'package:voxbuds/features/social/domain/social_models.dart';
 import 'package:voxbuds/features/social/presentation/controllers/social_controller.dart';
@@ -80,8 +82,13 @@ class _AddFriendScreenState extends ConsumerState<AddFriendScreen> {
         )
         .toList();
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final motion = ref.watch(motionLevelProvider);
+
     return Scaffold(
+      backgroundColor: colors.bg,
       appBar: AppBar(
+        backgroundColor: colors.surface.withValues(alpha: 0.72),
         leading: IconButton(
           tooltip: 'Back',
           onPressed: () => context.pop(),
@@ -89,233 +96,272 @@ class _AddFriendScreenState extends ConsumerState<AddFriendScreen> {
         ),
         title: Text('Add friends', style: type.title),
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          RepaintBoundary(
-            key: _sigilBoundaryKey,
-            child: Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: colors.raised,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: colors.line),
+      body: AuroraBackdrop(
+        calmLevel: motion.effectiveLevel,
+        isDark: isDark,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            RepaintBoundary(
+              key: _sigilBoundaryKey,
+              child: PrismGlass(
+                borderRadius: 26,
+                glowColor: VoxPalette.violet,
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        SonicFingerprintArt(
+                          seedId: profile.inviteCode,
+                          size: 56,
+                          radius: 16,
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Your Sound Sigil invite',
+                                style: type.title,
+                              ),
+                              Text(
+                                '@${profile.username}, expires in 24 hours',
+                                style: type.caption,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 18),
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: QrImageView(
+                            data: deepLink,
+                            size: 96,
+                            eyeStyle: const QrEyeStyle(
+                              eyeShape: QrEyeShape.square,
+                              color: Color(0xFF17122B),
+                            ),
+                            dataModuleStyle: const QrDataModuleStyle(
+                              dataModuleShape: QrDataModuleShape.square,
+                              color: Color(0xFF17122B),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Invite code',
+                                style: type.caption.copyWith(
+                                  color: colors.link,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              SelectableText(
+                                profile.inviteCode,
+                                style: type.display,
+                              ),
+                              const SizedBox(height: 4),
+                              Text(deepLink, style: type.caption),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
+            ),
+            const SizedBox(height: 14),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                VoxAuroraButton(
+                  label: 'Copy code',
+                  icon: Icons.copy,
+                  height: 44,
+                  onPressed: () {
+                    unawaited(
+                      Clipboard.setData(
+                        ClipboardData(text: profile.inviteCode),
+                      ),
+                    );
+                    playerController.notify('Copied ${profile.inviteCode}');
+                  },
+                ),
+                VoxGlassButton(
+                  label: 'Share Sound Sigil',
+                  icon: Icons.share_outlined,
+                  height: 44,
+                  onPressed: () async {
+                    final ok = await ShareCardExporter.exportAndShare(
+                      boundaryKey: _sigilBoundaryKey,
+                      fileName: 'voxbuds_sound_sigil_${profile.inviteCode}',
+                      shareText:
+                          'Join me in a VoxBuds listening session with code ${profile.inviteCode}',
+                      deepLink: deepLink,
+                    );
+                    if (ok) {
+                      playerController.notify('Sound Sigil invite shared');
+                    }
+                  },
+                ),
+                VoxGlassButton(
+                  label: 'New code',
+                  height: 44,
+                  onPressed: profileController.regenerateInviteCode,
+                ),
+              ],
+            ),
+            if (_redeemedName != null) ...[
+              const SizedBox(height: 16),
+              VoxGlass.readable(
+                borderRadius: 20,
+                glowColor: VoxPalette.cyan,
+                padding: const EdgeInsets.all(14),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '$_redeemedName joined from your invite code.',
+                        style: type.bodyStrong,
+                      ),
+                    ),
+                    VoxAuroraButton(
+                      label: 'Open chats',
+                      height: 40,
+                      onPressed: () => context.go('/chats'),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: 24),
+            Text("Redeem a friend's code", style: type.title),
+            const SizedBox(height: 10),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _codeController,
+                    textCapitalization: TextCapitalization.characters,
+                    maxLength: InviteCodeCodec.length,
+                    onSubmitted: (_) => _redeemCode(),
+                    decoration: InputDecoration(
+                      hintText: '8-character code',
+                      errorText: _codeError,
+                      filled: true,
+                      fillColor: colors.glassFill,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                VoxAuroraButton(
+                  label: 'Redeem',
+                  height: 52,
+                  onPressed: _redeemCode,
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            Text('Suggested people', style: type.title),
+            const SizedBox(height: 10),
+            VoxGlass.pill(
+              blurSigma: 14,
+              darkOverlay: false,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: TextField(
+                onChanged: (value) => setState(() => _searchQuery = value),
+                style: type.body,
+                decoration: InputDecoration(
+                  hintText: 'Filter suggestions',
+                  hintStyle: type.caption,
+                  prefixIcon: Icon(Icons.search, color: colors.muted),
+                  border: InputBorder.none,
+                  isDense: true,
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            for (final person in suggested)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: VoxGlass.readable(
+                  borderRadius: 18,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  child: Row(
                     children: [
-                      SonicFingerprintArt(seedId: profile.inviteCode, size: 56),
-                      const SizedBox(width: 14),
+                      Container(
+                        padding: const EdgeInsets.all(1.5),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: person.crew.gradient,
+                        ),
+                        child: PresenceOrb(
+                          name: person.name,
+                          crewColor: person.crew.color,
+                          labelColor: person.crew.contrastLabel,
+                          glyph: person.crew.glyph,
+                          size: 42,
+                          liveAmbientEnabled: false,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('Your Sound Sigil invite', style: type.title),
+                            Text(person.name, style: type.bodyStrong),
                             Text(
-                              '@${profile.username}, expires in 24 hours',
+                              '${person.mutualFriends} mutual friends, ${person.matchPercent}% match',
                               style: type.caption,
                             ),
                           ],
                         ),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: colors.line),
-                        ),
-                        child: QrImageView(
-                          data: deepLink,
-                          size: 96,
-                          eyeStyle: const QrEyeStyle(
-                            eyeShape: QrEyeShape.square,
-                            color: Color(0xFF15202E),
-                          ),
-                          dataModuleStyle: const QrDataModuleStyle(
-                            dataModuleShape: QrDataModuleShape.square,
-                            color: Color(0xFF15202E),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('Invite code', style: type.caption),
-                            const SizedBox(height: 4),
-                            SelectableText(
-                              profile.inviteCode,
-                              style: type.display,
-                            ),
-                            const SizedBox(height: 4),
-                            Text(deepLink, style: type.caption),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              FilledButton.icon(
-                onPressed: () {
-                  unawaited(
-                    Clipboard.setData(ClipboardData(text: profile.inviteCode)),
-                  );
-                  playerController.notify('Copied ${profile.inviteCode}');
-                },
-                icon: const Icon(Icons.copy, size: 18),
-                label: const Text('Copy code'),
-              ),
-              OutlinedButton.icon(
-                onPressed: () async {
-                  final ok = await ShareCardExporter.exportAndShare(
-                    boundaryKey: _sigilBoundaryKey,
-                    fileName: 'voxbuds_sound_sigil_${profile.inviteCode}',
-                    shareText:
-                        'Join me in a VoxBuds listening session with code ${profile.inviteCode}',
-                    deepLink: deepLink,
-                  );
-                  if (ok) {
-                    playerController.notify('Sound Sigil invite shared');
-                  }
-                },
-                icon: const Icon(Icons.share_outlined, size: 18),
-                label: const Text('Share Sound Sigil'),
-              ),
-              OutlinedButton(
-                onPressed: profileController.regenerateInviteCode,
-                child: const Text('New code'),
-              ),
-            ],
-          ),
-          if (_redeemedName != null) ...[
-            const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: colors.surface,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: colors.success),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      '$_redeemedName joined from your invite code.',
-                      style: type.bodyStrong,
-                    ),
-                  ),
-                  FilledButton(
-                    onPressed: () => context.go('/chats'),
-                    child: const Text('Open chats'),
-                  ),
-                ],
-              ),
-            ),
-          ],
-          const SizedBox(height: 24),
-          Text("Redeem a friend's code", style: type.title),
-          const SizedBox(height: 8),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _codeController,
-                  textCapitalization: TextCapitalization.characters,
-                  maxLength: InviteCodeCodec.length,
-                  onSubmitted: (_) => _redeemCode(),
-                  decoration: InputDecoration(
-                    hintText: '8-character code',
-                    errorText: _codeError,
-                    border: const OutlineInputBorder(),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              SizedBox(
-                height: 54,
-                child: FilledButton(
-                  onPressed: _redeemCode,
-                  child: const Text('Redeem'),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          Text('Suggested people', style: type.title),
-          const SizedBox(height: 8),
-          TextField(
-            onChanged: (value) => setState(() => _searchQuery = value),
-            decoration: const InputDecoration(
-              hintText: 'Filter suggestions',
-              prefixIcon: Icon(Icons.search),
-              border: OutlineInputBorder(),
-              isDense: true,
-            ),
-          ),
-          const SizedBox(height: 8),
-          for (final person in suggested)
-            Container(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              decoration: BoxDecoration(
-                border: Border(bottom: BorderSide(color: colors.line)),
-              ),
-              child: Row(
-                children: [
-                  PresenceOrb(
-                    name: person.name,
-                    crewColor: person.crew.color,
-                    labelColor: person.crew.contrastLabel,
-                    glyph: person.crew.glyph,
-                    size: 44,
-                    liveAmbientEnabled: false,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(person.name, style: type.bodyStrong),
+                      if (chatsState.sentRequests.any((r) => r.id == person.id))
                         Text(
-                          '${person.mutualFriends} mutual friends, ${person.matchPercent}% match',
-                          style: type.caption,
+                          'Sent',
+                          style: type.caption.copyWith(color: colors.cyan),
+                        )
+                      else
+                        VoxGlassButton(
+                          label: 'Add friend',
+                          height: 38,
+                          onPressed: () {
+                            chatsController.sendFriendRequest(person);
+                            playerController.notify(
+                              'Friend request sent to ${person.name}',
+                            );
+                          },
                         ),
-                      ],
-                    ),
+                    ],
                   ),
-                  if (chatsState.sentRequests.any((r) => r.id == person.id))
-                    const Text('Sent')
-                  else
-                    OutlinedButton(
-                      onPressed: () {
-                        chatsController.sendFriendRequest(person);
-                        playerController.notify(
-                          'Friend request sent to ${person.name}',
-                        );
-                      },
-                      child: const Text('Add friend'),
-                    ),
-                ],
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }

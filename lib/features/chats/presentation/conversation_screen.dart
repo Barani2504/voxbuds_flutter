@@ -9,15 +9,19 @@ import 'package:voxbuds/core/theme/crew_identity.dart';
 import 'package:voxbuds/core/theme/sonic_fingerprint_art.dart';
 import 'package:voxbuds/core/theme/vox_colors.dart';
 import 'package:voxbuds/core/theme/vox_theme.dart';
+import 'package:voxbuds/core/theme/vox_widgets.dart';
 import 'package:voxbuds/features/player/domain/catalog_models.dart';
 import 'package:voxbuds/features/player/presentation/controllers/player_controller.dart';
+import 'package:voxbuds/features/player/presentation/widgets/scrub_wave.dart';
 import 'package:voxbuds/features/social/domain/social_models.dart';
 import 'package:voxbuds/features/social/presentation/controllers/social_controller.dart';
 
-/// DM or group thread screen featuring Listening Room chat bubbles (`18` / `4`
-/// tail corner), Echo markers on song cards in author crew colors, `DropLayer`
-/// song drops from `VoxOrb`, `ContextPortal` card expansion, `SingingWave` voice
-/// clips, TTL disappearing policy, and in-app UGC report/block/mute controls.
+/// DM or group thread screen aligned to React `Conversation` (`gAsiyN6VGcsrraDH9i85Ld.frame`):
+/// Clean frosted header with Listen Together (`Headphones`) + Voice Call icons,
+/// floating Now Playing capsule (`Join`), pinned message banner, solid violet
+/// outgoing / raised incoming bubbles (`18`/`6` tail), overlapping reaction chips,
+/// rich Song cards (`Queue / Playlist / Together` + `PortalPlayer`), `EqTyping`,
+/// `Drop what's playing` bar above the composer, and zero missing-glyph boxes.
 class ConversationScreen extends ConsumerStatefulWidget {
   /// Creates a [ConversationScreen].
   const new({required this.chatId, super.key});
@@ -371,6 +375,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
     final catalog = ref.watch(catalogRepositoryProvider);
     final chatsState = ref.watch(chatsControllerProvider);
     final chatsController = ref.read(chatsControllerProvider.notifier);
+    final playerState = ref.watch(playerControllerProvider);
+    final playerController = ref.read(playerControllerProvider.notifier);
 
     final thread = chatsState.threads.firstWhere(
       (t) => t.id == widget.chatId,
@@ -381,38 +387,33 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
     final friend = thread.friendId != null
         ? catalog.friendById(thread.friendId!)
         : null;
+    final friendListening = friend?.listeningSongId != null
+        ? catalog.songById(friend!.listeningSongId!)
+        : null;
 
     final statusLine = isGroup
-        ? '${thread.memberIds.length} members, 4 online'
-        : (friend != null && friend.listeningSongId != null)
-        ? 'Listening to ${catalog.songById(friend.listeningSongId!).title}'
+        ? '${thread.memberIds.length} members · 4 online'
+        : friendListening != null
+        ? 'listening to ${friendListening.title}'
         : 'Online';
 
     return Scaffold(
       backgroundColor: colors.bg,
       appBar: AppBar(
-        backgroundColor: colors.surface.withValues(alpha: 0.86),
+        backgroundColor: colors.surface.withValues(alpha: 0.88),
         leading: IconButton(
           tooltip: 'Back',
           onPressed: () => context.pop(),
-          icon: const Icon(Icons.chevron_left),
+          icon: const Icon(Icons.chevron_left, size: 28),
         ),
+        titleSpacing: 0,
         title: Row(
           children: [
-            Container(
-              padding: const EdgeInsets.all(1.5),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: thread.crew.gradient,
-              ),
-              child: PresenceOrb(
-                name: thread.title,
-                crewColor: thread.crew.color,
-                labelColor: thread.crew.contrastLabel,
-                glyph: thread.crew.glyph,
-                size: 36,
-                liveAmbientEnabled: false,
-              ),
+            VoxAvatar(
+              name: thread.title,
+              color: thread.crew.color,
+              size: 38,
+              online: friend?.online,
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -430,7 +431,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: type.caption.copyWith(
-                      color: statusLine.startsWith('Listening')
+                      fontSize: 12,
+                      color: statusLine.startsWith('listening')
                           ? colors.cyan
                           : colors.muted,
                     ),
@@ -442,12 +444,17 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
         ),
         actions: [
           IconButton(
+            tooltip: 'Listen together',
+            onPressed: () => context.push('/vox-room'),
+            icon: Icon(Icons.headphones_outlined, color: colors.ink, size: 21),
+          ),
+          IconButton(
             tooltip: 'Search messages',
             onPressed: () => setState(() {
               _searching = !_searching;
               if (!_searching) _searchQuery = '';
             }),
-            icon: const Icon(Icons.search),
+            icon: Icon(Icons.search, color: colors.ink, size: 21),
           ),
           PopupMenuButton<String>(
             tooltip: 'Conversation options',
@@ -509,6 +516,51 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
         colors: colors,
         child: Column(
           children: [
+            // Floating Now Playing capsule matching React Conversation
+            if (friendListening != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
+                child: PressSquish(
+                  onTap: () => unawaited(
+                    playerController.playSong(friendListening),
+                  ),
+                  child: VoxGlass.pill(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SonicFingerprintArt(
+                          seedId: friendListening.albumId,
+                          size: 24,
+                          radius: 99,
+                        ),
+                        const SizedBox(width: 8),
+                        VoxEqualizer(bars: 3, height: 11, color: colors.cyan),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            '${friend!.name.split(' ').first} · ${friendListening.title}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: type.caption.copyWith(color: colors.ink),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Join',
+                          style: type.caption.copyWith(
+                            color: colors.cyan,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             if (_searching)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
@@ -539,16 +591,44 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
                 ),
                 color: colors.surface,
                 child: Text(
-                  'Disappearing messages active, ${thread.disappearing.label}',
+                  'Disappearing messages active · ${thread.disappearing.label}',
                   textAlign: TextAlign.center,
                   style: type.caption,
                 ),
               ),
             Expanded(
               child: ListView.builder(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                itemCount: messages.length,
+                padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+                itemCount: messages.length + (thread.isTyping ? 1 : 0),
                 itemBuilder: (context, index) {
+                  if (index == messages.length) {
+                    return Align(
+                      alignment: Alignment.centerLeft,
+                      child: Container(
+                        margin: const EdgeInsets.only(top: 4),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colors.raised,
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            EqTyping(color: colors.cyan, bpm: 118),
+                            const SizedBox(width: 8),
+                            Text(
+                              'typing',
+                              style: type.caption.copyWith(color: colors.muted),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }
+
                   final message = messages[index];
                   final matchesQuery =
                       _searchQuery.trim().isNotEmpty &&
@@ -570,6 +650,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
                             : message.id;
                       });
                     },
+                    onReplySwipe: () => setState(() => _replyTo = message),
                     onLongPress: () => unawaited(_showMessageActions(message)),
                     onVotePoll: (optionIndex) => chatsController.votePoll(
                       thread.id,
@@ -594,7 +675,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
                 ),
                 child: Row(
                   children: [
-                    Icon(Icons.reply, size: 18, color: colors.brand),
+                    Icon(Icons.reply, size: 18, color: colors.link),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -612,11 +693,59 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
                   ],
                 ),
               ),
+
+            // Drop what's playing pill above composer matching React
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
+              child: PressSquish(
+                onTap: _dropCurrentSong,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 7,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.surface.withValues(alpha: 0.90),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: colors.line),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SonicFingerprintArt(
+                        seedId: playerState.currentSong.albumId,
+                        size: 20,
+                        radius: 99,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Drop what’s playing · ',
+                        style: type.caption.copyWith(
+                          color: colors.ink,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Flexible(
+                        child: Text(
+                          playerState.currentSong.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: type.caption.copyWith(color: colors.muted),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+
+            // Frosted Composer bar
             VoxGlass.surface(
               key: _composerDropKey,
               borderRadius: 0,
-              scrimOpacity: 0.86,
-              padding: const EdgeInsets.fromLTRB(10, 8, 10, 12),
+              scrimOpacity: 0.90,
+              showBorder: false,
+              padding: const EdgeInsets.fromLTRB(10, 6, 10, 10),
               child: SafeArea(
                 top: false,
                 child: Row(
@@ -624,17 +753,20 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
                     IconButton(
                       tooltip: 'Send song',
                       constraints: const BoxConstraints(
-                        minWidth: 48,
-                        minHeight: 48,
+                        minWidth: 42,
+                        minHeight: 42,
                       ),
                       onPressed: _dropCurrentSong,
                       icon: Icon(Icons.music_note, color: colors.link),
                     ),
                     Expanded(
-                      child: VoxGlass.pill(
-                        blurSigma: 12,
-                        darkOverlay: false,
+                      child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 14),
+                        decoration: BoxDecoration(
+                          color: colors.raised,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: colors.line),
+                        ),
                         child: TextField(
                           controller: _textController,
                           onChanged: (value) =>
@@ -657,8 +789,8 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
                     IconButton(
                       tooltip: 'Send voice clip',
                       constraints: const BoxConstraints(
-                        minWidth: 48,
-                        minHeight: 48,
+                        minWidth: 42,
+                        minHeight: 42,
                       ),
                       onPressed: () {
                         chatsController.sendMessage(
@@ -674,22 +806,16 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
                       onTap: _sendText,
                       enableHaptic: true,
                       child: Container(
-                        width: 46,
-                        height: 46,
+                        width: 44,
+                        height: 44,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           gradient: colors.auroraButtonGradient,
-                          boxShadow: [
-                            BoxShadow(
-                              color: VoxPalette.violet.withValues(alpha: 0.35),
-                              blurRadius: 16,
-                            ),
-                          ],
                         ),
                         child: const Icon(
                           Icons.send,
                           color: Colors.white,
-                          size: 20,
+                          size: 19,
                         ),
                       ),
                     ),
@@ -712,6 +838,7 @@ class _ChatBubbleRow extends ConsumerWidget {
     required this.highlighted,
     required this.playingVoice,
     required this.onToggleVoice,
+    required this.onReplySwipe,
     required this.onLongPress,
     required this.onVotePoll,
     required this.onOpenViewOnce,
@@ -723,6 +850,7 @@ class _ChatBubbleRow extends ConsumerWidget {
   final bool highlighted;
   final bool playingVoice;
   final VoidCallback onToggleVoice;
+  final VoidCallback onReplySwipe;
   final VoidCallback onLongPress;
   final ValueChanged<int> onVotePoll;
   final VoidCallback onOpenViewOnce;
@@ -741,296 +869,313 @@ class _ChatBubbleRow extends ConsumerWidget {
         : sender!.crew;
     final textColor = isMine ? Colors.white : colors.ink;
     final mutedTextColor = isMine
-        ? Colors.white.withValues(alpha: 0.80)
+        ? Colors.white.withValues(alpha: 0.78)
         : colors.muted;
     final portalKey = GlobalKey();
     final echoCardKey = GlobalKey();
+    final hasReactions = message.reactions.isNotEmpty;
 
     return Align(
       alignment: isMine ? Alignment.centerRight : Alignment.centerLeft,
       child: GestureDetector(
         onLongPress: onLongPress,
-        child: Container(
-          constraints: const BoxConstraints(maxWidth: 310),
-          margin: const EdgeInsets.only(bottom: 10),
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            gradient: isMine ? colors.auroraButtonGradient : null,
-            color: isMine ? null : colors.surface.withValues(alpha: 0.82),
-            borderRadius: BorderRadius.only(
-              topLeft: const Radius.circular(20),
-              topRight: const Radius.circular(20),
-              bottomLeft: Radius.circular(isMine ? 20 : 6),
-              bottomRight: Radius.circular(isMine ? 6 : 20),
-            ),
-            border: isMine && !highlighted
-                ? null
-                : Border.all(
-                    color: highlighted ? colors.cyan : colors.line,
-                    width: highlighted ? 1.8 : 1,
-                  ),
-            boxShadow: isMine
-                ? [
-                    BoxShadow(
-                      color: VoxPalette.violet.withValues(alpha: 0.25),
-                      blurRadius: 16,
-                      offset: const Offset(0, 4),
-                    ),
-                  ]
-                : null,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (isGroup && !isMine && sender != null) ...[
-                Text(
-                  sender.name,
-                  style: type.caption.copyWith(
-                    color: senderCrew.color,
-                    fontWeight: FontWeight.w700,
-                  ),
+        onHorizontalDragEnd: (details) {
+          if ((details.primaryVelocity ?? 0) > 250) {
+            onReplySwipe();
+          }
+        },
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Container(
+              constraints: const BoxConstraints(maxWidth: 300),
+              margin: EdgeInsets.only(bottom: hasReactions ? 18 : 8),
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+              decoration: BoxDecoration(
+                // React Conversation uses solid violet for outgoing, raised surface for incoming
+                color: isMine ? VoxPalette.violet : colors.raised,
+                borderRadius: BorderRadius.only(
+                  topLeft: const Radius.circular(18),
+                  topRight: const Radius.circular(18),
+                  bottomLeft: Radius.circular(isMine ? 18 : 6),
+                  bottomRight: Radius.circular(isMine ? 6 : 18),
                 ),
-                const SizedBox(height: 4),
-              ],
-              if (message.replyToId != null)
-                Container(
-                  margin: const EdgeInsets.only(bottom: 6),
-                  padding: const EdgeInsets.only(left: 8),
-                  decoration: BoxDecoration(
-                    border: Border(
-                      left: BorderSide(color: senderCrew.color, width: 3),
+                border: highlighted
+                    ? Border.all(color: colors.cyan, width: 1.8)
+                    : null,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (isGroup && !isMine && sender != null) ...[
+                    Text(
+                      sender.name,
+                      style: type.caption.copyWith(
+                        color: senderCrew.color,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                  ),
-                  child: Text(
-                    'Reply',
-                    style: type.caption.copyWith(color: mutedTextColor),
-                  ),
-                ),
-              if (message.type == ChatMessageType.song &&
-                  message.songId != null) ...[
-                _SongMessageCard(
-                  song: catalog.songById(message.songId!),
-                  artistName: catalog
-                      .artistById(catalog.songById(message.songId!).artistId)
-                      .name,
-                  crew: senderCrew,
-                  portalKey: portalKey,
-                  echoCardKey: echoCardKey,
-                  echoAtSeconds: message.echoAtSeconds,
-                  echoEmoji: message.echoEmoji,
-                  onOpenPortal: () {
-                    final song = catalog.songById(message.songId!);
-                    unawaited(playerController.playSong(song));
-                    showContextPortal(
-                      context: context,
-                      sourceKey: portalKey,
-                      builder: (close) => Scaffold(
-                        appBar: AppBar(
-                          leading: IconButton(
-                            onPressed: close,
-                            icon: const Icon(Icons.close),
-                          ),
-                          title: Text(song.title, style: type.title),
+                    const SizedBox(height: 4),
+                  ],
+                  if (message.replyToId != null)
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 6),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border(
+                          left: BorderSide(color: senderCrew.color, width: 3),
                         ),
-                        body: Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
+                      ),
+                      child: Text(
+                        'Replying to thread',
+                        style: type.caption.copyWith(color: mutedTextColor),
+                      ),
+                    ),
+                  if (message.type == ChatMessageType.song &&
+                      message.songId != null) ...[
+                    _SongMessageCard(
+                      song: catalog.songById(message.songId!),
+                      artistName: catalog
+                          .artistById(
+                            catalog.songById(message.songId!).artistId,
+                          )
+                          .name,
+                      crew: senderCrew,
+                      portalKey: portalKey,
+                      echoCardKey: echoCardKey,
+                      echoAtSeconds: message.echoAtSeconds,
+                      onQueue: () => playerController.addToQueue(
+                        catalog.songById(message.songId!),
+                      ),
+                      onTogether: () => context.push('/vox-room'),
+                      onOpenPortal: () {
+                        final song = catalog.songById(message.songId!);
+                        unawaited(playerController.playSong(song));
+                        showContextPortal(
+                          context: context,
+                          sourceKey: portalKey,
+                          builder: (close) => _PortalPlayerBody(
+                            song: song,
+                            artistName: catalog.artistById(song.artistId).name,
+                            onClose: close,
+                          ),
+                        );
+                      },
+                      onShareEchoCard: () {
+                        unawaited(
+                          ShareCardExporter.exportAndShare(
+                            boundaryKey: echoCardKey,
+                            fileName: 'voxbuds_echo_${message.songId}',
+                            shareText:
+                                'Echo on ${catalog.songById(message.songId!).title}',
+                            deepLink: 'https://voxbuds.app/s/${message.songId}',
+                          ),
+                        );
+                      },
+                    ),
+                    if (message.text != null) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        message.text!,
+                        style: type.body.copyWith(color: textColor),
+                      ),
+                    ],
+                  ] else if (message.type == ChatMessageType.voice) ...[
+                    Row(
+                      children: [
+                        IconButton(
+                          tooltip: playingVoice ? 'Pause voice' : 'Play voice',
+                          onPressed: onToggleVoice,
+                          icon: Icon(
+                            playingVoice ? Icons.pause : Icons.play_arrow,
+                            color: textColor,
+                          ),
+                        ),
+                        Expanded(
+                          child: SingingWave(
+                            activeColor: senderCrew.color,
+                            inactiveColor: mutedTextColor,
+                            playing: playingVoice,
+                            progress: playingVoice ? 0.55 : 0.25,
+                            seed: message.id.hashCode,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          formatTrackSeconds(message.voiceDurationSeconds ?? 8),
+                          style: type.caption.copyWith(color: mutedTextColor),
+                        ),
+                      ],
+                    ),
+                    if (message.transcript != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          message.transcript!,
+                          style: type.caption.copyWith(color: mutedTextColor),
+                        ),
+                      ),
+                  ] else if (message.type == ChatMessageType.viewOnce) ...[
+                    InkWell(
+                      onTap: message.viewOnceOpened ? null : onOpenViewOnce,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
                             children: [
-                              SonicFingerprintArt(
-                                seedId: song.albumId,
-                                size: 180,
+                              Container(
+                                width: 26,
+                                height: 26,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: colors.cyan,
+                                    width: 1.5,
+                                  ),
+                                ),
+                                child: Icon(
+                                  message.viewOnceOpened
+                                      ? Icons.visibility_off_outlined
+                                      : Icons.local_fire_department_outlined,
+                                  size: 15,
+                                  color: colors.cyan,
+                                ),
                               ),
-                              const SizedBox(height: 16),
-                              Text(song.title, style: type.display),
-                              const SizedBox(height: 8),
-                              FilledButton(
-                                onPressed: () {
-                                  close();
-                                  unawaited(context.push('/now-playing'));
-                                },
-                                child: const Text('Open player'),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  message.viewOnceOpened
+                                      ? 'Opened view-once clip'
+                                      : (message.text ?? 'Photo · view once'),
+                                  style: type.bodyStrong.copyWith(
+                                    color: textColor,
+                                  ),
+                                ),
                               ),
                             ],
                           ),
-                        ),
-                      ),
-                    );
-                  },
-                  onShareEchoCard: () {
-                    unawaited(
-                      ShareCardExporter.exportAndShare(
-                        boundaryKey: echoCardKey,
-                        fileName: 'voxbuds_echo_${message.songId}',
-                        shareText:
-                            'Echo on ${catalog.songById(message.songId!).title}',
-                        deepLink: 'https://voxbuds.app/s/${message.songId}',
-                      ),
-                    );
-                  },
-                ),
-                if (message.text != null) ...[
-                  const SizedBox(height: 6),
-                  Text(
-                    message.text!,
-                    style: type.body.copyWith(color: textColor),
-                  ),
-                ],
-              ] else if (message.type == ChatMessageType.voice) ...[
-                Row(
-                  children: [
-                    IconButton(
-                      tooltip: playingVoice ? 'Pause voice' : 'Play voice',
-                      onPressed: onToggleVoice,
-                      icon: Icon(
-                        playingVoice ? Icons.pause : Icons.play_arrow,
-                        color: textColor,
-                      ),
-                    ),
-                    Expanded(
-                      child: SingingWave(
-                        activeColor: senderCrew.color,
-                        inactiveColor: mutedTextColor,
-                        playing: playingVoice,
-                        progress: playingVoice ? 0.55 : 0.25,
-                        seed: message.id.hashCode,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      formatTrackSeconds(message.voiceDurationSeconds ?? 8),
-                      style: type.caption.copyWith(color: mutedTextColor),
-                    ),
-                  ],
-                ),
-                if (message.transcript != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(
-                      message.transcript!,
-                      style: type.caption.copyWith(color: mutedTextColor),
-                    ),
-                  ),
-              ] else if (message.type == ChatMessageType.viewOnce) ...[
-                InkWell(
-                  onTap: message.viewOnceOpened ? null : onOpenViewOnce,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(
-                            message.viewOnceOpened
-                                ? Icons.visibility_off_outlined
-                                : Icons.looks_one_outlined,
-                            color: textColor,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              message.viewOnceOpened
-                                  ? 'Opened view-once clip'
-                                  : (message.text ?? 'Tap to view once'),
-                              style: type.bodyStrong.copyWith(color: textColor),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Best-effort view-once, screenshots are not blocked.',
-                        style: type.caption.copyWith(color: mutedTextColor),
-                      ),
-                    ],
-                  ),
-                ),
-              ] else if (message.type == ChatMessageType.poll) ...[
-                Text(
-                  message.pollQuestion ?? 'Poll',
-                  style: type.bodyStrong.copyWith(color: textColor),
-                ),
-                const SizedBox(height: 8),
-                for (var i = 0; i < message.pollOptions.length; i++)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: textColor,
-                        side: BorderSide(color: colors.line),
-                      ),
-                      onPressed: () => onVotePoll(i),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              message.pollOptions[i].label,
-                              style: type.body.copyWith(color: textColor),
-                            ),
-                          ),
+                          const SizedBox(height: 4),
                           Text(
-                            '${message.pollOptions[i].voterIds.length}',
+                            'Best-effort view-once, screenshots are not blocked.',
                             style: type.caption.copyWith(color: mutedTextColor),
                           ),
                         ],
                       ),
                     ),
-                  ),
-              ] else if (message.type == ChatMessageType.event) ...[
-                Text(
-                  message.eventTitle ?? 'Listening party',
-                  style: type.bodyStrong.copyWith(color: textColor),
-                ),
-                if (message.eventWhen != null)
-                  Text(
-                    message.eventWhen!,
-                    style: type.caption.copyWith(color: mutedTextColor),
-                  ),
-                const SizedBox(height: 4),
-                Text(
-                  '${message.eventGoingIds.length} going',
-                  style: type.caption.copyWith(color: mutedTextColor),
-                ),
-              ] else ...[
-                Text(
-                  message.text ?? '',
-                  style: type.body.copyWith(color: textColor),
-                ),
-              ],
-              const SizedBox(height: 6),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (message.reactions.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: Text(
-                        message.reactions.join(' '),
-                        style: type.caption,
+                  ] else if (message.type == ChatMessageType.poll) ...[
+                    Text(
+                      message.pollQuestion ?? 'Poll',
+                      style: type.bodyStrong.copyWith(color: textColor),
+                    ),
+                    const SizedBox(height: 8),
+                    for (var i = 0; i < message.pollOptions.length; i++)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: textColor,
+                            side: BorderSide(color: colors.line),
+                          ),
+                          onPressed: () => onVotePoll(i),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  message.pollOptions[i].label,
+                                  style: type.body.copyWith(color: textColor),
+                                ),
+                              ),
+                              Text(
+                                '${message.pollOptions[i].voterIds.length}',
+                                style: type.caption.copyWith(
+                                  color: mutedTextColor,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
+                  ] else if (message.type == ChatMessageType.event) ...[
+                    Text(
+                      message.eventTitle ?? 'Listening party',
+                      style: type.bodyStrong.copyWith(color: textColor),
                     ),
-                  if (message.starred)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: Icon(Icons.star, size: 12, color: colors.sodium),
+                    if (message.eventWhen != null)
+                      Text(
+                        message.eventWhen!,
+                        style: type.caption.copyWith(color: mutedTextColor),
+                      ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${message.eventGoingIds.length} going',
+                      style: type.caption.copyWith(color: mutedTextColor),
                     ),
-                  Text(
-                    message.timeLabel,
-                    style: type.caption.copyWith(
-                      color: mutedTextColor,
-                      fontSize: 11,
-                    ),
-                  ),
-                  if (isMine && message.tick != null) ...[
-                    const SizedBox(width: 6),
-                    EchoTicks(
-                      state: message.tick!,
-                      idleColor: mutedTextColor,
-                      readColor: const Color(0xFFA5F3FC),
+                  ] else ...[
+                    Text(
+                      message.text ?? '',
+                      style: type.body.copyWith(color: textColor),
                     ),
                   ],
+                  const SizedBox(height: 5),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (message.starred)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 5),
+                          child: Icon(
+                            Icons.star,
+                            size: 12,
+                            color: colors.sodium,
+                          ),
+                        ),
+                      Text(
+                        message.timeLabel,
+                        style: type.caption.copyWith(
+                          color: mutedTextColor,
+                          fontSize: 11,
+                        ),
+                      ),
+                      if (isMine && message.tick != null) ...[
+                        const SizedBox(width: 6),
+                        EchoTicks(
+                          state: message.tick!,
+                          idleColor: mutedTextColor,
+                          readColor: const Color(0xFFA5F3FC),
+                        ),
+                      ],
+                    ],
+                  ),
                 ],
               ),
-            ],
-          ),
+            ),
+            if (hasReactions)
+              Positioned(
+                bottom: 6,
+                left: isMine ? null : 10,
+                right: isMine ? 10 : null,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.surface,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: colors.line),
+                  ),
+                  child: Text(
+                    message.reactions.join(' '),
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
     );
@@ -1044,10 +1189,11 @@ class _SongMessageCard extends StatelessWidget {
     required this.crew,
     required this.portalKey,
     required this.echoCardKey,
+    required this.onQueue,
+    required this.onTogether,
     required this.onOpenPortal,
     required this.onShareEchoCard,
     this.echoAtSeconds,
-    this.echoEmoji,
   });
 
   final Song song;
@@ -1055,10 +1201,11 @@ class _SongMessageCard extends StatelessWidget {
   final CrewIdentity crew;
   final GlobalKey portalKey;
   final GlobalKey echoCardKey;
+  final VoidCallback onQueue;
+  final VoidCallback onTogether;
   final VoidCallback onOpenPortal;
   final VoidCallback onShareEchoCard;
   final int? echoAtSeconds;
-  final String? echoEmoji;
 
   @override
   Widget build(BuildContext context) {
@@ -1070,9 +1217,13 @@ class _SongMessageCard extends StatelessWidget {
       child: InkWell(
         key: portalKey,
         onTap: onOpenPortal,
-        child: VoxGlass.readable(
-          borderRadius: 18,
+        child: Container(
           padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: colors.surface.withValues(alpha: 0.72),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: colors.line),
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1081,7 +1232,7 @@ class _SongMessageCard extends StatelessWidget {
                   SonicFingerprintArt(
                     seedId: song.albumId,
                     size: 46,
-                    radius: 12,
+                    radius: 10,
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -1092,13 +1243,13 @@ class _SongMessageCard extends StatelessWidget {
                           song.title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: type.bodyStrong,
+                          style: type.bodyStrong.copyWith(color: colors.ink),
                         ),
                         Text(
                           artistName,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: type.caption,
+                          style: type.caption.copyWith(color: colors.muted),
                         ),
                       ],
                     ),
@@ -1106,7 +1257,40 @@ class _SongMessageCard extends StatelessWidget {
                   IconButton(
                     tooltip: 'Share Echo card',
                     onPressed: onShareEchoCard,
-                    icon: Icon(Icons.ios_share, size: 18, color: colors.muted),
+                    icon: Icon(Icons.ios_share, size: 17, color: colors.muted),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Container(
+                    width: 30,
+                    height: 30,
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.play_arrow,
+                      color: Color(0xFF0B0B12),
+                      size: 18,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: SingingWave(
+                      activeColor: crew.color,
+                      inactiveColor: colors.line,
+                      progress: 0.35,
+                      seed: song.id.hashCode,
+                      height: 22,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    formatTrackSeconds(song.durationSeconds),
+                    style: type.caption.copyWith(fontSize: 11),
                   ),
                 ],
               ),
@@ -1114,23 +1298,199 @@ class _SongMessageCard extends StatelessWidget {
                 const SizedBox(height: 8),
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
+                    horizontal: 9,
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
                     gradient: crew.gradient,
                     borderRadius: BorderRadius.circular(999),
                   ),
-                  child: Text(
-                    'Echo at ${formatTrackSeconds(echoAtSeconds!)} ${echoEmoji ?? ''}',
-                    style: type.caption.copyWith(
-                      color: crew.contrastLabel,
-                      fontWeight: FontWeight.w700,
-                    ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.bolt,
+                        size: 13,
+                        color: crew.contrastLabel,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Echo at ${formatTrackSeconds(echoAtSeconds!)}',
+                        style: type.caption.copyWith(
+                          fontSize: 11.5,
+                          color: crew.contrastLabel,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: _CardActionChip(
+                      icon: Icons.playlist_add,
+                      label: 'Queue',
+                      onTap: onQueue,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: _CardActionChip(
+                      icon: Icons.headphones_outlined,
+                      label: 'Together',
+                      onTap: onTogether,
+                    ),
+                  ),
+                ],
+              ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CardActionChip extends StatelessWidget {
+  const new({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.voxColors;
+    final type = context.voxType;
+
+    return PressSquish(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
+        decoration: BoxDecoration(
+          color: colors.raised,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: colors.line),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 14, color: colors.ink),
+            const SizedBox(width: 4),
+            Text(
+              label,
+              style: type.caption.copyWith(
+                fontSize: 11.5,
+                color: colors.ink,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PortalPlayerBody extends ConsumerWidget {
+  const new({
+    required this.song,
+    required this.artistName,
+    required this.onClose,
+  });
+
+  final Song song;
+  final String artistName;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = context.voxColors;
+    final type = context.voxType;
+    final state = ref.watch(playerControllerProvider);
+    final controller = ref.read(playerControllerProvider.notifier);
+
+    return Scaffold(
+      backgroundColor: colors.bg,
+      body: VoxMeshBackground(
+        palette: const [VoxPalette.violet, VoxPalette.magenta, VoxPalette.cyan],
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    IconButton(
+                      onPressed: onClose,
+                      icon: Icon(Icons.keyboard_arrow_down, color: colors.ink),
+                    ),
+                    const Spacer(),
+                    Text(
+                      'Swipe down to return to chat',
+                      style: type.caption.copyWith(color: colors.muted),
+                    ),
+                    const Spacer(),
+                    const SizedBox(width: 48),
+                  ],
+                ),
+                const Spacer(),
+                SonicFingerprintArt(
+                  seedId: song.albumId,
+                  size: 240,
+                  radius: 28,
+                  showShadow: true,
+                ),
+                const SizedBox(height: 24),
+                Text(song.title, style: type.display),
+                Text(artistName, style: type.body.copyWith(color: colors.muted)),
+                const SizedBox(height: 20),
+                ScrubWave(
+                  progress: state.progress,
+                  durationSeconds: song.durationSeconds,
+                  playing: state.playing,
+                  seed: song.id.hashCode,
+                  echoes: state.visibleEchoes,
+                  onSeek: (p) => unawaited(controller.seekProgress(p)),
+                  onScrubChanged: controller.setScrubbing,
+                ),
+                const SizedBox(height: 20),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    VoxGlassButton(
+                      label: 'Add to queue',
+                      onPressed: () => controller.addToQueue(song),
+                    ),
+                    const SizedBox(width: 14),
+                    PressSquish(
+                      onTap: () => unawaited(controller.togglePlay()),
+                      child: Container(
+                        width: 64,
+                        height: 64,
+                        decoration: BoxDecoration(
+                          color: colors.ink,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          state.playing ? Icons.pause : Icons.play_arrow,
+                          color: colors.bg,
+                          size: 30,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const Spacer(),
+              ],
+            ),
           ),
         ),
       ),

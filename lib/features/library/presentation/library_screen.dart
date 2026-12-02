@@ -8,9 +8,11 @@ import 'package:voxbuds/core/theme/crew_identity.dart';
 import 'package:voxbuds/core/theme/sonic_fingerprint_art.dart';
 import 'package:voxbuds/core/theme/vox_colors.dart';
 import 'package:voxbuds/core/theme/vox_theme.dart';
+import 'package:voxbuds/core/theme/vox_widgets.dart';
 import 'package:voxbuds/features/library/presentation/controllers/library_controller.dart';
 import 'package:voxbuds/features/player/domain/catalog_repository.dart';
 import 'package:voxbuds/features/player/presentation/controllers/player_controller.dart';
+import 'package:voxbuds/features/profile/presentation/profile_sheet.dart';
 
 /// User Library tab supporting Playlists, Albums, Artists, Podcasts, and
 /// Downloads views with list/grid toggle and sorting.
@@ -35,92 +37,53 @@ class LibraryScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: SafeArea(
+        bottom: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+          padding: const EdgeInsets.fromLTRB(18, 12, 18, 132),
           children: [
             Row(
               children: [
-                Container(
-                  padding: const EdgeInsets.all(2),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: meCrew.gradient,
-                  ),
-                  child: PresenceOrb(
+                PressSquish(
+                  onTap: () => unawaited(showProfileSheet(context)),
+                  child: VoxAvatar(
                     name: 'Ari Vance',
-                    crewColor: meCrew.color,
-                    labelColor: meCrew.contrastLabel,
-                    glyph: meCrew.glyph,
+                    color: meCrew.color,
                     size: 36,
-                    liveAmbientEnabled: false,
                   ),
                 ),
                 const SizedBox(width: 12),
-                Expanded(child: Text('Your Library', style: type.display)),
-                VoxGlass.pill(
-                  darkOverlay: false,
-                  child: IconButton(
-                    tooltip: libraryState.isGrid ? 'List view' : 'Grid view',
-                    constraints: const BoxConstraints(
-                      minWidth: 44,
-                      minHeight: 44,
+                Expanded(
+                  child: Text(
+                    'Your Library',
+                    style: type.title.copyWith(fontSize: 28),
+                  ),
+                ),
+                PressSquish(
+                  onTap: () => playerController.notify(
+                    'Create playlist sheet coming next',
+                  ),
+                  child: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(
+                        colors: VoxPalette.auroraCyanStops,
+                      ),
                     ),
-                    onPressed: libraryController.toggleViewMode,
-                    icon: Icon(
-                      libraryState.isGrid
-                          ? Icons.view_list_outlined
-                          : Icons.grid_view_outlined,
-                      color: colors.ink,
-                    ),
+                    child: const Icon(Icons.add, color: Colors.white, size: 22),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 14),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  for (final tab in LibraryTabFilter.values)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: PressSquish(
-                        onTap: () => libraryController.setTab(tab),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(999),
-                            gradient: libraryState.activeTab == tab
-                                ? colors.auroraButtonGradient
-                                : null,
-                            color: libraryState.activeTab == tab
-                                ? null
-                                : colors.glassFill,
-                            border: Border.all(
-                              color: libraryState.activeTab == tab
-                                  ? Colors.transparent
-                                  : colors.line,
-                            ),
-                          ),
-                          child: Text(
-                            tab.label,
-                            style: type.caption.copyWith(
-                              color: libraryState.activeTab == tab
-                                  ? Colors.white
-                                  : colors.ink,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
+            VoxPills<LibraryTabFilter>(
+              items: LibraryTabFilter.values,
+              value: libraryState.activeTab,
+              labelOf: (t) => t.label,
+              onChanged: libraryController.setTab,
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             Row(
               children: [
                 TextButton.icon(
@@ -128,12 +91,23 @@ class LibraryScreen extends ConsumerWidget {
                   icon: Icon(Icons.swap_vert, size: 18, color: colors.muted),
                   label: Text(libraryState.sort.label),
                 ),
+                const Spacer(),
+                IconButton(
+                  tooltip: libraryState.isGrid ? 'List view' : 'Grid view',
+                  onPressed: libraryController.toggleViewMode,
+                  icon: Icon(
+                    libraryState.isGrid
+                        ? Icons.view_list_outlined
+                        : Icons.grid_view_outlined,
+                    color: colors.muted,
+                  ),
+                ),
               ],
             ),
             if (libraryState.activeTab == LibraryTabFilter.playlists) ...[
               _LibraryEntryTile(
                 title: 'Liked Songs',
-                subtitle: 'Playlist, ${playerState.likedIds.length} songs',
+                subtitle: '${playerState.likedIds.length} songs · updated today',
                 seedId: 'liked',
                 accentColor: CrewIdentity.rose.color,
                 leadingIcon: Icons.favorite,
@@ -142,12 +116,13 @@ class LibraryScreen extends ConsumerWidget {
               ),
               _LibraryEntryTile(
                 title: 'Moods',
-                subtitle: 'Folder, 3 playlists',
+                subtitle: 'Folder · 3 playlists',
                 seedId: 'folder_moods',
                 accentColor: CrewIdentity.lagoon.color,
                 leadingIcon: Icons.folder_outlined,
+                trailingChevron: true,
                 onTap: () =>
-                    playerController.notify('Folder Moods, 3 playlists'),
+                    playerController.notify('Folder Moods · 3 playlists'),
               ),
             ],
             const SizedBox(height: 4),
@@ -158,13 +133,13 @@ class LibraryScreen extends ConsumerWidget {
                 gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: 2,
                   mainAxisSpacing: 16,
-                  crossAxisSpacing: 16,
+                  crossAxisSpacing: 14,
                   childAspectRatio: 0.78,
                 ),
                 itemCount: items.length,
                 itemBuilder: (context, index) {
                   final item = items[index];
-                  return InkWell(
+                  return PressSquish(
                     onTap: () => item.onOpen(context, playerController),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -175,18 +150,30 @@ class LibraryScreen extends ConsumerWidget {
                             child: SonicFingerprintArt(
                               seedId: item.seedId,
                               size: 180,
-                              radius: item.isArtist ? 99 : 6,
+                              radius: item.isArtist ? 99 : 20,
                             ),
                           ),
                         ),
                         const SizedBox(height: 8),
-                        Text(
-                          item.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: type.body.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
+                        Row(
+                          children: [
+                            if (item.pinned) ...[
+                              Icon(
+                                Icons.push_pin,
+                                size: 13,
+                                color: colors.cyan,
+                              ),
+                              const SizedBox(width: 4),
+                            ],
+                            Expanded(
+                              child: Text(
+                                item.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: type.bodyStrong,
+                              ),
+                            ),
+                          ],
                         ),
                         Text(
                           item.subtitle,
@@ -200,16 +187,19 @@ class LibraryScreen extends ConsumerWidget {
                 },
               )
             else
-              for (final item in items)
-                _LibraryEntryTile(
-                  title: item.title,
-                  subtitle: item.subtitle,
-                  seedId: item.seedId,
-                  accentColor: colors.brand,
-                  pinned: item.pinned,
-                  downloaded: item.downloaded,
-                  isRound: item.isArtist,
-                  onTap: () => item.onOpen(context, playerController),
+              for (var i = 0; i < items.length; i++)
+                VoxStagger(
+                  index: i,
+                  child: _LibraryEntryTile(
+                    title: items[i].title,
+                    subtitle: items[i].subtitle,
+                    seedId: items[i].seedId,
+                    accentColor: colors.brand,
+                    pinned: items[i].pinned,
+                    downloaded: items[i].downloaded,
+                    isRound: items[i].isArtist,
+                    onTap: () => items[i].onOpen(context, playerController),
+                  ),
                 ),
           ],
         ),
@@ -370,6 +360,7 @@ class _LibraryEntryTile extends StatelessWidget {
     this.pinned = false,
     this.downloaded = false,
     this.isRound = false,
+    this.trailingChevron = false,
   });
 
   final String title;
@@ -380,6 +371,7 @@ class _LibraryEntryTile extends StatelessWidget {
   final bool pinned;
   final bool downloaded;
   final bool isRound;
+  final bool trailingChevron;
   final VoidCallback onTap;
 
   @override
@@ -387,31 +379,39 @@ class _LibraryEntryTile extends StatelessWidget {
     final colors = context.voxColors;
     final type = context.voxType;
 
-    return InkWell(
+    return PressSquish(
+      scaleDown: 0.985,
       onTap: onTap,
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 72),
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: colors.line)),
-        ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 7),
         child: Row(
           children: [
             if (leadingIcon != null)
               Container(
-                width: 56,
-                height: 56,
+                width: 60,
+                height: 60,
                 decoration: BoxDecoration(
-                  color: accentColor,
-                  borderRadius: BorderRadius.circular(6),
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: leadingIcon == Icons.favorite
+                        ? VoxPalette.auroraCyanStops
+                        : [colors.raised, colors.surface],
+                  ),
+                  borderRadius: BorderRadius.circular(16),
                 ),
-                child: Icon(leadingIcon, color: Colors.white),
+                child: Icon(
+                  leadingIcon,
+                  color: leadingIcon == Icons.favorite
+                      ? Colors.white
+                      : colors.link,
+                ),
               )
             else
               SonicFingerprintArt(
                 seedId: seedId,
-                size: 56,
-                radius: isRound ? 99 : 6,
+                size: 60,
+                radius: isRound ? 99 : 16,
               ),
             const SizedBox(width: 14),
             Expanded(
@@ -421,7 +421,7 @@ class _LibraryEntryTile extends StatelessWidget {
                   Row(
                     children: [
                       if (pinned) ...[
-                        Icon(Icons.push_pin, size: 14, color: colors.brand),
+                        Icon(Icons.push_pin, size: 14, color: colors.cyan),
                         const SizedBox(width: 6),
                       ],
                       Expanded(
@@ -429,9 +429,7 @@ class _LibraryEntryTile extends StatelessWidget {
                           title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: type.body.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
+                          style: type.bodyStrong,
                         ),
                       ),
                     ],
@@ -443,7 +441,7 @@ class _LibraryEntryTile extends StatelessWidget {
                         Icon(
                           Icons.download_done,
                           size: 14,
-                          color: colors.success,
+                          color: colors.cyan,
                         ),
                         const SizedBox(width: 6),
                       ],
@@ -460,6 +458,8 @@ class _LibraryEntryTile extends StatelessWidget {
                 ],
               ),
             ),
+            if (trailingChevron)
+              Icon(Icons.chevron_right, color: colors.faint, size: 20),
           ],
         ),
       ),

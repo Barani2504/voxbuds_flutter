@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:vox_motion/vox_motion.dart';
 import 'package:voxbuds/core/theme/crew_identity.dart';
+import 'package:voxbuds/features/home/data/vox_home_widget_bridge.dart';
 import 'package:voxbuds/features/player/data/dominant_color_extractor.dart';
 import 'package:voxbuds/features/player/data/just_audio_music_source.dart';
 import 'package:voxbuds/features/player/data/mock_catalog_repository.dart';
@@ -340,6 +341,19 @@ class PlayerController extends Notifier<PlayerState> {
           playing: state.playing,
           seed: seed,
         );
+    final artist = ref
+        .read(catalogRepositoryProvider)
+        .artistById(state.currentSong.artistId);
+    unawaited(
+      ref
+          .read(voxHomeWidgetBridgeProvider)
+          .syncState(
+            trackTitle: state.currentSong.title,
+            artistName: artist.name,
+            playing: state.playing,
+            livePulseLabel: '2 rooms live • Your crew',
+          ),
+    );
   }
 
   /// Toggles play/pause.

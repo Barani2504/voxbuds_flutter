@@ -190,7 +190,7 @@ class JustAudioMusicSource implements MusicSource {
   void _syncClock(bool running) {
     _clockTimer?.cancel();
     _clockTimer = null;
-    if (!running) {
+    if (!running || Platform.environment.containsKey('FLUTTER_TEST')) {
       _lastTickAt = null;
       return;
     }

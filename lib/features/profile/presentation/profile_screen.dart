@@ -7,14 +7,19 @@ import 'package:vox_motion/vox_motion.dart';
 import 'package:voxbuds/core/share/share_card_exporter.dart';
 import 'package:voxbuds/core/theme/crew_identity.dart';
 import 'package:voxbuds/core/theme/sonic_fingerprint_art.dart';
+import 'package:voxbuds/core/theme/vox_colors.dart';
 import 'package:voxbuds/core/theme/vox_theme.dart';
+import 'package:voxbuds/core/theme/vox_widgets.dart';
 import 'package:voxbuds/features/library/presentation/controllers/library_controller.dart';
 import 'package:voxbuds/features/player/domain/catalog_models.dart';
 import 'package:voxbuds/features/player/presentation/controllers/player_controller.dart';
 import 'package:voxbuds/features/social/presentation/controllers/social_controller.dart';
 
-/// User Profile screen with changeable Crew identity color/glyph, listening
-/// stats (`Month` / `Year`), public playlists, and Sonic Fingerprint sticker export.
+/// User Profile screen aligned to React `Profile` (`tcX6jK5DwGip8TAoKxuBD7.frame`):
+/// Centered avatar in `.vb-grad` ring, follower/following/Buds counts,
+/// `Edit profile` & `Share` glass pills, `Your month` / `Your year` raised card
+/// with giant `VoxGradientText` minutes + top artist bars, crew selector pills,
+/// and 2-column square public playlist grid.
 class ProfileScreen extends ConsumerStatefulWidget {
   /// Creates a [ProfileScreen].
   const new({super.key});
@@ -26,6 +31,55 @@ class ProfileScreen extends ConsumerStatefulWidget {
 class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   final GlobalKey _stickerBoundaryKey = GlobalKey();
   bool _yearPeriod = false;
+
+  Future<void> _showEditProfileDialog() async {
+    final profile = ref.read(userProfileControllerProvider);
+    final nameCtrl = TextEditingController(text: profile.displayName);
+    final bioCtrl = TextEditingController(text: profile.bio);
+    final colors = context.voxColors;
+    final type = context.voxType;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: colors.raised,
+        title: Text('Edit profile', style: type.title),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: nameCtrl,
+              decoration: const InputDecoration(labelText: 'Display name'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: bioCtrl,
+              maxLines: 2,
+              decoration: const InputDecoration(labelText: 'Bio'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancel'),
+          ),
+          VoxAuroraButton(
+            label: 'Save',
+            height: 40,
+            onPressed: () {
+              ref
+                  .read(userProfileControllerProvider.notifier)
+                  .updateProfile(displayName: nameCtrl.text, bio: bioCtrl.text);
+              Navigator.of(dialogContext).pop();
+            },
+          ),
+        ],
+      ),
+    );
+    nameCtrl.dispose();
+    bioCtrl.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -42,20 +96,29 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           (p) => p.ownerId == 'me' && p.privacy != PlaylistPrivacy.privateOnly,
         )
         .toList();
-    final minutes = _yearPeriod ? 31820 : 2140;
+    final minutes = _yearPeriod ? '31,820' : '2,140';
     final topArtistIds = _yearPeriod
         ? const ['a4', 'a1', 'a2', 'a5']
         : const ['a1', 'a4', 'a10', 'a2'];
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final motion = ref.watch(motionLevelProvider);
+
     return Scaffold(
+      backgroundColor: colors.bg,
       appBar: AppBar(
+        backgroundColor: Colors.transparent,
         leading: IconButton(
           tooltip: 'Back',
           onPressed: () => context.pop(),
-          icon: const Icon(Icons.chevron_left),
+          icon: const Icon(Icons.chevron_left, size: 28),
         ),
-        title: Text('Profile', style: type.title),
         actions: [
+          IconButton(
+            tooltip: 'Invite code',
+            onPressed: () => unawaited(context.push('/add-friend')),
+            icon: const Icon(Icons.qr_code_2),
+          ),
           IconButton(
             tooltip: 'Settings',
             onPressed: () => unawaited(context.push('/settings')),
@@ -63,190 +126,396 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          RepaintBoundary(
-            key: _stickerBoundaryKey,
-            child: Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: colors.raised,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: colors.line),
-              ),
-              child: Row(
+      body: AuroraBackdrop(
+        tintColor: profile.crew.color,
+        calmLevel: motion.effectiveLevel,
+        isDark: isDark,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 40),
+          children: [
+            RepaintBoundary(
+              key: _stickerBoundaryKey,
+              child: Column(
                 children: [
-                  PresenceOrb(
-                    name: profile.displayName,
-                    crewColor: profile.crew.color,
-                    labelColor: profile.crew.contrastLabel,
-                    glyph: profile.crew.glyph,
-                    size: 72,
-                    liveAmbientEnabled: false,
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(profile.displayName, style: type.display),
-                        Text('@${profile.username}', style: type.caption),
-                        const SizedBox(height: 6),
-                        Text(profile.bio, style: type.body),
-                        const SizedBox(height: 8),
-                        SonicFingerprintArt(
-                          seedId: '${profile.username}_${profile.crew.name}',
-                          size: 40,
-                        ),
-                      ],
+                  Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(
+                        colors: VoxPalette.auroraCyanStops,
+                      ),
                     ),
+                    child: Container(
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: colors.bg,
+                      ),
+                      child: VoxAvatar(
+                        name: profile.displayName,
+                        color: profile.crew.color,
+                        size: 102,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    profile.displayName,
+                    style: type.display.copyWith(fontSize: 30),
+                  ),
+                  Text(
+                    '@${profile.username}',
+                    style: type.caption.copyWith(color: colors.muted),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    profile.bio,
+                    textAlign: TextAlign.center,
+                    style: type.body,
+                  ),
+                  const SizedBox(height: 12),
+                  const Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      _StatInline(value: '1.3K', label: 'followers'),
+                      SizedBox(width: 18),
+                      _StatInline(value: '312', label: 'following'),
+                      SizedBox(width: 18),
+                      _StatInline(value: '10', label: 'Buds'),
+                    ],
                   ),
                 ],
               ),
             ),
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              FilledButton.icon(
-                onPressed: () async {
-                  final ok = await ShareCardExporter.exportAndShare(
-                    boundaryKey: _stickerBoundaryKey,
-                    fileName: 'voxbuds_sonic_fingerprint_${profile.username}',
-                    shareText:
-                        'Add @${profile.username} on VoxBuds using code ${profile.inviteCode}',
-                    deepLink: 'https://voxbuds.app/i/${profile.inviteCode}',
-                  );
-                  if (ok) {
-                    playerController.notify(
-                      'Sonic Fingerprint sticker exported',
+            const SizedBox(height: 16),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                VoxGlassButton(
+                  label: 'Edit profile',
+                  icon: Icons.edit_outlined,
+                  height: 40,
+                  onPressed: _showEditProfileDialog,
+                ),
+                const SizedBox(width: 10),
+                VoxGlassButton(
+                  label: 'Share',
+                  icon: Icons.share_outlined,
+                  height: 40,
+                  onPressed: () async {
+                    final ok = await ShareCardExporter.exportAndShare(
+                      boundaryKey: _stickerBoundaryKey,
+                      fileName: 'voxbuds_sonic_fingerprint_${profile.username}',
+                      shareText:
+                          'Add @${profile.username} on VoxBuds using code ${profile.inviteCode}',
+                      deepLink: 'https://voxbuds.app/i/${profile.inviteCode}',
                     );
-                  }
-                },
-                icon: const Icon(Icons.ios_share, size: 18),
-                label: const Text('Share Sonic Fingerprint'),
+                    if (ok) {
+                      playerController.notify(
+                        'Sonic Fingerprint sticker exported',
+                      );
+                    }
+                  },
+                ),
+              ],
+            ),
+            const SizedBox(height: 22),
+
+            // Stats card (matching React "Your March")
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: colors.raised,
+                borderRadius: BorderRadius.circular(28),
+                border: Border.all(color: colors.line),
               ),
-              OutlinedButton(
-                onPressed: () => unawaited(context.push('/add-friend')),
-                child: const Text('Invite code'),
-              ),
-            ],
-          ),
-          const SizedBox(height: 24),
-          Text('Crew color and glyph', style: type.title),
-          const SizedBox(height: 4),
-          Text(
-            'Sets your avatar, Echo pins, and Live room takeover color.',
-            style: type.caption,
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final crew in CrewIdentity.values)
-                ChoiceChip(
-                  avatar: CircleAvatar(
-                    backgroundColor: crew.color,
-                    child: Text(
-                      crew.letterCode,
-                      style: type.caption.copyWith(
-                        color: crew.contrastLabel,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          _yearPeriod ? 'Your year so far' : 'Your March',
+                          style: type.title,
+                        ),
                       ),
+                      Container(
+                        padding: const EdgeInsets.all(3),
+                        decoration: BoxDecoration(
+                          color: colors.surface,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _PeriodPill(
+                              label: 'Month',
+                              active: !_yearPeriod,
+                              onTap: () => setState(() => _yearPeriod = false),
+                            ),
+                            _PeriodPill(
+                              label: 'Year',
+                              active: _yearPeriod,
+                              onTap: () => setState(() => _yearPeriod = true),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  VoxGradientText(
+                    minutes,
+                    style: type.display.copyWith(fontSize: 52, height: 1.05),
+                  ),
+                  Text('minutes listened', style: type.caption),
+                  const SizedBox(height: 10),
+                  RichText(
+                    text: TextSpan(
+                      style: type.caption,
+                      children: [
+                        const TextSpan(text: 'Top genre '),
+                        TextSpan(
+                          text: 'Synth-pop',
+                          style: type.bodyStrong.copyWith(fontSize: 13),
+                        ),
+                        const TextSpan(text: '\nMost-played song '),
+                        TextSpan(
+                          text: 'Midnight Frequencies',
+                          style: type.bodyStrong.copyWith(fontSize: 13),
+                        ),
+                      ],
                     ),
                   ),
-                  label: Text(crew.label),
-                  selected: profile.crew == crew,
-                  onSelected: (_) => profileController.setCrew(crew),
-                ),
-            ],
-          ),
-          const SizedBox(height: 24),
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: colors.surface,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: colors.line),
+                  const SizedBox(height: 16),
+                  Text('Top artists', style: type.caption),
+                  const SizedBox(height: 8),
+                  for (var i = 0; i < topArtistIds.length; i++)
+                    Builder(
+                      builder: (context) {
+                        final artist = catalog.artistById(topArtistIds[i]);
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 5),
+                          child: Row(
+                            children: [
+                              SizedBox(
+                                width: 20,
+                                child: Text('${i + 1}', style: type.caption),
+                              ),
+                              VoxAvatar(
+                                name: artist.name,
+                                color: artist.crew.color,
+                                size: 32,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(artist.name, style: type.bodyStrong),
+                              ),
+                              SizedBox(
+                                width: 92,
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(999),
+                                  child: Stack(
+                                    children: [
+                                      Container(height: 6, color: colors.line),
+                                      FractionallySizedBox(
+                                        widthFactor: (1.0 - i * 0.18).clamp(
+                                          0.2,
+                                          1.0,
+                                        ),
+                                        child: Container(
+                                          height: 6,
+                                          decoration: const BoxDecoration(
+                                            gradient: LinearGradient(
+                                              colors: VoxPalette.auroraCyanStops,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                ],
+              ),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            const SizedBox(height: 22),
+
+            // Crew color selector (compact circular dots)
+            Text('Crew color', style: type.sectionTitle),
+            const SizedBox(height: 4),
+            Text(
+              'Sets your avatar, Echo pins, and Live room color.',
+              style: type.caption,
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        _yearPeriod ? 'Your year so far' : 'Your month',
-                        style: type.title,
+                for (final crew in CrewIdentity.values)
+                  PressSquish(
+                    onTap: () => profileController.setCrew(crew),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 7,
                       ),
-                    ),
-                    SegmentedButton<bool>(
-                      segments: const [
-                        ButtonSegment(value: false, label: Text('Month')),
-                        ButtonSegment(value: true, label: Text('Year')),
-                      ],
-                      selected: {_yearPeriod},
-                      onSelectionChanged: (sel) =>
-                          setState(() => _yearPeriod = sel.first),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                Text('$minutes', style: type.display),
-                Text('minutes listened', style: type.caption),
-                const SizedBox(height: 14),
-                Text('Top artists', style: type.bodyStrong),
-                const SizedBox(height: 8),
-                for (var i = 0; i < topArtistIds.length; i++)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: 24,
-                          child: Text('${i + 1}', style: type.caption),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(999),
+                        color: profile.crew == crew
+                            ? crew.color.withValues(alpha: 0.22)
+                            : colors.surface,
+                        border: Border.all(
+                          color: profile.crew == crew
+                              ? crew.color
+                              : colors.line,
                         ),
-                        Expanded(
-                          child: Text(
-                            catalog.artistById(topArtistIds[i]).name,
-                            style: type.body,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 12,
+                            height: 12,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: crew.gradient,
+                            ),
                           ),
-                        ),
-                        SizedBox(
-                          width: 96,
-                          child: LinearProgressIndicator(
-                            value: (1.0 - i * 0.18).clamp(0.2, 1.0),
-                            color: profile.crew.color,
-                            backgroundColor: colors.line,
+                          const SizedBox(width: 6),
+                          Text(
+                            crew.label,
+                            style: type.caption.copyWith(color: colors.ink),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
               ],
             ),
-          ),
-          const SizedBox(height: 24),
-          Text('Public playlists', style: type.title),
-          const SizedBox(height: 8),
-          for (final playlist in publicPlaylists)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: SonicFingerprintArt(seedId: playlist.id, size: 48),
-              title: Text(playlist.title, style: type.bodyStrong),
-              subtitle: Text(
-                '${playlist.privacy.label}, ${playlist.songIds.length} songs',
-                style: type.caption,
+            const SizedBox(height: 24),
+
+            Text('Public playlists', style: type.sectionTitle),
+            const SizedBox(height: 12),
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: publicPlaylists.length,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 14,
+                childAspectRatio: 0.82,
               ),
-              onTap: () =>
-                  unawaited(context.push('/library/playlist/${playlist.id}')),
+              itemBuilder: (context, index) {
+                final playlist = publicPlaylists[index];
+                return PressSquish(
+                  onTap: () => unawaited(
+                    context.push('/library/playlist/${playlist.id}'),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: AspectRatio(
+                          aspectRatio: 1,
+                          child: SonicFingerprintArt(
+                            seedId: playlist.id,
+                            size: 180,
+                            radius: 20,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        playlist.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: type.bodyStrong,
+                      ),
+                      Text(
+                        '${playlist.songIds.length} songs',
+                        style: type.caption,
+                      ),
+                    ],
+                  ),
+                );
+              },
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StatInline extends StatelessWidget {
+  const new({required this.value, required this.label});
+
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.voxColors;
+    final type = context.voxType;
+
+    return RichText(
+      text: TextSpan(
+        style: type.body.copyWith(fontSize: 13.5),
+        children: [
+          TextSpan(
+            text: '$value ',
+            style: type.bodyStrong.copyWith(color: colors.ink, fontSize: 14),
+          ),
+          TextSpan(
+            text: label,
+            style: type.caption.copyWith(color: colors.muted),
+          ),
         ],
+      ),
+    );
+  }
+}
+
+class _PeriodPill extends StatelessWidget {
+  const new({
+    required this.label,
+    required this.active,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.voxColors;
+    final type = context.voxType;
+
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+        decoration: BoxDecoration(
+          color: active ? colors.raised : Colors.transparent,
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Text(
+          label,
+          style: type.caption.copyWith(
+            color: active ? colors.ink : colors.muted,
+            fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+          ),
+        ),
       ),
     );
   }

@@ -8,9 +8,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:voxbuds/app.dart';
 import 'package:voxbuds/core/theme/theme_controller.dart';
+import 'package:voxbuds/core/theme/vox_theme.dart';
 import 'package:voxbuds/features/chats/presentation/conversation_screen.dart';
+import 'package:voxbuds/features/contacts/presentation/add_friend_screen.dart';
+import 'package:voxbuds/features/contacts/presentation/contacts_screen.dart';
+import 'package:voxbuds/features/library/presentation/playlist_screen.dart';
+import 'package:voxbuds/features/onboarding/presentation/onboarding_screen.dart';
 import 'package:voxbuds/features/player/presentation/lyrics_screen.dart';
 import 'package:voxbuds/features/player/presentation/now_playing_screen.dart';
+import 'package:voxbuds/features/player/presentation/queue_screen.dart';
+import 'package:voxbuds/features/profile/presentation/profile_screen.dart';
+import 'package:voxbuds/features/sessions/presentation/vox_room_screen.dart';
+import 'package:voxbuds/features/settings/presentation/settings_screen.dart';
+import 'package:voxbuds/features/system_states/presentation/system_states_screen.dart';
 
 bool _fontsLoaded = false;
 
@@ -72,9 +82,28 @@ Future<void> _setupMobileViewport(WidgetTester tester) async {
   });
 }
 
+Future<void> _pumpAndCaptureStandalone(
+  WidgetTester tester,
+  GlobalKey boundaryKey,
+  Widget child,
+  String path,
+) async {
+  await tester.pumpWidget(
+    RepaintBoundary(
+      key: boundaryKey,
+      child: ProviderScope(
+        key: UniqueKey(),
+        child: MaterialApp(theme: VoxTheme.night(), home: child),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  await _writeBoundaryPng(tester, boundaryKey, path);
+}
+
 void main() {
   testWidgets(
-    'captures 390x844 Flutter screenshots for Home, NowPlaying, Chats, Conversation, Lyrics, and Lavender Mist',
+    'captures 390x844 Flutter screenshots for all v1.0 screens in Dark & Light',
     (tester) async {
       await _setupMobileViewport(tester);
       final boundaryKey = GlobalKey();
@@ -92,7 +121,45 @@ void main() {
         'docs/parity/home_flutter.png',
       );
 
-      // Navigate into NowPlaying from Home hero
+      // Explore tab + pushed Search screen
+      await tester.tap(find.text('Explore'));
+      await tester.pumpAndSettle();
+      await _writeBoundaryPng(
+        tester,
+        boundaryKey,
+        'docs/parity/explore_flutter.png',
+      );
+      await tester.tap(find.text('Artists, songs, Buds, channels'));
+      await tester.pumpAndSettle();
+      await _writeBoundaryPng(
+        tester,
+        boundaryKey,
+        'docs/parity/search_flutter.png',
+      );
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+
+      // Sessions tab
+      await tester.tap(find.text('Sessions'));
+      await tester.pumpAndSettle();
+      await _writeBoundaryPng(
+        tester,
+        boundaryKey,
+        'docs/parity/sessions_flutter.png',
+      );
+
+      // Library tab
+      await tester.tap(find.text('Library'));
+      await tester.pumpAndSettle();
+      await _writeBoundaryPng(
+        tester,
+        boundaryKey,
+        'docs/parity/library_flutter.png',
+      );
+
+      // Back to Home -> NowPlaying -> Lyrics
+      await tester.tap(find.text('Home'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Pick up where you left off'));
       await tester.pumpAndSettle();
       expect(find.byType(NowPlayingScreen), findsOneWidget);
@@ -102,7 +169,6 @@ void main() {
         'docs/parity/now_playing_flutter.png',
       );
 
-      // Navigate into Lyrics from NowPlaying
       await tester.tap(find.byTooltip('Lyrics'));
       await tester.pumpAndSettle();
       expect(find.byType(LyricsScreen), findsOneWidget);
@@ -112,7 +178,7 @@ void main() {
         'docs/parity/lyrics_flutter.png',
       );
 
-      // Back to NowPlaying, then close back to Home and open Chats
+      // Close Lyrics & NowPlaying, capture Chats & Conversation
       await tester.tap(find.byTooltip('Back to player'));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Close player'));
@@ -125,7 +191,6 @@ void main() {
         'docs/parity/chats_flutter.png',
       );
 
-      // Open Conversation from Chats
       await tester.tap(find.text('Maya Chen'));
       await tester.pumpAndSettle();
       expect(find.byType(ConversationScreen), findsOneWidget);
@@ -133,6 +198,62 @@ void main() {
         tester,
         boundaryKey,
         'docs/parity/conversation_flutter.png',
+      );
+
+      // Standalone pushed v1.0 screens
+      await _pumpAndCaptureStandalone(
+        tester,
+        boundaryKey,
+        const VoxRoomScreen(sessionId: 'sl3'),
+        'docs/parity/vox_room_flutter.png',
+      );
+      await _pumpAndCaptureStandalone(
+        tester,
+        boundaryKey,
+        const PlaylistScreen(playlistId: 'p1'),
+        'docs/parity/playlist_flutter.png',
+      );
+      await _pumpAndCaptureStandalone(
+        tester,
+        boundaryKey,
+        const QueueScreen(),
+        'docs/parity/queue_flutter.png',
+      );
+      await _pumpAndCaptureStandalone(
+        tester,
+        boundaryKey,
+        const OnboardingScreen(),
+        'docs/parity/onboarding_flutter.png',
+      );
+      await _pumpAndCaptureStandalone(
+        tester,
+        boundaryKey,
+        const ContactsScreen(),
+        'docs/parity/contacts_flutter.png',
+      );
+      await _pumpAndCaptureStandalone(
+        tester,
+        boundaryKey,
+        const AddFriendScreen(),
+        'docs/parity/add_friend_flutter.png',
+      );
+      await _pumpAndCaptureStandalone(
+        tester,
+        boundaryKey,
+        const ProfileScreen(),
+        'docs/parity/profile_flutter.png',
+      );
+      await _pumpAndCaptureStandalone(
+        tester,
+        boundaryKey,
+        const SettingsScreen(),
+        'docs/parity/settings_flutter.png',
+      );
+      await _pumpAndCaptureStandalone(
+        tester,
+        boundaryKey,
+        const SystemStatesScreen(),
+        'docs/parity/system_states_flutter.png',
       );
     },
     tags: ['parity'],

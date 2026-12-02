@@ -6,19 +6,19 @@ import 'package:vox_motion/src/tokens.dart';
 import 'package:vox_motion/src/vox_glass.dart';
 
 /// Glass card that catches the light with device tilt ([tiltStream]) or pointer
-/// hover/drag: a travelling specular highlight and chromatic violet->cyan edge
-/// dispersion inside an optional subtle 3D perspective tilt.
+/// hover/drag: a travelling specular highlight and razor-thin chromatic
+/// violet->cyan edge dispersion matching React `PrismGlass.tsx`.
 ///
-/// Mirrors React `PrismGlass.tsx`. Automatically flattens specular motion and
-/// parallax tilt whenever the effective [CalmLevel] is not [CalmLevel.full].
+/// Automatically flattens specular motion whenever the effective [CalmLevel]
+/// is not [CalmLevel.full].
 class PrismGlass extends StatefulWidget {
   /// Creates a [PrismGlass] card.
   const new({
     required this.child,
     super.key,
     this.borderRadius = 26,
-    this.blurSigma = 24,
-    this.scrimOpacity = 0.78,
+    this.blurSigma = 22,
+    this.scrimOpacity = 0.35,
     this.glowColor,
     this.padding,
     this.tiltStream,
@@ -33,7 +33,7 @@ class PrismGlass extends StatefulWidget {
   /// Glass blur radius.
   final double blurSigma;
 
-  /// Background scrim opacity guaranteeing AA contrast over bright orbs/art.
+  /// Subtle background scrim opacity ensuring crisp readability.
   final double scrimOpacity;
 
   /// Optional colored outer glow under the card.
@@ -112,11 +112,12 @@ class _PrismGlassState extends State<PrismGlass> {
     final lightAlignment = Alignment(effectiveTilt.dx, effectiveTilt.dy);
     final edgeAngle = 1.95 + effectiveTilt.dx * 0.45 + effectiveTilt.dy * 0.25;
 
-    final card = VoxGlass.readable(
+    final card = VoxGlass(
       borderRadius: widget.borderRadius,
       blurSigma: widget.blurSigma,
       scrimOpacity: widget.scrimOpacity,
       glowColor: widget.glowColor,
+      showBorder: false,
       padding: widget.padding,
       child: Stack(
         fit: StackFit.passthrough,
@@ -130,12 +131,12 @@ class _PrismGlassState extends State<PrismGlass> {
                     borderRadius: BorderRadius.circular(widget.borderRadius),
                     gradient: RadialGradient(
                       center: lightAlignment,
-                      radius: 0.95,
+                      radius: 0.90,
                       colors: [
                         Colors.white.withValues(alpha: 0.13),
                         Colors.white.withValues(alpha: 0),
                       ],
-                      stops: const [0.0, 0.65],
+                      stops: const [0.0, 0.62],
                     ),
                   ),
                 ),
@@ -147,7 +148,7 @@ class _PrismGlassState extends State<PrismGlass> {
                 painter: _PrismDispersionBorderPainter(
                   radius: widget.borderRadius,
                   angle: edgeAngle,
-                  alpha: parallaxEnabled ? 0.50 : 0.28,
+                  alpha: parallaxEnabled ? 0.72 : 0.35,
                 ),
               ),
             ),
@@ -159,13 +160,6 @@ class _PrismGlassState extends State<PrismGlass> {
     if (!parallaxEnabled) {
       return card;
     }
-
-    final rotX = (-effectiveTilt.dy * 0.045).clamp(-0.055, 0.055);
-    final rotY = (effectiveTilt.dx * 0.045).clamp(-0.055, 0.055);
-    final transform = Matrix4.identity()
-      ..setEntry(3, 2, 0.001)
-      ..rotateX(rotX)
-      ..rotateY(rotY);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -182,13 +176,7 @@ class _PrismGlassState extends State<PrismGlass> {
               setState(() => _tilt = Offset.zero);
             }
           },
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOutCubic,
-            transformAlignment: Alignment.center,
-            transform: transform,
-            child: card,
-          ),
+          child: card,
         );
       },
     );
@@ -196,7 +184,11 @@ class _PrismGlassState extends State<PrismGlass> {
 }
 
 class _PrismDispersionBorderPainter extends CustomPainter {
-  const new({required this.radius, required this.angle, required this.alpha});
+  const new({
+    required this.radius,
+    required this.angle,
+    required this.alpha,
+  });
 
   final double radius;
   final double angle;
@@ -207,22 +199,21 @@ class _PrismDispersionBorderPainter extends CustomPainter {
     if (size.isEmpty) return;
     final rect = Offset.zero & size;
     final rrect = RRect.fromRectAndRadius(
-      rect.deflate(0.6),
+      rect.deflate(0.5),
       Radius.circular(radius),
     );
     final paint = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.15
+      ..strokeWidth = 1.0
       ..shader = SweepGradient(
         colors: [
           const Color(0xFFA78BFA).withValues(alpha: alpha),
-          Colors.transparent,
+          Colors.white.withValues(alpha: 0.06),
           const Color(0xFF22D3EE).withValues(alpha: alpha),
-          Colors.transparent,
-          const Color(0xFFEC4899).withValues(alpha: alpha * 0.72),
+          Colors.white.withValues(alpha: 0.06),
           const Color(0xFFA78BFA).withValues(alpha: alpha),
         ],
-        stops: const [0.0, 0.28, 0.50, 0.72, 0.88, 1.0],
+        stops: const [0.0, 0.28, 0.52, 0.76, 1.0],
         transform: GradientRotation(angle - math.pi / 4),
       ).createShader(rect);
     canvas.drawRRect(rrect, paint);

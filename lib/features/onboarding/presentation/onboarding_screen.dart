@@ -6,7 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vox_motion/vox_motion.dart';
 import 'package:voxbuds/core/theme/crew_identity.dart';
 import 'package:voxbuds/core/theme/sonic_fingerprint_art.dart';
+import 'package:voxbuds/core/theme/vox_colors.dart';
 import 'package:voxbuds/core/theme/vox_theme.dart';
+import 'package:voxbuds/core/theme/vox_widgets.dart';
 import 'package:voxbuds/features/player/presentation/controllers/player_controller.dart';
 import 'package:voxbuds/features/social/domain/social_models.dart';
 import 'package:voxbuds/features/social/presentation/controllers/social_controller.dart';
@@ -106,338 +108,666 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final catalog = ref.watch(catalogRepositoryProvider);
     final motion = ref.watch(motionLevelProvider);
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Scaffold(
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: switch (_step) {
-            _OnboardingStep.intro => Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    const SonicFingerprintArt(seedId: 'voxbuds_seed', size: 32),
-                    const SizedBox(width: 10),
-                    Text('VoxBuds', style: type.title),
-                    const Spacer(),
-                    TextButton(
-                      onPressed: () =>
-                          setState(() => _step = _OnboardingStep.authAndInvite),
-                      child: const Text('Skip'),
-                    ),
-                  ],
-                ),
-                const Spacer(),
-                Center(
-                  child: Container(
-                    width: 180,
-                    height: 180,
-                    decoration: BoxDecoration(
-                      color: colors.surface,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: colors.line),
-                    ),
-                    alignment: Alignment.center,
-                    child: SonicFingerprintArt(
-                      seedId: 'intro_slide_$_slide',
-                      size: 120,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 28),
-                Text(_introSlides[_slide].title, style: type.display),
-                const SizedBox(height: 10),
-                Text(
-                  _introSlides[_slide].body,
-                  style: type.body.copyWith(color: colors.muted),
-                ),
-                const Spacer(),
-                Row(
-                  children: [
-                    for (var i = 0; i < _introSlides.length; i++)
-                      Container(
-                        width: i == _slide ? 24 : 8,
-                        height: 6,
-                        margin: const EdgeInsets.only(right: 6),
-                        decoration: BoxDecoration(
-                          color: i == _slide ? colors.brand : colors.line,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                      ),
-                    const Spacer(),
-                    FilledButton(
-                      onPressed: () {
-                        if (_slide < _introSlides.length - 1) {
-                          setState(() => _slide++);
-                        } else {
-                          setState(() => _step = _OnboardingStep.authAndInvite);
-                        }
-                      },
-                      child: Text(
-                        _slide < _introSlides.length - 1
-                            ? 'Next'
-                            : 'Get started',
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-            _OnboardingStep.authAndInvite => SingleChildScrollView(
-              child: Column(
+      backgroundColor: colors.bg,
+      body: AuroraBackdrop(
+        calmLevel: motion.effectiveLevel,
+        isDark: isDark,
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: switch (_step) {
+              _OnboardingStep.intro => Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Row(
                     children: [
-                      const SonicFingerprintArt(
-                        seedId: 'voxbuds_seed',
-                        size: 32,
-                      ),
-                      const SizedBox(width: 10),
-                      Text('VoxBuds', style: type.title),
-                    ],
-                  ),
-                  const SizedBox(height: 24),
-                  Text('Create your account', style: type.display),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Private by default. Bring one friend or your whole crew.',
-                    style: type.body.copyWith(color: colors.muted),
-                  ),
-                  const SizedBox(height: 20),
-                  SegmentedButton<bool>(
-                    segments: const [
-                      ButtonSegment(value: false, label: Text('Email')),
-                      ButtonSegment(value: true, label: Text('Phone')),
-                    ],
-                    selected: {_usePhone},
-                    onSelectionChanged: (sel) {
-                      setState(() {
-                        _usePhone = sel.first;
-                        _authController.text = _usePhone
-                            ? '+44 7700 900 412'
-                            : 'ari@vance.studio';
-                      });
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: _authController,
-                    keyboardType: _usePhone
-                        ? TextInputType.phone
-                        : TextInputType.emailAddress,
-                    decoration: InputDecoration(
-                      labelText: _usePhone ? 'Phone number' : 'Email address',
-                      border: const OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  TextField(
-                    controller: _inviteController,
-                    textCapitalization: TextCapitalization.characters,
-                    maxLength: 8,
-                    decoration: InputDecoration(
-                      labelText: 'Friend invite code (optional)',
-                      hintText: '8 characters, e.g. VX7K2Q9M',
-                      errorText: _inviteError,
-                      border: const OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: _proceedFromAuth,
-                    child: const Text('Pick 5 songs for taste match'),
-                  ),
-                ],
-              ),
-            ),
-            _OnboardingStep.tastePick => Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'Pick up to 5 tracks (${_pickedSongIds.length}/5)',
-                  style: type.display,
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Used to calculate compatibility with friends right away.',
-                  style: type.body.copyWith(color: colors.muted),
-                ),
-                const SizedBox(height: 14),
-                Expanded(
-                  child: ListView.builder(
-                    itemCount: catalog.songs.take(8).length,
-                    itemBuilder: (context, index) {
-                      final song = catalog.songs[index];
-                      final artist = catalog.artistById(song.artistId);
-                      final selected = _pickedSongIds.contains(song.id);
-                      return CheckboxListTile(
-                        value: selected,
-                        title: Text(song.title, style: type.bodyStrong),
-                        subtitle: Text(artist.name, style: type.caption),
-                        secondary: SonicFingerprintArt(
-                          seedId: song.albumId,
-                          size: 44,
+                      const VoxHeadphoneLogo(size: 32, showWordmark: true),
+                      const Spacer(),
+                      TextButton(
+                        onPressed: () => setState(
+                          () => _step = _OnboardingStep.authAndInvite,
                         ),
-                        onChanged: (_) {
-                          setState(() {
-                            if (selected) {
-                              _pickedSongIds.remove(song.id);
-                            } else if (_pickedSongIds.length < 5) {
-                              _pickedSongIds.add(song.id);
-                            }
-                          });
-                        },
-                      );
-                    },
+                        child: const Text('Skip'),
+                      ),
+                    ],
                   ),
-                ),
-                const SizedBox(height: 12),
-                FilledButton(
-                  onPressed: _pickedSongIds.isEmpty
-                      ? null
-                      : _finishToWelcomeOrHome,
-                  child: const Text('Finish setup'),
-                ),
-              ],
-            ),
-            _OnboardingStep.welcomeSession => Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: SizedBox(
-                    width: 140,
-                    height: 140,
-                    child: Stack(
-                      alignment: Alignment.center,
+                  const Spacer(),
+                  Center(
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 360),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeInCubic,
+                      child: _OnboardingSlideArt(
+                        key: ValueKey(_slide),
+                        slideIndex: _slide,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 28),
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 280),
+                    child: Column(
+                      key: ValueKey('copy_$_slide'),
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        if (!motion.isStill)
-                          RingBurst(
-                            trigger: _welcomePulse,
-                            color: colors.sodium,
-                            radius: 99,
-                            maxScale: 1.5,
-                          ),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            PresenceOrb(
-                              name: 'Ari Vance',
-                              crewColor: CrewIdentity.forUserId('me').color,
-                              labelColor: CrewIdentity.forUserId('me')
-                                  .contrastLabel,
-                              glyph: CrewIdentity.forUserId('me').glyph,
-                              size: 52,
-                              liveAmbientEnabled: false,
-                            ),
-                            const SizedBox(width: 8),
-                            PresenceOrb(
-                              name: 'Tia Morales',
-                              crewColor: CrewIdentity.forUserId('tiamusic')
-                                  .color,
-                              labelColor: CrewIdentity.forUserId('tiamusic')
-                                  .contrastLabel,
-                              glyph: CrewIdentity.forUserId('tiamusic').glyph,
-                              size: 52,
-                              liveAmbientEnabled: false,
-                            ),
-                          ],
+                        Text(_introSlides[_slide].title, style: type.display),
+                        const SizedBox(height: 10),
+                        Text(
+                          _introSlides[_slide].body,
+                          style: type.body.copyWith(color: colors.muted),
                         ),
                       ],
                     ),
                   ),
-                ),
-                const SizedBox(height: 20),
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: colors.raised,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: colors.line),
-                  ),
-                  child: Column(
+                  const Spacer(),
+                  Row(
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: colors.sodium,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          'Welcome Session ready',
-                          style: type.caption.copyWith(
-                            color: colors.onSodium,
-                            fontWeight: FontWeight.w700,
+                      for (var i = 0; i < _introSlides.length; i++)
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 240),
+                          width: i == _slide ? 26 : 8,
+                          height: 6,
+                          margin: const EdgeInsets.only(right: 6),
+                          decoration: BoxDecoration(
+                            gradient: i == _slide
+                                ? colors.auroraGradient
+                                : null,
+                            color: i == _slide ? null : colors.line,
+                            borderRadius: BorderRadius.circular(999),
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        '${_computeCompatibilityScore()}% match with Tia Morales',
-                        textAlign: TextAlign.center,
-                        style: type.display,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'You both landed in a pre-seeded two-person session queued from your 5 picks.',
-                        textAlign: TextAlign.center,
-                        style: type.body.copyWith(color: colors.muted),
+                      const Spacer(),
+                      VoxInkButton(
+                        label: _slide < _introSlides.length - 1
+                            ? 'Next'
+                            : 'Get started',
+                        icon: Icons.arrow_forward_rounded,
+                        onPressed: () {
+                          if (_slide < _introSlides.length - 1) {
+                            setState(() => _slide++);
+                          } else {
+                            setState(
+                              () => _step = _OnboardingStep.authAndInvite,
+                            );
+                          }
+                        },
                       ),
                     ],
                   ),
-                ),
-                const SizedBox(height: 20),
-                FilledButton(
-                  onPressed: () {
-                    final pickId = _pickedSongIds.first;
-                    unawaited(
-                      ref
-                          .read(playerControllerProvider.notifier)
-                          .playSong(
-                            catalog.songById(pickId),
-                            contextIds: _pickedSongIds.toList(),
-                            contextName: 'Welcome Session',
+                ],
+              ),
+              _OnboardingStep.authAndInvite => SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Align(
+                      alignment: Alignment.centerLeft,
+                      child: VoxHeadphoneLogo(size: 32, showWordmark: true),
+                    ),
+                    const SizedBox(height: 24),
+                    Text('Create your account', style: type.display),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Private by default. Bring one friend or your whole crew.',
+                      style: type.body.copyWith(color: colors.muted),
+                    ),
+                    const SizedBox(height: 20),
+                    Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: colors.surface,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: colors.line),
+                      ),
+                      child: Row(
+                        children: [
+                          for (final isPhone in [false, true])
+                            Expanded(
+                              child: GestureDetector(
+                                onTap: () {
+                                  setState(() {
+                                    _usePhone = isPhone;
+                                    _authController.text = _usePhone
+                                        ? '+44 7700 900 412'
+                                        : 'ari@vance.studio';
+                                  });
+                                },
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 200),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 10,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: _usePhone == isPhone
+                                        ? colors.raised
+                                        : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Text(
+                                    isPhone ? 'Phone' : 'Email',
+                                    style: type.bodyStrong.copyWith(
+                                      color: _usePhone == isPhone
+                                          ? colors.text
+                                          : colors.muted,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: colors.raised.withValues(alpha: 0.72),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: colors.line),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          TextField(
+                            controller: _authController,
+                            keyboardType: _usePhone
+                                ? TextInputType.phone
+                                : TextInputType.emailAddress,
+                            decoration: InputDecoration(
+                              labelText: _usePhone
+                                  ? 'Phone number'
+                                  : 'Email address',
+                              filled: true,
+                              fillColor: colors.surface.withValues(alpha: 0.7),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                borderSide: BorderSide(color: colors.line),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                borderSide: BorderSide(color: colors.line),
+                              ),
+                            ),
                           ),
-                    );
-                    ref
-                        .read(userProfileControllerProvider.notifier)
-                        .completeOnboarding(
-                          welcomePartnerName: 'Tia Morales',
-                          welcomeCompatibility: _computeCompatibilityScore(),
-                        );
-                    context.go('/home');
-                  },
-                  child: const Text('Start Welcome Session'),
+                          const SizedBox(height: 16),
+                          TextField(
+                            controller: _inviteController,
+                            textCapitalization: TextCapitalization.characters,
+                            maxLength: 8,
+                            decoration: InputDecoration(
+                              labelText: 'Friend invite code (optional)',
+                              hintText: '8 characters, e.g. VX7K2Q9M',
+                              errorText: _inviteError,
+                              filled: true,
+                              fillColor: colors.surface.withValues(alpha: 0.7),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                borderSide: BorderSide(color: colors.line),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                borderSide: BorderSide(color: colors.line),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    VoxInkButton(
+                      label: 'Pick 5 songs for taste match',
+                      expand: true,
+                      onPressed: _proceedFromAuth,
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          },
+              ),
+              _OnboardingStep.tastePick => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Pick up to 5 tracks (${_pickedSongIds.length}/5)',
+                    style: type.display,
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Used to calculate compatibility with friends right away.',
+                    style: type.body.copyWith(color: colors.muted),
+                  ),
+                  const SizedBox(height: 14),
+                  Expanded(
+                    child: ListView.builder(
+                      itemCount: catalog.songs.take(8).length,
+                      itemBuilder: (context, index) {
+                        final song = catalog.songs[index];
+                        final artist = catalog.artistById(song.artistId);
+                        final selected = _pickedSongIds.contains(song.id);
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(16),
+                            onTap: () {
+                              setState(() {
+                                if (selected) {
+                                  _pickedSongIds.remove(song.id);
+                                } else if (_pickedSongIds.length < 5) {
+                                  _pickedSongIds.add(song.id);
+                                }
+                              });
+                            },
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 180),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 9,
+                              ),
+                              decoration: BoxDecoration(
+                                color: selected
+                                    ? VoxPalette.violet.withValues(alpha: 0.16)
+                                    : colors.surface.withValues(alpha: 0.55),
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(
+                                  color: selected
+                                      ? VoxPalette.violet.withValues(alpha: 0.6)
+                                      : colors.line,
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  SonicFingerprintArt(
+                                    seedId: song.albumId,
+                                    size: 46,
+                                    radius: 11,
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          song.title,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: type.bodyStrong,
+                                        ),
+                                        Text(
+                                          artist.name,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: type.caption,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Container(
+                                    width: 24,
+                                    height: 24,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      gradient: selected
+                                          ? colors.auroraGradient
+                                          : null,
+                                      border: selected
+                                          ? null
+                                          : Border.all(color: colors.line),
+                                    ),
+                                    child: selected
+                                        ? const Icon(
+                                            Icons.check_rounded,
+                                            size: 15,
+                                            color: Colors.white,
+                                          )
+                                        : null,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  VoxInkButton(
+                    label: 'Finish setup',
+                    expand: true,
+                    onPressed: _pickedSongIds.isEmpty
+                        ? null
+                        : _finishToWelcomeOrHome,
+                  ),
+                ],
+              ),
+              _OnboardingStep.welcomeSession => Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: SizedBox(
+                      width: 152,
+                      height: 152,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          if (!motion.isStill)
+                            RingBurst(
+                              trigger: _welcomePulse,
+                              color: VoxPalette.magenta,
+                              radius: 99,
+                              maxScale: 1.5,
+                            ),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(2.5),
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  gradient: CrewIdentity.forUserId('me')
+                                      .gradient,
+                                ),
+                                child: VoxAvatar(
+                                  name: 'Ari Vance',
+                                  color: CrewIdentity.forUserId('me').color,
+                                  size: 52,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Container(
+                                padding: const EdgeInsets.all(2.5),
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  gradient: CrewIdentity.forUserId('tiamusic')
+                                      .gradient,
+                                ),
+                                child: VoxAvatar(
+                                  name: 'Tia Morales',
+                                  color: CrewIdentity.forUserId('tiamusic')
+                                      .color,
+                                  size: 52,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  PrismGlass(
+                    borderRadius: 26,
+                    glowColor: VoxPalette.violet,
+                    padding: const EdgeInsets.all(22),
+                    child: Column(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 11,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: VoxPalette.cyan.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: VoxPalette.cyan.withValues(alpha: 0.45),
+                            ),
+                          ),
+                          child: Text(
+                            'Welcome Session ready',
+                            style: type.caption.copyWith(
+                              color: colors.cyan,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          '${_computeCompatibilityScore()}% match with Tia Morales',
+                          textAlign: TextAlign.center,
+                          style: type.display,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'You both landed in a pre-seeded two-person session queued from your 5 picks.',
+                          textAlign: TextAlign.center,
+                          style: type.body.copyWith(color: colors.muted),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  VoxInkButton(
+                    label: 'Start Welcome Session',
+                    expand: true,
+                    onPressed: () {
+                      final pickId = _pickedSongIds.first;
+                      unawaited(
+                        ref
+                            .read(playerControllerProvider.notifier)
+                            .playSong(
+                              catalog.songById(pickId),
+                              contextIds: _pickedSongIds.toList(),
+                              contextName: 'Welcome Session',
+                            ),
+                      );
+                      ref
+                          .read(userProfileControllerProvider.notifier)
+                          .completeOnboarding(
+                            welcomePartnerName: 'Tia Morales',
+                            welcomeCompatibility: _computeCompatibilityScore(),
+                          );
+                      context.go('/home');
+                    },
+                  ),
+                ],
+              ),
+            },
+          ),
         ),
       ),
     );
   }
 }
 
-class _IntroSlide {
+class _OnboardingSlide {
   const new({required this.title, required this.body});
   final String title;
   final String body;
 }
 
-const List<_IntroSlide> _introSlides = [
-  _IntroSlide(
+class _OnboardingSlideArt extends StatelessWidget {
+  const new({required this.slideIndex, super.key});
+  final int slideIndex;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.voxColors;
+    final type = context.voxType;
+
+    if (slideIndex == 0) {
+      return SizedBox(
+        width: 220,
+        height: 196,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Transform.rotate(
+              angle: -0.1,
+              child: const SonicFingerprintArt(
+                seedId: 'al2',
+                size: 132,
+                radius: 22,
+              ),
+            ),
+            Positioned(
+              right: 12,
+              top: 14,
+              child: Transform.rotate(
+                angle: 0.08,
+                child: const SonicFingerprintArt(
+                  seedId: 'al1',
+                  size: 126,
+                  radius: 22,
+                ),
+              ),
+            ),
+            Positioned(
+              bottom: 6,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 7,
+                ),
+                decoration: BoxDecoration(
+                  color: colors.raised.withValues(alpha: 0.92),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: VoxPalette.cyan.withValues(alpha: 0.45),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    VoxAvatar(
+                      name: 'Tia',
+                      color: CrewIdentity.forUserId('tiamusic').color,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      'Synced in real time',
+                      style: type.caption.copyWith(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: colors.text,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (slideIndex == 1) {
+      return SizedBox(
+        width: 220,
+        height: 196,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: colors.raised.withValues(alpha: 0.85),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: colors.line),
+              ),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      const SonicFingerprintArt(
+                        seedId: 'al3',
+                        size: 48,
+                        radius: 10,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Midnight Frequencies', style: type.bodyStrong),
+                            Text(
+                              '01:42 • Echo pinned',
+                              style: type.caption.copyWith(fontSize: 11),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  SingingWave(
+                    activeColor: colors.cyan,
+                    inactiveColor: colors.line,
+                    seed: 12,
+                    progress: 0.48,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return SizedBox(
+      width: 220,
+      height: 196,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Container(
+            width: 164,
+            height: 164,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(28),
+              boxShadow: [
+                BoxShadow(
+                  color: VoxPalette.magenta.withValues(alpha: 0.28),
+                  blurRadius: 36,
+                  spreadRadius: -4,
+                ),
+              ],
+            ),
+            child: const SonicFingerprintArt(
+              seedId: 'al5',
+              size: 164,
+              radius: 28,
+            ),
+          ),
+          Positioned(
+            top: 8,
+            right: 8,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                gradient: colors.auroraGradient,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                '2:00 DROP',
+                style: type.caption.copyWith(
+                  fontSize: 11,
+                  color: Colors.white,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+const List<_OnboardingSlide> _introSlides = [
+  _OnboardingSlide(
     title: 'Listen with your people, live and in sync',
     body: 'Pass the Aux or spin up a Sync Room with one friend or a full crew.',
   ),
-  _IntroSlide(
+  _OnboardingSlide(
     title: 'Pin Echoes onto the exact second',
     body: 'Leave voice clips, reactions, and notes inside your circle.',
   ),
-  _IntroSlide(
+  _OnboardingSlide(
     title: 'Keep a Daily Drop ritual',
     body: "Share one track during your daily two-minute window to see friends' picks.",
   ),

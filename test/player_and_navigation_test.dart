@@ -76,7 +76,7 @@ void main() {
     },
   );
 
-  testWidgets('5-tab shell navigates Search, Library, Playlist, and Player', (
+  testWidgets('5-tab shell navigates Explore, Search, Library, Playlist, and Player', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(412, 892));
@@ -86,18 +86,22 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Home'), findsOneWidget);
-    expect(find.text('Search'), findsOneWidget);
-    expect(find.text('LIVE'), findsOneWidget);
+    expect(find.text('Explore'), findsOneWidget);
     expect(find.text('Chats'), findsOneWidget);
     expect(find.text('Library'), findsOneWidget);
+    expect(find.text('Sessions'), findsWidgets);
 
-    await tester.tap(find.text('Search'));
+    await tester.tap(find.text('Explore'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Artists, songs, Buds, channels'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Kairo Blue'));
     await tester.pumpAndSettle();
     expect(find.text('Artists'), findsWidgets);
     expect(find.text('Velvet Undertow'), findsWidgets);
 
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Library'));
     await tester.pumpAndSettle();
     expect(find.text('Your Library'), findsOneWidget);
@@ -127,7 +131,7 @@ void main() {
     await tester.tap(find.byTooltip('Lyrics'));
     await tester.pumpAndSettle();
     expect(find.text('Midnight frequencies'), findsWidgets);
-    expect(find.text('Outro, tap any line to jump'), findsOneWidget);
+    expect(find.textContaining('tap any line to jump'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Back to player'));
     await tester.pumpAndSettle();

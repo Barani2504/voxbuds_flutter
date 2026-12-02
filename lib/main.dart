@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:voxbuds/app.dart';
@@ -13,4 +14,11 @@ void bootstrapVoxBuds(AppFlavor flavor) {
   );
 }
 
-void main() => bootstrapVoxBuds(AppFlavor.prod);
+AppFlavor _resolveFlavor() => switch (appFlavor) {
+  'dev' => AppFlavor.dev,
+  'staging' => AppFlavor.staging,
+  'prod' => AppFlavor.prod,
+  _ => AppFlavor.dev,
+};
+
+void main() => bootstrapVoxBuds(_resolveFlavor());

@@ -7,15 +7,15 @@ import 'package:vox_motion/src/motion_level.dart';
 import 'package:vox_motion/src/tokens.dart';
 
 /// Opens a Context Portal using an `OverlayEntry` that tweens an `RRect` clip
-/// from [sourceKey]'s global rect to full screen, and collapses back into it
-/// on close or downward swipe.
+/// from [sourceKey]'s global rect to full screen with 2 trailing motion-blur
+/// ghosts, and collapses back into it on close or downward swipe.
 ///
 /// In [CalmLevel.still], performs a clean opacity crossfade.
 OverlayEntry showContextPortal({
   required BuildContext context,
   required GlobalKey sourceKey,
   required Widget Function(VoidCallback close) builder,
-  double sourceRadius = 12,
+  double sourceRadius = 16,
 }) {
   final overlay = Overlay.of(context, rootOverlay: true);
   final sourceBox = sourceKey.currentContext?.findRenderObject() as RenderBox?;
@@ -127,7 +127,8 @@ class _ContextPortalOverlayState extends ConsumerState<_ContextPortalOverlay>
       child: AnimatedBuilder(
         animation: _controller,
         builder: (context, child) {
-          final t = VoxMotionCurves.easeInOut.transform(_controller.value);
+          final raw = _controller.value;
+          final t = VoxMotionCurves.easeInOut.transform(raw);
           if (motion.isStill) {
             return Opacity(
               opacity: t,
@@ -138,14 +139,68 @@ class _ContextPortalOverlayState extends ConsumerState<_ContextPortalOverlay>
           final rect = Rect.lerp(startRect, fullRect, t)!;
           final radius = ui.lerpDouble(widget.sourceRadius, 0, t)!;
           final dragShift = Offset(0, _dragOffsetY);
+          final ghost1T = VoxMotionCurves.easeInOut.transform(
+            (raw - 0.08).clamp(0.0, 1.0),
+          );
+          final ghost2T = VoxMotionCurves.easeInOut.transform(
+            (raw - 0.16).clamp(0.0, 1.0),
+          );
+          final ghost1Opacity = _controller.isAnimating
+              ? (1 - raw) * 0.45
+              : 0.0;
+          final ghost2Opacity = _controller.isAnimating
+              ? (1 - raw) * 0.28
+              : 0.0;
 
           return Stack(
             children: [
               Positioned.fill(
                 child: ColoredBox(
-                  color: Colors.black.withValues(alpha: 0.35 * t),
+                  color: Colors.black.withValues(alpha: 0.40 * t),
                 ),
               ),
+              if (motion.isFull && ghost2Opacity > 0.02)
+                Positioned.fromRect(
+                  rect: Rect.lerp(startRect, fullRect, ghost2T)!,
+                  child: IgnorePointer(
+                    child: Opacity(
+                      opacity: ghost2Opacity,
+                      child: ImageFiltered(
+                        imageFilter: ui.ImageFilter.blur(
+                          sigmaX: 12,
+                          sigmaY: 12,
+                        ),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF7C3AED).withValues(alpha: 0.35),
+                            borderRadius: BorderRadius.circular(24),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              if (motion.isFull && ghost1Opacity > 0.02)
+                Positioned.fromRect(
+                  rect: Rect.lerp(startRect, fullRect, ghost1T)!,
+                  child: IgnorePointer(
+                    child: Opacity(
+                      opacity: ghost1Opacity,
+                      child: ImageFiltered(
+                        imageFilter: ui.ImageFilter.blur(
+                          sigmaX: 10,
+                          sigmaY: 10,
+                        ),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF22D3EE).withValues(alpha: 0.28),
+                            borderRadius: BorderRadius.circular(24),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               Positioned.fromRect(
                 rect: rect.shift(dragShift),
                 child: ClipRRect(

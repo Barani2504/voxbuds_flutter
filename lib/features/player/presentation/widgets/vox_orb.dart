@@ -160,15 +160,15 @@ class _VoxOrbState extends ConsumerState<VoxOrb>
                   ),
                 ),
               ),
-            if (_panelOpen)
+            if (_panelOpen) ...[
               Positioned(
                 left: 16,
                 right: 16,
-                top: math.max(16, _y - 246),
+                top: math.max(16, _y - 236),
                 child: VoxGlass.readable(
-                  borderRadius: 28,
+                  borderRadius: 24,
                   glowColor: VoxPalette.violet,
-                  padding: const EdgeInsets.all(18),
+                  padding: const EdgeInsets.all(16),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -177,86 +177,15 @@ class _VoxOrbState extends ConsumerState<VoxOrb>
                         children: [
                           Expanded(
                             child: Text(
-                              playerState.currentSong.title,
+                              'How much should it move?',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: type.title,
+                              style: type.bodyStrong,
                             ),
                           ),
-                          VoxGlass.pill(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
-                            ),
-                            child: Text(
-                              '${playerState.currentSong.bpm} BPM',
-                              style: type.caption.copyWith(color: colors.link),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                        children: [
-                          _OrbQuickAction(
-                            icon:
-                                playerState.isLiked(playerState.currentSong.id)
-                                ? Icons.favorite
-                                : Icons.favorite_border,
-                            color:
-                                playerState.isLiked(playerState.currentSong.id)
-                                ? VoxPalette.magenta
-                                : null,
-                            label:
-                                playerState.isLiked(playerState.currentSong.id)
-                                ? 'Unlike'
-                                : 'Like',
-                            onTap: () {
-                              setState(() => _panelOpen = false);
-                              playerController.toggleLike(
-                                playerState.currentSong.id,
-                              );
-                            },
-                          ),
-                          _OrbQuickAction(
-                            icon: playerState.playing
-                                ? Icons.pause
-                                : Icons.play_arrow,
-                            label: playerState.playing ? 'Pause' : 'Play',
-                            onTap: () {
-                              setState(() => _panelOpen = false);
-                              unawaited(playerController.togglePlay());
-                            },
-                          ),
-                          _OrbQuickAction(
-                            icon: Icons.skip_next,
-                            label: 'Next',
-                            onTap: () {
-                              setState(() => _panelOpen = false);
-                              unawaited(playerController.next());
-                            },
-                          ),
-                          _OrbQuickAction(
-                            icon: Icons.queue_music,
-                            label: 'Queue',
-                            onTap: () {
-                              setState(() => _panelOpen = false);
-                              widget.onOpenQueue();
-                            },
-                          ),
-                          _OrbQuickAction(
-                            icon: Icons.more_horiz,
-                            label: 'More',
-                            onTap: () {
-                              setState(() => _panelOpen = false);
-                              unawaited(
-                                showSongMenuSheet(
-                                  context,
-                                  playerState.currentSong,
-                                ),
-                              );
-                            },
+                          Text(
+                            '${playerState.currentSong.bpm} BPM',
+                            style: type.caption.copyWith(color: colors.muted),
                           ),
                         ],
                       ),
@@ -266,6 +195,31 @@ class _VoxOrbState extends ConsumerState<VoxOrb>
                   ),
                 ),
               ),
+              for (var i = 0; i < 4; i++)
+                _FanningOrbAction(
+                  index: i,
+                  total: 4,
+                  orbX: _x,
+                  orbY: _y,
+                  dockRight: _dockRight,
+                  isLiked: playerState.isLiked(playerState.currentSong.id),
+                  onAction: (actionIndex) {
+                    setState(() => _panelOpen = false);
+                    switch (actionIndex) {
+                      case 0:
+                        playerController.toggleLike(playerState.currentSong.id);
+                      case 1:
+                        unawaited(playerController.next());
+                      case 2:
+                        widget.onOpenQueue();
+                      default:
+                        unawaited(
+                          showSongMenuSheet(context, playerState.currentSong),
+                        );
+                    }
+                  },
+                ),
+            ],
             AnimatedPositioned(
               duration: motion.isStill
                   ? Duration.zero
@@ -468,38 +422,89 @@ class _OrbProgressPainter extends CustomPainter {
       oldDelegate.strokeWidth != strokeWidth;
 }
 
-class _OrbQuickAction extends StatelessWidget {
+class _FanningOrbAction extends StatelessWidget {
   const new({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.color,
+    required this.index,
+    required this.total,
+    required this.orbX,
+    required this.orbY,
+    required this.dockRight,
+    required this.isLiked,
+    required this.onAction,
   });
 
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final Color? color;
+  final int index;
+  final int total;
+  final double orbX;
+  final double orbY;
+  final bool dockRight;
+  final bool isLiked;
+  final ValueChanged<int> onAction;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.voxColors;
-    final type = context.voxType;
+    final dir = dockRight ? -1.0 : 1.0;
+    final ang = (math.pi / 2) * (index / (total - 1));
+    final dx = dir * math.cos(ang) * 92;
+    final dy = -math.sin(ang) * 92;
 
-    return PressSquish(
-      onTap: onTap,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 20, color: color ?? colors.ink),
-              const SizedBox(height: 4),
-              Text(label, style: type.caption),
-            ],
-          ),
+    final (icon, label, color) = switch (index) {
+      0 => (
+        isLiked ? Icons.favorite : Icons.favorite_border,
+        isLiked ? 'Unlike' : 'Like',
+        isLiked ? VoxPalette.magenta : colors.ink,
+      ),
+      1 => (Icons.skip_next, 'Next', colors.ink),
+      2 => (Icons.queue_music, 'Queue', colors.ink),
+      _ => (Icons.send, 'More', colors.ink),
+    };
+
+    return Positioned(
+      left: orbX + 8 + dx,
+      top: orbY + 8 + dy,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: Duration(milliseconds: 180 + index * 30),
+        curve: VoxMotionCurves.easeOut,
+        builder: (context, t, child) {
+          return Opacity(
+            opacity: t,
+            child: Transform.scale(scale: 0.85 + 0.15 * t, child: child),
+          );
+        },
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            PressSquish(
+              onTap: () => onAction(index),
+              child: Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: colors.raised,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: colors.line),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.4),
+                      blurRadius: 12,
+                    ),
+                  ],
+                ),
+                child: Icon(icon, size: 19, color: color),
+              ),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              label,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
         ),
       ),
     );

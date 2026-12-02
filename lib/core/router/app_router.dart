@@ -3,8 +3,10 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:voxbuds/features/chats/presentation/chats_screen.dart';
 import 'package:voxbuds/features/chats/presentation/conversation_screen.dart';
+import 'package:voxbuds/features/chats/presentation/vibe_status_screen.dart';
 import 'package:voxbuds/features/contacts/presentation/add_friend_screen.dart';
 import 'package:voxbuds/features/contacts/presentation/contacts_screen.dart';
+import 'package:voxbuds/features/explore/presentation/explore_screen.dart';
 import 'package:voxbuds/features/home/presentation/home_screen.dart';
 import 'package:voxbuds/features/library/presentation/library_screen.dart';
 import 'package:voxbuds/features/library/presentation/playlist_screen.dart';
@@ -14,15 +16,17 @@ import 'package:voxbuds/features/player/presentation/now_playing_screen.dart';
 import 'package:voxbuds/features/player/presentation/queue_screen.dart';
 import 'package:voxbuds/features/profile/presentation/profile_screen.dart';
 import 'package:voxbuds/features/search/presentation/search_screen.dart';
-import 'package:voxbuds/features/sessions/presentation/sessions_placeholder_screen.dart';
+import 'package:voxbuds/features/sessions/presentation/sessions_screen.dart';
+import 'package:voxbuds/features/sessions/presentation/vox_room_screen.dart';
 import 'package:voxbuds/features/settings/presentation/settings_screen.dart';
 import 'package:voxbuds/features/shell/presentation/vox_shell.dart';
 import 'package:voxbuds/features/system_states/presentation/system_states_screen.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'voxRoot');
 
-/// Application `GoRouter` wiring the 5-tab Listening Room shell, deep links
-/// (`/i/:code`), and pushed full-screen routes.
+/// Application `GoRouter` wiring the 5-tab React-aligned shell
+/// (`Home | Explore | Chats | Library | Sessions`), deep links (`/i/:code`),
+/// Vibe Status viewer/composer (`/vibe-status/:who`), and pushed full-screen routes.
 final appRouterProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
     navigatorKey: _rootNavigatorKey,
@@ -57,16 +61,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: '/search',
-                builder: (context, state) => const SearchScreen(),
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/live',
-                builder: (context, state) => const SessionsPlaceholderScreen(),
+                path: '/explore',
+                builder: (context, state) => const ExploreScreen(),
               ),
             ],
           ),
@@ -104,7 +100,31 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               ),
             ],
           ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/sessions',
+                builder: (context, state) => const SessionsScreen(),
+              ),
+            ],
+          ),
         ],
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootNavigatorKey,
+        path: '/search',
+        builder: (context, state) => const SearchScreen(),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootNavigatorKey,
+        path: '/live',
+        redirect: (context, state) => '/sessions',
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootNavigatorKey,
+        path: '/vibe-status/:who',
+        builder: (context, state) =>
+            VibeStatusScreen(who: state.pathParameters['who'] ?? 'f1'),
       ),
       GoRoute(
         parentNavigatorKey: _rootNavigatorKey,
@@ -142,6 +162,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: _rootNavigatorKey,
         path: '/profile',
         builder: (context, state) => const ProfileScreen(),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootNavigatorKey,
+        path: '/vox-room',
+        builder: (context, state) =>
+            VoxRoomScreen(sessionId: state.uri.queryParameters['id'] ?? 'sl2'),
       ),
       GoRoute(
         parentNavigatorKey: _rootNavigatorKey,

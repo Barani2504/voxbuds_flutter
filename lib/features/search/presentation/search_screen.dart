@@ -157,14 +157,24 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           ].take(5).toList();
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: colors.bg,
       body: Stack(
         children: [
           SafeArea(
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
               children: [
-                Text('Search', style: type.display),
+                Row(
+                  children: [
+                    IconButton(
+                      tooltip: 'Back',
+                      onPressed: () => context.pop(),
+                      icon: Icon(Icons.arrow_back, color: colors.ink),
+                    ),
+                    const SizedBox(width: 4),
+                    Text('Search', style: type.display),
+                  ],
+                ),
                 const SizedBox(height: 16),
                 VoxGlass.pill(
                   blurSigma: 18,
@@ -204,7 +214,21 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                           tooltip: 'Recognize song',
                           onPressed: () =>
                               setState(() => _listenMode = 'recognize'),
-                          icon: Icon(Icons.graphic_eq, color: colors.cyan),
+                          icon: Container(
+                            width: 38,
+                            height: 38,
+                            decoration: const BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: LinearGradient(
+                                colors: VoxPalette.auroraCyanStops,
+                              ),
+                            ),
+                            child: const Icon(
+                              Icons.graphic_eq,
+                              color: Colors.white,
+                              size: 20,
+                            ),
+                          ),
                         ),
                       ],
                     ),
@@ -254,31 +278,34 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 ],
                 if (_debouncedTerm.isEmpty) ...[
                   const SizedBox(height: 24),
-                  Text('Recent searches', style: type.title),
-                  const SizedBox(height: 10),
+                  Text('Recent searches', style: type.sectionTitle),
+                  const SizedBox(height: 8),
                   for (final recent in catalog.recentSearches)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: PressSquish(
-                        onTap: () => _applyQuery(recent),
-                        child: VoxGlass.readable(
-                          borderRadius: 16,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 12,
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(Icons.history, size: 18, color: colors.link),
-                              const SizedBox(width: 12),
-                              Expanded(child: Text(recent, style: type.body)),
-                            ],
-                          ),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () => _applyQuery(recent),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 10,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(Icons.history, size: 18, color: colors.muted),
+                            const SizedBox(width: 12),
+                            Expanded(child: Text(recent, style: type.body)),
+                          ],
                         ),
                       ),
                     ),
                   const SizedBox(height: 22),
-                  Text('Trending searches', style: type.title),
+                  Row(
+                    children: [
+                      Icon(Icons.trending_up, size: 18, color: colors.cyan),
+                      const SizedBox(width: 8),
+                      Text('Trending searches', style: type.sectionTitle),
+                    ],
+                  ),
                   const SizedBox(height: 10),
                   Wrap(
                     spacing: 8,
@@ -287,11 +314,15 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                       for (final trend in catalog.trendingSearches)
                         PressSquish(
                           onTap: () => _applyQuery(trend),
-                          child: VoxGlass.pill(
-                            darkOverlay: false,
+                          child: Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 14,
                               vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: colors.surface,
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(color: colors.line),
                             ),
                             child: Text(
                               trend,
@@ -301,8 +332,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                         ),
                     ],
                   ),
-                  const SizedBox(height: 28),
-                  Text('Browse all', style: type.title),
+                  const SizedBox(height: 26),
+                  Text('Browse all', style: type.sectionTitle),
                   const SizedBox(height: 12),
                   GridView.builder(
                     shrinkWrap: true,
@@ -312,7 +343,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                           crossAxisCount: 2,
                           mainAxisSpacing: 12,
                           crossAxisSpacing: 12,
-                          childAspectRatio: 1.8,
+                          childAspectRatio: 1.9,
                         ),
                     itemCount: catalog.genres.length,
                     itemBuilder: (context, index) {
@@ -320,34 +351,45 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                       final labelColor = bestInkOrWhiteOn(genre.color);
                       return PressSquish(
                         onTap: () => _applyQuery(genre.name),
-                        child: Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(20),
-                            gradient: LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: [
-                                genre.color,
-                                Color.lerp(genre.color, VoxPalette.violet, 0.45)!,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(20),
+                          child: Container(
+                            padding: const EdgeInsets.all(14),
+                            color: genre.color,
+                            child: Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                Align(
+                                  alignment: Alignment.topLeft,
+                                  child: Text(
+                                    genre.name,
+                                    style: type.sectionTitle.copyWith(
+                                      color: labelColor,
+                                      fontSize: 17,
+                                    ),
+                                  ),
+                                ),
+                                Positioned(
+                                  right: -14,
+                                  bottom: -18,
+                                  child: Transform.rotate(
+                                    angle: 0.30,
+                                    child: Opacity(
+                                      opacity: 0.85,
+                                      child: SonicFingerprintArt(
+                                        seedId: genre.name,
+                                        size: 58,
+                                        radius: 10,
+                                        paletteOverride: [
+                                          genre.color,
+                                          Colors.white,
+                                          const Color(0xFF0B0B12),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
                               ],
-                            ),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.22),
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: genre.color.withValues(alpha: 0.28),
-                                blurRadius: 14,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
-                          ),
-                          child: Align(
-                            alignment: Alignment.topLeft,
-                            child: Text(
-                              genre.name,
-                              style: type.title.copyWith(color: labelColor),
                             ),
                           ),
                         ),
@@ -356,48 +398,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   ),
                 ] else ...[
                   const SizedBox(height: 16),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        for (final pill in SearchFilter.values)
-                          Padding(
-                            padding: const EdgeInsets.only(right: 8),
-                            child: PressSquish(
-                              onTap: () => setState(() => _filter = pill),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 8,
-                                ),
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(999),
-                                  gradient: _filter == pill
-                                      ? colors.auroraButtonGradient
-                                      : null,
-                                  color: _filter == pill
-                                      ? null
-                                      : colors.glassFill,
-                                  border: Border.all(
-                                    color: _filter == pill
-                                        ? Colors.transparent
-                                        : colors.line,
-                                  ),
-                                ),
-                                child: Text(
-                                  pill.label,
-                                  style: type.caption.copyWith(
-                                    color: _filter == pill
-                                        ? Colors.white
-                                        : colors.ink,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
+                  VoxPills<SearchFilter>(
+                    items: SearchFilter.values,
+                    value: _filter,
+                    labelOf: (f) => f.label,
+                    onChanged: (pill) => setState(() => _filter = pill),
                   ),
                   const SizedBox(height: 16),
                   if (matchedSongs.isEmpty &&

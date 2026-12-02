@@ -3,9 +3,8 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:voxbuds/core/theme/vox_colors.dart';
 
-/// Procedural layered artwork matching React `Art.tsx` (`Cover` radial pools +
-/// 5 distinct geometric `Motif` patterns). Every seed renders unique glossy
-/// Midnight Violet Glass artwork rather than repetitive flat icons.
+/// Procedural layered artwork matching React `Art.tsx` (`Cover` radial light
+/// pools + 5 geometric `Motif` patterns) with a crisp 1px inner ring.
 class SonicFingerprintArt extends StatelessWidget {
   /// Creates a [SonicFingerprintArt] cover tile.
   const new({
@@ -15,6 +14,7 @@ class SonicFingerprintArt extends StatelessWidget {
     this.radius = 16,
     this.semanticLabel,
     this.paletteOverride,
+    this.showShadow = false,
   });
 
   /// Stable seed (track ID, album ID, playlist ID, or user ID).
@@ -23,19 +23,23 @@ class SonicFingerprintArt extends StatelessWidget {
   /// Square dimension in logical pixels.
   final double size;
 
-  /// Corner radius (`14-20` on cards/thumbnails, `999` on discs).
+  /// Corner radius (`14-28` on cards/thumbnails, `999` on discs).
   final double radius;
 
   /// Optional accessible description.
   final String? semanticLabel;
 
-  /// Optional explicit `[base, primaryOrb, accentOrb]` palette override.
+  /// Optional explicit `[primaryOrb, secondaryOrb, tertiaryOrb]` palette override.
   final List<Color>? paletteOverride;
+
+  /// Adds subtle ambient shadow behind hero-sized covers.
+  final bool showShadow;
 
   @override
   Widget build(BuildContext context) {
     final colors = paletteOverride ?? _paletteForSeed(seedId);
-    final motifIndex = _hash(seedId) % 5;
+    final hash = _hash(seedId);
+    final motifIndex = hash % 5;
 
     return Semantics(
       image: true,
@@ -46,13 +50,16 @@ class SonicFingerprintArt extends StatelessWidget {
         child: DecoratedBox(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(radius),
-            boxShadow: [
-              BoxShadow(
-                color: colors[1].withValues(alpha: 0.28),
-                blurRadius: size >= 110 ? 22 : 10,
-                offset: const Offset(0, 6),
-              ),
-            ],
+            boxShadow: showShadow || size >= 180
+                ? [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.48),
+                      blurRadius: 28,
+                      spreadRadius: -4,
+                      offset: const Offset(0, 12),
+                    ),
+                  ]
+                : null,
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(radius),
@@ -62,28 +69,17 @@ class SonicFingerprintArt extends StatelessWidget {
                 CustomPaint(
                   size: Size.square(size),
                   painter: _LayeredCoverPainter(
-                    seedHash: _hash(seedId),
                     motifIndex: motifIndex,
-                    baseColor: colors[0],
-                    primaryGlow: colors[1],
-                    secondaryGlow: colors[2],
+                    colorA: colors[0],
+                    colorB: colors[1],
+                    colorC: colors[2],
                   ),
                 ),
-                // Top-edge glass specular sheen
                 DecoratedBox(
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(radius),
                     border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.16),
-                    ),
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        Colors.white.withValues(alpha: 0.14),
-                        Colors.transparent,
-                        Colors.black.withValues(alpha: 0.18),
-                      ],
+                      color: Colors.white.withValues(alpha: 0.10),
                     ),
                   ),
                 ),
@@ -104,15 +100,16 @@ class SonicFingerprintArt extends StatelessWidget {
     return h;
   }
 
+  // Matches React `src/shared/data.ts` album & song palettes directly.
   static const List<List<Color>> _curatedPalettes = [
-    [Color(0xFF100A28), VoxPalette.violet, VoxPalette.magenta],
-    [Color(0xFF0A1628), VoxPalette.cyan, VoxPalette.violet],
-    [Color(0xFF210920), VoxPalette.magenta, VoxPalette.amber],
-    [Color(0xFF140B29), VoxPalette.lavender, VoxPalette.cyan],
-    [Color(0xFF1D0D26), VoxPalette.orchid, VoxPalette.pink],
-    [Color(0xFF0B132B), Color(0xFF38BDF8), VoxPalette.magenta],
-    [Color(0xFF1A0B2E), VoxPalette.pink, VoxPalette.cyan],
-    [Color(0xFF160E24), VoxPalette.amber, VoxPalette.violet],
+    [VoxPalette.violet, VoxPalette.magenta, VoxPalette.cyan],
+    [Color(0xFFF59E0B), VoxPalette.magenta, VoxPalette.cyan],
+    [Color(0xFF10B981), VoxPalette.violet, Color(0xFF1E1B4B)],
+    [VoxPalette.cyan, Color(0xFF3B82F6), VoxPalette.violetDeep],
+    [VoxPalette.magenta, VoxPalette.cyan, Color(0xFFF59E0B)],
+    [Color(0xFF6366F1), Color(0xFF94A3B8), Color(0xFF1E293B)],
+    [Color(0xFFF97316), VoxPalette.orchid, Color(0xFFFEF08A)],
+    [VoxPalette.lavender, Color(0xFF38BDF8), VoxPalette.magenta],
   ];
 
   static List<Color> _paletteForSeed(String seedId) {
@@ -122,18 +119,16 @@ class SonicFingerprintArt extends StatelessWidget {
 
 class _LayeredCoverPainter extends CustomPainter {
   const new({
-    required this.seedHash,
     required this.motifIndex,
-    required this.baseColor,
-    required this.primaryGlow,
-    required this.secondaryGlow,
+    required this.colorA,
+    required this.colorB,
+    required this.colorC,
   });
 
-  final int seedHash;
   final int motifIndex;
-  final Color baseColor;
-  final Color primaryGlow;
-  final Color secondaryGlow;
+  final Color colorA;
+  final Color colorB;
+  final Color colorC;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -141,119 +136,98 @@ class _LayeredCoverPainter extends CustomPainter {
     final w = size.width;
     final h = size.height;
 
-    canvas.drawRect(
-      rect,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            baseColor,
-            Color.lerp(baseColor, primaryGlow, 0.28)!,
-            const Color(0xFF07070D),
-          ],
-          stops: const [0.0, 0.55, 1.0],
-        ).createShader(rect),
-    );
+    // Deep `#0D0D16` base matching React `Art.tsx`.
+    canvas.drawRect(rect, Paint()..color = const Color(0xFF0D0D16));
 
-    final fx1 = 0.20 + ((seedHash & 0x1F) / 31.0) * 0.45;
-    final fy1 = 0.18 + (((seedHash >> 5) & 0x1F) / 31.0) * 0.35;
-    final p1 = Offset(w * fx1, h * fy1);
-    canvas.drawCircle(
-      p1,
-      w * 0.72,
-      Paint()
-        ..shader = RadialGradient(
-          colors: [
-            primaryGlow.withValues(alpha: 0.92),
-            primaryGlow.withValues(alpha: 0.32),
-            Colors.transparent,
-          ],
-          stops: const [0.0, 0.52, 1.0],
-        ).createShader(Rect.fromCircle(center: p1, radius: w * 0.72)),
-    );
+    // Three layered radial color pools matching React CSS `radial-gradient(...)`.
+    void drawPool(Offset center, double radius, Color color) {
+      canvas.drawCircle(
+        center,
+        radius,
+        Paint()
+          ..shader = RadialGradient(
+            colors: [
+              color.withValues(alpha: 0.96),
+              color.withValues(alpha: 0.42),
+              Colors.transparent,
+            ],
+            stops: const [0.0, 0.48, 1.0],
+          ).createShader(Rect.fromCircle(center: center, radius: radius)),
+      );
+    }
 
-    final p2 = Offset(w * (0.95 - fx1 * 0.45), h * (0.92 - fy1 * 0.35));
-    canvas.drawCircle(
-      p2,
-      w * 0.62,
-      Paint()
-        ..shader = RadialGradient(
-          colors: [
-            secondaryGlow.withValues(alpha: 0.78),
-            secondaryGlow.withValues(alpha: 0.25),
-            Colors.transparent,
-          ],
-          stops: const [0.0, 0.50, 1.0],
-        ).createShader(Rect.fromCircle(center: p2, radius: w * 0.62)),
-    );
+    drawPool(Offset(w * 0.12, h * 0.08), w * 0.85, colorA);
+    drawPool(Offset(w * 0.92, h * 0.18), w * 0.72, colorB);
+    drawPool(Offset(w * 0.50, h * 1.05), w * 0.80, colorC);
 
-    final inkStroke = Paint()
-      ..color = Colors.white.withValues(alpha: 0.28)
+    final unit = w / 100.0;
+    final strokePaint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.42)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = math.max(1, w * 0.024);
-
-    final inkFill = Paint()..color = Colors.white.withValues(alpha: 0.14);
+      ..strokeWidth = math.max(0.75, 0.85 * unit);
 
     switch (motifIndex) {
       case 0:
-        for (final factor in const [0.36, 0.24, 0.12]) {
-          canvas.drawCircle(Offset(w * 0.58, h * 0.48), w * factor, inkStroke);
+        // 5 concentric circles centered at (70, 66)
+        for (final r in const [10.0, 18.0, 26.0, 34.0, 42.0]) {
+          canvas.drawCircle(
+            Offset(70 * unit, 66 * unit),
+            r * unit,
+            strokePaint,
+          );
         }
       case 1:
-        canvas
-          ..drawCircle(Offset(w * 0.38, h * 0.44), w * 0.28, inkFill)
-          ..drawCircle(
-            Offset(w * 0.64, h * 0.56),
-            w * 0.24,
-            Paint()..color = secondaryGlow.withValues(alpha: 0.24),
-          );
-      case 2:
-        canvas
-          ..drawArc(
-            Rect.fromCircle(
-              center: Offset(w * 0.5, h * 0.78),
-              radius: w * 0.48,
-            ),
-            math.pi,
-            math.pi,
-            false,
-            inkStroke,
-          )
-          ..drawLine(
-            Offset(0, h * 0.72),
-            Offset(w, h * 0.72),
-            Paint()
-              ..color = Colors.white.withValues(alpha: 0.20)
-              ..strokeWidth = math.max(1, w * 0.018),
-          );
-      case 3:
-        for (var i = 0; i < 4; i++) {
-          final dy = h * (0.24 + i * 0.17);
+        // 14 crisp diagonal parallel lines
+        final linePaint = Paint()
+          ..color = Colors.white.withValues(alpha: 0.34)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = math.max(0.65, 0.75 * unit);
+        for (var i = 0; i < 14; i++) {
           canvas.drawLine(
-            Offset(w * 0.15, dy),
-            Offset(w * 0.85, dy - h * 0.12),
-            inkStroke,
+            Offset((-20 + i * 9) * unit, 100 * unit),
+            Offset((30 + i * 9) * unit, 0),
+            linePaint,
+          );
+        }
+      case 2:
+        // Soft glowing orb at (32, 36)
+        canvas.drawCircle(
+          Offset(32 * unit, 36 * unit),
+          26 * unit,
+          Paint()
+            ..color = Colors.white.withValues(alpha: 0.30)
+            ..maskFilter = MaskFilter.blur(BlurStyle.normal, 2 * unit),
+        );
+      case 3:
+        // Horizon sun with dark horizontal scanline slices
+        canvas.drawCircle(
+          Offset(50 * unit, 58 * unit),
+          22 * unit,
+          Paint()..color = Colors.white.withValues(alpha: 0.34),
+        );
+        const sliceYs = [62.0, 68.0, 74.0, 80.0];
+        for (var i = 0; i < sliceYs.length; i++) {
+          canvas.drawRect(
+            Rect.fromLTWH(0, sliceYs[i] * unit, w, (1.5 + i * 0.6) * unit),
+            Paint()..color = Colors.black.withValues(alpha: 0.36),
           );
         }
       default:
-        final path = Path()
-          ..moveTo(w * 0.5, h * 0.18)
-          ..lineTo(w * 0.82, h * 0.5)
-          ..lineTo(w * 0.5, h * 0.82)
-          ..lineTo(w * 0.18, h * 0.5)
-          ..close();
-        canvas
-          ..drawPath(path, inkFill)
-          ..drawPath(path, inkStroke);
+        // 7x7 dot matrix grid
+        final dotPaint = Paint()..color = Colors.white.withValues(alpha: 0.42);
+        for (var i = 0; i < 49; i++) {
+          final cx = (14 + (i % 7) * 12) * unit;
+          final cy = (14 + (i ~/ 7) * 12) * unit;
+          final r = (0.9 + ((i * 7) % 5) * 0.35) * unit;
+          canvas.drawCircle(Offset(cx, cy), r, dotPaint);
+        }
     }
   }
 
   @override
   bool shouldRepaint(_LayeredCoverPainter oldDelegate) =>
-      oldDelegate.seedHash != seedHash ||
       oldDelegate.motifIndex != motifIndex ||
-      oldDelegate.baseColor != baseColor ||
-      oldDelegate.primaryGlow != primaryGlow ||
-      oldDelegate.secondaryGlow != secondaryGlow;
+      oldDelegate.colorA != colorA ||
+      oldDelegate.colorB != colorB ||
+      oldDelegate.colorC != colorC;
 }

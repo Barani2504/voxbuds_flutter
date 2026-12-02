@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
@@ -9,10 +10,10 @@ import 'package:voxbuds/core/theme/vox_colors.dart';
 import 'package:voxbuds/core/theme/vox_theme.dart';
 import 'package:voxbuds/features/player/domain/echo_marker.dart';
 
-/// Waveform scrubber with pinned circle [EchoMarker] pins in author crew colors.
-///
-/// Tap or drag to seek; marks active scrubbing via [onScrubChanged] so `BeatClock`
-/// halves tempo while dragging. Respects `MotionLevel` (`Still` drops scrub flare).
+/// Waveform scrubber matching React `ScrubWave.tsx` + circle [EchoMarker] pins:
+/// 64 bars (`#22D3EE -> #EC4899 -> #7C3AED` played fill), ghost scrub trails
+/// while dragging, crisp white playhead needle, near-head playback breathing,
+/// and crew-colored Echo markers.
 class ScrubWave extends ConsumerStatefulWidget {
   /// Creates a [ScrubWave].
   const new({
@@ -63,20 +64,67 @@ class ScrubWave extends ConsumerStatefulWidget {
   ConsumerState<ScrubWave> createState() => _ScrubWaveState();
 }
 
-class _ScrubWaveState extends ConsumerState<ScrubWave> {
-  static const int _barCount = 56;
+class _ScrubWaveState extends ConsumerState<ScrubWave>
+    with TickerProviderStateMixin {
+  static const int _barCount = 64;
   double? _dragProgress;
+  late final AnimationController _breathController;
+  final List<_ScrubGhost> _ghosts = <_ScrubGhost>[];
+  DateTime _lastGhostAt = DateTime.fromMillisecondsSinceEpoch(0);
+
+  @override
+  void initState() {
+    super.initState();
+    _breathController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 800),
+    );
+  }
+
+  @override
+  void dispose() {
+    _breathController.dispose();
+    for (final g in _ghosts) {
+      g.controller.dispose();
+    }
+    super.dispose();
+  }
 
   List<double> get _heights => List<double>.generate(_barCount, (i) {
     final v =
         math.sin(i * 0.37 * widget.seed + widget.seed) *
         math.sin(i * 0.11 + widget.seed * 2);
-    return 0.22 + v.abs() * 0.78;
+    return 0.18 + v.abs() * 0.82;
   });
 
   double _fractionAt(double localX, double width) {
     if (width <= 0) return 0;
     return (localX / width).clamp(0.0, 0.999);
+  }
+
+  void _maybeSpawnGhost(double xFraction, CalmLevel calm) {
+    if (calm != CalmLevel.full) return;
+    final now = DateTime.now();
+    if (now.difference(_lastGhostAt).inMilliseconds < 36) return;
+    _lastGhostAt = now;
+    final controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 420),
+    );
+    final ghost = _ScrubGhost(xFraction: xFraction, controller: controller);
+    if (_ghosts.length >= 14) {
+      final oldest = _ghosts.removeAt(0);
+      oldest.controller.dispose();
+    }
+    _ghosts.add(ghost);
+    controller
+      ..addStatusListener((status) {
+        if (status == AnimationStatus.completed && mounted) {
+          setState(() => _ghosts.remove(ghost));
+          controller.dispose();
+        }
+      })
+      ..forward();
   }
 
   @override
@@ -86,6 +134,16 @@ class _ScrubWaveState extends ConsumerState<ScrubWave> {
     final motion = ref.watch(motionLevelProvider);
     final effectiveProgress = _dragProgress ?? widget.progress;
     final restColor = widget.inactiveBarColor ?? colors.line;
+
+    final animateBreath =
+        widget.playing &&
+        motion.isFull &&
+        !Platform.environment.containsKey('FLUTTER_TEST');
+    if (animateBreath && !_breathController.isAnimating) {
+      _breathController.repeat();
+    } else if (!animateBreath && _breathController.isAnimating) {
+      _breathController.stop();
+    }
 
     return Semantics(
       slider: true,
@@ -102,6 +160,7 @@ class _ScrubWaveState extends ConsumerState<ScrubWave> {
             onHorizontalDragStart: (details) {
               final next = _fractionAt(details.localPosition.dx, width);
               setState(() => _dragProgress = next);
+              _maybeSpawnGhost(next, motion.effectiveLevel);
               widget.onScrubChanged(true);
               widget.onSeek(next);
               unawaited(HapticFeedback.selectionClick());
@@ -109,6 +168,7 @@ class _ScrubWaveState extends ConsumerState<ScrubWave> {
             onHorizontalDragUpdate: (details) {
               final next = _fractionAt(details.localPosition.dx, width);
               setState(() => _dragProgress = next);
+              _maybeSpawnGhost(next, motion.effectiveLevel);
               widget.onSeek(next);
             },
             onHorizontalDragEnd: (_) {
@@ -120,7 +180,9 @@ class _ScrubWaveState extends ConsumerState<ScrubWave> {
               widget.onScrubChanged(false);
             },
             onTapDown: (details) {
-              widget.onSeek(_fractionAt(details.localPosition.dx, width));
+              final next = _fractionAt(details.localPosition.dx, width);
+              _maybeSpawnGhost(next, motion.effectiveLevel);
+              widget.onSeek(next);
             },
             child: SizedBox(
               height: 68,
@@ -128,45 +190,140 @@ class _ScrubWaveState extends ConsumerState<ScrubWave> {
                 clipBehavior: Clip.none,
                 alignment: Alignment.center,
                 children: [
-                  SizedBox(
-                    height: 44,
-                    child: Row(
-                      children: [
-                        for (var i = 0; i < _barCount; i++)
-                          Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 0.75,
-                              ),
-                              child: AnimatedContainer(
-                                duration: motion.isStill
-                                    ? Duration.zero
-                                    : const Duration(milliseconds: 90),
-                                height:
-                                    44 *
-                                    bars[i] *
-                                    (_dragProgress != null &&
-                                            (i - headIndex).abs() < 3 &&
-                                            !motion.isStill
-                                        ? 1.15
-                                        : 1.0),
-                                decoration: BoxDecoration(
-                                  gradient: i <= headIndex
-                                      ? const LinearGradient(
-                                          begin: Alignment.bottomCenter,
-                                          end: Alignment.topCenter,
-                                          colors: VoxPalette.auroraCyanStops,
-                                        )
-                                      : null,
-                                  color: i <= headIndex ? null : restColor,
-                                  borderRadius: BorderRadius.circular(2),
+                  for (final g in _ghosts)
+                    AnimatedBuilder(
+                      animation: g.controller,
+                      builder: (context, _) {
+                        final t = VoxMotionCurves.easeOut.transform(
+                          g.controller.value,
+                        );
+                        final tint = Color.lerp(
+                          VoxPalette.lavender,
+                          VoxPalette.cyan,
+                          g.xFraction,
+                        )!;
+                        return Positioned(
+                          left: (g.xFraction * width) - 10,
+                          top: 10,
+                          bottom: 10,
+                          child: IgnorePointer(
+                            child: Opacity(
+                              opacity: (0.70 * (1 - t)).clamp(0.0, 1.0),
+                              child: Transform.scale(
+                                scaleX: 1.0 + t * 1.4,
+                                child: Container(
+                                  width: 20,
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(999),
+                                    gradient: RadialGradient(
+                                      colors: [
+                                        tint.withValues(alpha: 0.55),
+                                        Colors.transparent,
+                                      ],
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                      ],
+                        );
+                      },
+                    ),
+                  SizedBox(
+                    height: 48,
+                    child: AnimatedBuilder(
+                      animation: _breathController,
+                      builder: (context, _) {
+                        return Row(
+                          children: [
+                            for (var i = 0; i < _barCount; i++)
+                              Expanded(
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 0.75,
+                                  ),
+                                  child: Builder(
+                                    builder: (context) {
+                                      final dist = (i - headIndex).abs();
+                                      final dragBoost =
+                                          _dragProgress != null &&
+                                              dist < 3 &&
+                                              !motion.isStill
+                                          ? 1.18
+                                          : 1.0;
+                                      final breathBoost =
+                                          animateBreath && dist < 4
+                                          ? 1.0 +
+                                                0.16 *
+                                                    math.sin(
+                                                      _breathController.value *
+                                                              2 *
+                                                              math.pi -
+                                                          dist * 0.5,
+                                                    )
+                                          : 1.0;
+                                      final barHeight =
+                                          (48 *
+                                                  bars[i] *
+                                                  dragBoost *
+                                                  breathBoost)
+                                              .clamp(6.0, 48.0);
+                                      return AnimatedContainer(
+                                        duration: motion.isStill
+                                            ? Duration.zero
+                                            : const Duration(milliseconds: 90),
+                                        height: barHeight,
+                                        decoration: BoxDecoration(
+                                          gradient: i <= headIndex
+                                              ? const LinearGradient(
+                                                  begin: Alignment.topCenter,
+                                                  end: Alignment.bottomCenter,
+                                                  colors: [
+                                                    VoxPalette.cyan,
+                                                    VoxPalette.magenta,
+                                                    VoxPalette.violet,
+                                                  ],
+                                                  stops: [0.0, 0.60, 1.0],
+                                                )
+                                              : null,
+                                          color: i <= headIndex
+                                              ? null
+                                              : restColor,
+                                          borderRadius: BorderRadius.circular(
+                                            999,
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ),
+                              ),
+                          ],
+                        );
+                      },
                     ),
                   ),
+                  if (_dragProgress != null)
+                    Positioned(
+                      left: (_dragProgress! * width - 1).clamp(0.0, width - 2),
+                      top: 8,
+                      bottom: 8,
+                      child: IgnorePointer(
+                        child: Container(
+                          width: 2,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(999),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.white.withValues(alpha: 0.65),
+                                blurRadius: 8,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
                   if (widget.durationSeconds > 0)
                     for (final echo in widget.echoes)
                       Positioned(
@@ -226,4 +383,11 @@ class _ScrubWaveState extends ConsumerState<ScrubWave> {
       ),
     );
   }
+}
+
+class _ScrubGhost {
+  new({required this.xFraction, required this.controller});
+
+  final double xFraction;
+  final AnimationController controller;
 }

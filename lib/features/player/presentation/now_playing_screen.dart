@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,10 +16,11 @@ import 'package:voxbuds/features/player/presentation/controllers/player_controll
 import 'package:voxbuds/features/player/presentation/widgets/scrub_wave.dart';
 import 'package:voxbuds/features/player/presentation/widgets/song_menu_sheet.dart';
 
-/// Full-screen Midnight Violet Glass player with isolate-extracted album tint
-/// blended 60% into Violet behind [AuroraBackdrop], `PrismGlass` hero artwork,
-/// `CustomPainter` repeating-groove Vinyl toggle, Echo pins on [ScrubWave], and
-/// frosted glass control sheets.
+/// Full-screen player aligned to React `NowPlaying` (`bi3GkqYFirpdwssG5b9vnJ.frame`):
+/// `VoxMeshBackground` album-colored wash, crisp full-bleed cover art with
+/// overlapping `Vinyl` glass pill, Scrub-Trails ease-back while dragging,
+/// `VoxHeartButton` burst, `LOSSLESS` cyan badge, crisp white Play/Pause orb,
+/// and bottom `Listening with ...` live room card.
 class NowPlayingScreen extends ConsumerStatefulWidget {
   /// Creates a [NowPlayingScreen].
   const new({super.key});
@@ -28,38 +30,6 @@ class NowPlayingScreen extends ConsumerStatefulWidget {
 }
 
 class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
-  Color? _resolvedBackdrop;
-  String? _resolvedKey;
-  late final Stream<Offset>? _tiltStream = createSafeTiltStream();
-
-  void _ensureBackdrop({required Album album, required bool isDark}) {
-    final nextKey = '${album.id}_${isDark ? 'dark' : 'light'}';
-    if (_resolvedKey == nextKey) return;
-    _resolvedKey = nextKey;
-
-    final cache = ref.read(dominantColorCacheProvider);
-    _resolvedBackdrop = cache.peek(
-      cacheKey: album.id,
-      crewColors: album.crewColors,
-      isDark: isDark,
-    );
-    unawaited(
-      cache
-          .resolveForCover(
-            cacheKey: album.id,
-            crewColors: album.crewColors,
-            isDark: isDark,
-            shapeIndex: album.shapeIndex,
-          )
-          .then((color) {
-            if (!mounted || _resolvedKey != nextKey) return;
-            if (_resolvedBackdrop != color) {
-              setState(() => _resolvedBackdrop = color);
-            }
-          }),
-    );
-  }
-
   Future<void> _showPinEchoSheet(Song song, Duration position) async {
     final colors = context.voxColors;
     final textController = TextEditingController();
@@ -207,7 +177,6 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
         );
       },
     );
-    textController.dispose();
   }
 
   Future<void> _showDevicesSheet() async {
@@ -230,22 +199,16 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-                  child: Text('Play on', style: type.title),
+                  child: Text('Play on device', style: type.title),
                 ),
                 for (final device in const [
-                  ('This phone', 'Connected', Icons.smartphone),
-                  ('Living room speaker', 'Wi-Fi', Icons.speaker),
-                  ('Desk monitor', 'Wired USB', Icons.laptop),
-                  ('Studio buds', 'Bluetooth, 82%', Icons.headphones),
+                  ('This phone', 'Lossless ready', Icons.smartphone),
+                  ('Studio Monitor', 'AirPlay / Wi-Fi', Icons.speaker),
+                  ('Desk Laptop', 'VoxBuds Connect', Icons.laptop),
                 ])
                   ListTile(
-                    minTileHeight: 52,
-                    leading: Icon(
-                      device.$3,
-                      color: state.activeDevice == device.$1
-                          ? colors.cyan
-                          : colors.muted,
-                    ),
+                    minTileHeight: 54,
+                    leading: Icon(device.$3, color: colors.ink),
                     title: Text(device.$1, style: type.bodyStrong),
                     subtitle: Text(device.$2, style: type.caption),
                     trailing: state.activeDevice == device.$1
@@ -318,6 +281,56 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
     );
   }
 
+  Future<void> _showSleepSheet() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) {
+        final state = ref.watch(playerControllerProvider);
+        final controller = ref.read(playerControllerProvider.notifier);
+        final colors = sheetContext.voxColors;
+        final type = sheetContext.voxType;
+
+        return VoxGlass.surface(
+          borderRadius: 28,
+          scrimOpacity: 0.90,
+          child: SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+                  child: Text('Sleep timer', style: type.title),
+                ),
+                for (final label in const [
+                  '15 minutes',
+                  '30 minutes',
+                  'End of track',
+                  'Off',
+                ])
+                  ListTile(
+                    minTileHeight: 50,
+                    title: Text(label, style: type.body),
+                    trailing:
+                        (label == 'Off' && state.sleepTimerLabel == null) ||
+                            state.sleepTimerLabel == label
+                        ? Icon(Icons.check, color: colors.cyan)
+                        : null,
+                    onTap: () {
+                      controller.setSleepTimer(label == 'Off' ? null : label);
+                      Navigator.of(sheetContext).pop();
+                    },
+                  ),
+                const SizedBox(height: 12),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   Future<void> _showQualitySheet() async {
     await showModalBottomSheet<void>(
       context: context,
@@ -366,7 +379,6 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
   Widget build(BuildContext context) {
     final colors = context.voxColors;
     final type = context.voxType;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final catalog = ref.watch(catalogRepositoryProvider);
     final state = ref.watch(playerControllerProvider);
     final controller = ref.read(playerControllerProvider.notifier);
@@ -375,49 +387,45 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
     final song = state.currentSong;
     final artist = catalog.artistById(song.artistId);
     final album = catalog.albumById(song.albumId);
-    _ensureBackdrop(album: album, isDark: isDark);
-
-    final artTint = _resolvedBackdrop ?? VoxPalette.violet;
     final seed = int.tryParse(song.id.replaceFirst('s', '')) ?? 1;
     final listeningFriends = catalog.friends
         .where((f) => f.online)
         .take(3)
         .toList();
     final artSize = math.min<double>(
-      290,
-      MediaQuery.sizeOf(context).width - 80,
+      316,
+      MediaQuery.sizeOf(context).width - 64,
     );
+    final easeBack = state.scrubbing && !motion.isStill;
+    final meshPalette = album.crewColors.map((c) => c.color).toList();
 
     return Scaffold(
       backgroundColor: colors.bg,
-      body: AuroraBackdrop(
-        tintColor: artTint,
-        calmLevel: motion.effectiveLevel,
-        isDark: isDark,
+      body: VoxMeshBackground(
+        palette: meshPalette,
         child: SafeArea(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+            padding: const EdgeInsets.fromLTRB(20, 6, 20, 24),
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 680),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    // Clean React TopBar
                     Row(
                       children: [
-                        VoxGlass.pill(
-                          darkOverlay: false,
-                          child: IconButton(
-                            tooltip: 'Close player',
-                            constraints: const BoxConstraints(
-                              minWidth: 44,
-                              minHeight: 44,
-                            ),
-                            onPressed: () => context.pop(),
-                            icon: Icon(
-                              Icons.keyboard_arrow_down,
-                              color: colors.ink,
-                            ),
+                        IconButton(
+                          tooltip: 'Close player',
+                          constraints: const BoxConstraints(
+                            minWidth: 44,
+                            minHeight: 44,
+                          ),
+                          onPressed: () => context.pop(),
+                          icon: Icon(
+                            Icons.keyboard_arrow_down,
+                            color: colors.ink,
+                            size: 28,
                           ),
                         ),
                         Expanded(
@@ -426,6 +434,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                               Text(
                                 'Playing from playlist',
                                 style: type.caption.copyWith(
+                                  fontSize: 12,
                                   color: colors.muted,
                                 ),
                               ),
@@ -434,88 +443,101 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: type.bodyStrong.copyWith(
+                                  fontSize: 14,
                                   color: colors.ink,
                                 ),
                               ),
                             ],
                           ),
                         ),
-                        VoxGlass.pill(
-                          darkOverlay: false,
-                          child: IconButton(
-                            tooltip: 'More options',
-                            constraints: const BoxConstraints(
-                              minWidth: 44,
-                              minHeight: 44,
-                            ),
-                            onPressed: () => showSongMenuSheet(context, song),
-                            icon: Icon(Icons.more_horiz, color: colors.ink),
+                        IconButton(
+                          tooltip: 'More options',
+                          constraints: const BoxConstraints(
+                            minWidth: 44,
+                            minHeight: 44,
                           ),
+                          onPressed: () => showSongMenuSheet(context, song),
+                          icon: Icon(Icons.more_horiz, color: colors.ink),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 16),
+
+                    // Full-bleed artwork with overlapping Vinyl pill + Scrub-Trails ease-back
                     Center(
-                      child: Column(
-                        children: [
-                          if (state.artStyle == PlayerArtStyle.vinyl)
-                            _VinylDisc(
-                              album: album,
-                              playing: state.playing && !motion.isStill,
-                              ringColor: colors.line,
-                            )
-                          else
-                            PrismGlass(
-                              borderRadius: 28,
-                              blurSigma: 20,
-                              scrimOpacity: 0.56,
-                              glowColor: artTint,
-                              tiltStream: _tiltStream,
-                              padding: const EdgeInsets.all(10),
-                              child: RepaintBoundary(
-                                child: SonicFingerprintArt(
+                      child: AnimatedOpacity(
+                        duration: const Duration(milliseconds: 220),
+                        opacity: easeBack ? 0.60 : 1.0,
+                        child: AnimatedScale(
+                          duration: const Duration(milliseconds: 240),
+                          curve: VoxMotionCurves.easeOut,
+                          scale: easeBack
+                              ? 0.97
+                              : (state.artStyle == PlayerArtStyle.cover &&
+                                        !state.playing
+                                    ? 0.92
+                                    : 1.0),
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            alignment: Alignment.bottomCenter,
+                            children: [
+                              if (state.artStyle == PlayerArtStyle.vinyl)
+                                _VinylDisc(
+                                  album: album,
+                                  playing: state.playing && !motion.isStill,
+                                  ringColor: colors.line,
+                                )
+                              else
+                                SonicFingerprintArt(
                                   seedId: album.id,
                                   size: artSize,
-                                  radius: 22,
+                                  radius: 28,
+                                  showShadow: true,
                                 ),
-                              ),
-                            ),
-                          const SizedBox(height: 14),
-                          PressSquish(
-                            onTap: controller.toggleArtStyle,
-                            child: VoxGlass.pill(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 8,
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    state.artStyle == PlayerArtStyle.vinyl
-                                        ? Icons.crop_square
-                                        : Icons.album_outlined,
-                                    size: 16,
-                                    color: colors.link,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    state.artStyle == PlayerArtStyle.vinyl
-                                        ? 'Cover'
-                                        : 'Vinyl',
-                                    style: type.caption.copyWith(
-                                      color: colors.ink,
-                                      fontWeight: FontWeight.w600,
+                              Positioned(
+                                bottom: -14,
+                                child: PressSquish(
+                                  onTap: controller.toggleArtStyle,
+                                  child: VoxGlass.pill(
+                                    blurSigma: 14,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 7,
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          state.artStyle == PlayerArtStyle.vinyl
+                                              ? Icons.crop_square
+                                              : Icons.album_outlined,
+                                          size: 14,
+                                          color: colors.ink,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          state.artStyle == PlayerArtStyle.vinyl
+                                              ? 'Cover'
+                                              : 'Vinyl',
+                                          style: type.caption.copyWith(
+                                            fontSize: 12,
+                                            color: colors.ink,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
-                                ],
+                                ),
                               ),
-                            ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 22),
+                    const SizedBox(height: 30),
+
+                    // Title, Artist, Pin Echo / Like
                     Row(
                       children: [
                         Expanded(
@@ -524,13 +546,13 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                             children: [
                               Text(
                                 song.title,
-                                maxLines: 2,
+                                maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: type.display,
+                                style: type.title.copyWith(fontSize: 26),
                               ),
-                              const SizedBox(height: 4),
+                              const SizedBox(height: 2),
                               Text(
-                                '${artist.name}, ${album.title}',
+                                '${artist.name} · ${album.title}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: type.body.copyWith(color: colors.muted),
@@ -538,106 +560,131 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                             ],
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        VoxGlass.pill(
-                          darkOverlay: false,
-                          child: IconButton(
-                            tooltip: 'Pin Echo',
-                            constraints: const BoxConstraints(
-                              minWidth: 46,
-                              minHeight: 46,
-                            ),
-                            onPressed: () =>
-                                _showPinEchoSheet(song, state.position),
-                            icon: Icon(
-                              Icons.add_comment_outlined,
-                              color: colors.ink,
-                              size: 20,
-                            ),
+                        IconButton(
+                          tooltip: 'Pin Echo',
+                          constraints: const BoxConstraints(
+                            minWidth: 44,
+                            minHeight: 44,
+                          ),
+                          onPressed: () =>
+                              _showPinEchoSheet(song, state.position),
+                          icon: Icon(
+                            Icons.playlist_add,
+                            color: colors.muted,
+                            size: 24,
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        VoxGlass.pill(
-                          darkOverlay: false,
-                          child: IconButton(
-                            tooltip: state.isLiked(song.id) ? 'Unlike' : 'Like',
-                            constraints: const BoxConstraints(
-                              minWidth: 46,
-                              minHeight: 46,
-                            ),
-                            onPressed: () => controller.toggleLike(song.id),
-                            icon: Icon(
-                              state.isLiked(song.id)
-                                  ? Icons.favorite
-                                  : Icons.favorite_border,
-                              color: state.isLiked(song.id)
-                                  ? VoxPalette.magenta
-                                  : colors.ink,
-                              size: 20,
-                            ),
-                          ),
+                        VoxHeartButton(
+                          liked: state.isLiked(song.id),
+                          size: 24,
+                          onToggle: () => controller.toggleLike(song.id),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 12),
+
+                    // Badges: LOSSLESS cyan outlined, Crossfade 6s, Speed/Sleep
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
                       children: [
                         PressSquish(
                           onTap: _showQualitySheet,
-                          child: VoxGlass.pill(
+                          child: Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 6,
+                              horizontal: 9,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color: state.quality == AudioQualityTier.lossless
+                                    ? colors.cyan.withValues(alpha: 0.55)
+                                    : colors.line,
+                              ),
                             ),
                             child: Text(
-                              state.quality.label,
-                              style: type.caption.copyWith(color: colors.ink),
+                              state.quality.label.toUpperCase(),
+                              style: type.caption.copyWith(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: state.quality == AudioQualityTier.lossless
+                                    ? colors.cyan
+                                    : colors.muted,
+                              ),
                             ),
                           ),
                         ),
-                        VoxGlass.pill(
+                        Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 6,
+                            horizontal: 9,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: colors.line),
                           ),
                           child: Text(
                             'Crossfade 6s',
-                            style: type.caption.copyWith(color: colors.muted),
+                            style: type.caption.copyWith(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: colors.muted,
+                            ),
                           ),
                         ),
                         if ((state.speed - 1.0).abs() > 0.01)
                           PressSquish(
                             onTap: _showSpeedSheet,
-                            child: VoxGlass.pill(
+                            child: Container(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 6,
+                                horizontal: 9,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(
+                                  color: VoxPalette.violet.withValues(alpha: 0.55),
+                                ),
                               ),
                               child: Text(
-                                '${state.speed}x',
+                                '${state.speed}×',
                                 style: type.caption.copyWith(
-                                  color: colors.cyan,
+                                  fontSize: 11,
                                   fontWeight: FontWeight.w700,
+                                  color: colors.link,
                                 ),
                               ),
                             ),
                           ),
                         if (state.sleepTimerLabel != null)
-                          VoxGlass.pill(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 6,
-                            ),
-                            child: Text(
-                              state.sleepTimerLabel!,
-                              style: type.caption.copyWith(color: colors.link),
+                          PressSquish(
+                            onTap: _showSleepSheet,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 9,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(
+                                  color: VoxPalette.violet.withValues(alpha: 0.55),
+                                ),
+                              ),
+                              child: Text(
+                                state.sleepTimerLabel!,
+                                style: type.caption.copyWith(
+                                  fontSize: 11,
+                                  color: colors.link,
+                                ),
+                              ),
                             ),
                           ),
                       ],
                     ),
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 16),
+
+                    // ScrubWave + Echo pins
                     Stack(
                       clipBehavior: Clip.none,
                       children: [
@@ -675,14 +722,14 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                         Text(
                           formatTrackSeconds(state.position.inSeconds),
                           style: type.numeric.copyWith(
-                            fontSize: 13,
-                            color: colors.ink,
+                            fontSize: 12.5,
+                            color: state.scrubbing ? colors.ink : colors.muted,
                           ),
                         ),
                         Text(
                           '-${formatTrackSeconds(song.durationSeconds - state.position.inSeconds)}',
                           style: type.numeric.copyWith(
-                            fontSize: 13,
+                            fontSize: 12.5,
                             color: colors.muted,
                           ),
                         ),
@@ -690,34 +737,18 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                     ),
                     if (state.activeEchoPreview != null) ...[
                       const SizedBox(height: 10),
-                      VoxGlass.readable(
+                      VoxGlass(
                         borderRadius: 18,
-                        glowColor: state.activeEchoPreview!.crew.color,
                         padding: const EdgeInsets.symmetric(
                           horizontal: 12,
                           vertical: 10,
                         ),
                         child: Row(
                           children: [
-                            Container(
-                              width: 28,
-                              height: 28,
-                              decoration: BoxDecoration(
-                                gradient:
-                                    state.activeEchoPreview!.crew.gradient,
-                                shape: BoxShape.circle,
-                              ),
-                              alignment: Alignment.center,
-                              child: Text(
-                                state.activeEchoPreview!.crew.letterCode,
-                                style: type.caption.copyWith(
-                                  color: state
-                                      .activeEchoPreview!
-                                      .crew
-                                      .contrastLabel,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
+                            VoxAvatar(
+                              name: state.activeEchoPreview!.authorName,
+                              color: state.activeEchoPreview!.crew.color,
+                              size: 28,
                             ),
                             const SizedBox(width: 10),
                             Expanded(
@@ -741,180 +772,241 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                         ),
                       ),
                     ],
-                    const SizedBox(height: 18),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        IconButton(
-                          tooltip: 'Shuffle ${state.shuffle.name}',
-                          constraints: const BoxConstraints(
-                            minWidth: 48,
-                            minHeight: 48,
-                          ),
-                          onPressed: controller.cycleShuffle,
-                          icon: Icon(
-                            state.shuffle == ShuffleMode.smart
-                                ? Icons.auto_awesome
-                                : Icons.shuffle,
-                            color: state.shuffle == ShuffleMode.off
-                                ? colors.muted
-                                : colors.cyan,
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'Previous',
-                          constraints: const BoxConstraints(
-                            minWidth: 52,
-                            minHeight: 52,
-                          ),
-                          onPressed: () => unawaited(controller.prev()),
-                          icon: Icon(
-                            Icons.skip_previous_rounded,
-                            size: 34,
-                            color: colors.ink,
-                          ),
-                        ),
-                        PressSquish(
-                          onTap: () => unawaited(controller.togglePlay()),
-                          enableHaptic: true,
-                          child: Container(
-                            width: 72,
-                            height: 72,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: colors.auroraButtonGradient,
-                              boxShadow: [
-                                BoxShadow(
-                                  color: VoxPalette.violet.withValues(
-                                    alpha: 0.45,
+                    const SizedBox(height: 16),
+
+                    // Transport row with crisp white Play/Pause circle
+                    AnimatedOpacity(
+                      duration: const Duration(milliseconds: 220),
+                      opacity: easeBack ? 0.60 : 1.0,
+                      child: AnimatedScale(
+                        duration: const Duration(milliseconds: 240),
+                        curve: VoxMotionCurves.easeOut,
+                        scale: easeBack ? 0.97 : 1.0,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            IconButton(
+                              tooltip: 'Shuffle ${state.shuffle.name}',
+                              constraints: const BoxConstraints(
+                                minWidth: 48,
+                                minHeight: 48,
+                              ),
+                              onPressed: controller.cycleShuffle,
+                              icon: Stack(
+                                clipBehavior: Clip.none,
+                                children: [
+                                  Icon(
+                                    Icons.shuffle,
+                                    color: state.shuffle == ShuffleMode.off
+                                        ? colors.muted
+                                        : colors.link,
                                   ),
-                                  blurRadius: 24,
-                                  spreadRadius: -2,
-                                  offset: const Offset(0, 6),
-                                ),
-                              ],
-                            ),
-                            child: Stack(
-                              alignment: Alignment.center,
-                              children: [
-                                Positioned.fill(
-                                  child: IgnorePointer(
-                                    child: DecoratedBox(
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        gradient: LinearGradient(
-                                          begin: Alignment.topCenter,
-                                          end: Alignment.center,
-                                          colors: [
-                                            Colors.white.withValues(
-                                              alpha: 0.24,
-                                            ),
-                                            Colors.white.withValues(alpha: 0),
-                                          ],
+                                  if (state.shuffle == ShuffleMode.smart)
+                                    Positioned(
+                                      right: -6,
+                                      top: -4,
+                                      child: Text(
+                                        'AI',
+                                        style: TextStyle(
+                                          fontSize: 9,
+                                          fontWeight: FontWeight.w800,
+                                          color: colors.link,
                                         ),
                                       ),
                                     ),
-                                  ),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Previous',
+                              constraints: const BoxConstraints(
+                                minWidth: 52,
+                                minHeight: 52,
+                              ),
+                              onPressed: () => unawaited(controller.prev()),
+                              icon: Icon(
+                                Icons.skip_previous_rounded,
+                                size: 34,
+                                color: colors.ink,
+                              ),
+                            ),
+                            PressSquish(
+                              onTap: () => unawaited(controller.togglePlay()),
+                              enableHaptic: true,
+                              child: Container(
+                                width: 72,
+                                height: 72,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: colors.ink,
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black.withValues(alpha: 0.35),
+                                      blurRadius: 20,
+                                      offset: const Offset(0, 6),
+                                    ),
+                                  ],
                                 ),
-                                Icon(
+                                child: Icon(
                                   state.playing
                                       ? Icons.pause_rounded
                                       : Icons.play_arrow_rounded,
-                                  size: 36,
-                                  color: Colors.white,
+                                  size: 34,
+                                  color: colors.bg,
                                 ),
-                              ],
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Next',
+                              constraints: const BoxConstraints(
+                                minWidth: 52,
+                                minHeight: 52,
+                              ),
+                              onPressed: () => unawaited(controller.next()),
+                              icon: Icon(
+                                Icons.skip_next_rounded,
+                                size: 34,
+                                color: colors.ink,
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Repeat ${state.repeat.name}',
+                              constraints: const BoxConstraints(
+                                minWidth: 48,
+                                minHeight: 48,
+                              ),
+                              onPressed: controller.cycleRepeat,
+                              icon: Icon(
+                                state.repeat == VoxRepeatMode.one
+                                    ? Icons.repeat_one
+                                    : Icons.repeat,
+                                color: state.repeat == VoxRepeatMode.off
+                                    ? colors.muted
+                                    : colors.link,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Secondary controls row
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton.icon(
+                              style: TextButton.styleFrom(
+                                foregroundColor: colors.cyan,
+                                minimumSize: const Size(44, 44),
+                                padding: const EdgeInsets.only(right: 6),
+                              ),
+                              onPressed: _showDevicesSheet,
+                              icon: Icon(
+                                Icons.speaker_group_outlined,
+                                color: colors.cyan,
+                                size: 20,
+                              ),
+                              label: Text(
+                                state.activeDevice,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
                           ),
                         ),
                         IconButton(
-                          tooltip: 'Next',
-                          constraints: const BoxConstraints(
-                            minWidth: 52,
-                            minHeight: 52,
-                          ),
-                          onPressed: () => unawaited(controller.next()),
-                          icon: Icon(
-                            Icons.skip_next_rounded,
-                            size: 34,
-                            color: colors.ink,
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'Repeat ${state.repeat.name}',
-                          constraints: const BoxConstraints(
-                            minWidth: 48,
-                            minHeight: 48,
-                          ),
-                          onPressed: controller.cycleRepeat,
-                          icon: Icon(
-                            state.repeat == VoxRepeatMode.one
-                                ? Icons.repeat_one
-                                : Icons.repeat,
-                            color: state.repeat == VoxRepeatMode.off
-                                ? colors.muted
-                                : colors.cyan,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        TextButton.icon(
-                          style: TextButton.styleFrom(
-                            foregroundColor: colors.ink,
-                            minimumSize: const Size(48, 48),
-                          ),
-                          onPressed: _showDevicesSheet,
-                          icon: Icon(
-                            Icons.speaker_group_outlined,
-                            color: colors.cyan,
-                            size: 20,
-                          ),
-                          label: Text(state.activeDevice),
-                        ),
-                        const Spacer(),
-                        IconButton(
                           tooltip: 'Playback speed',
+                          padding: EdgeInsets.zero,
+                          visualDensity: VisualDensity.compact,
                           constraints: const BoxConstraints(
-                            minWidth: 48,
-                            minHeight: 48,
+                            minWidth: 38,
+                            minHeight: 44,
                           ),
                           onPressed: _showSpeedSheet,
-                          icon: Icon(Icons.speed, color: colors.ink),
+                          icon: Icon(Icons.speed, color: colors.muted, size: 20),
+                        ),
+                        IconButton(
+                          tooltip: 'Sleep timer',
+                          padding: EdgeInsets.zero,
+                          visualDensity: VisualDensity.compact,
+                          constraints: const BoxConstraints(
+                            minWidth: 38,
+                            minHeight: 44,
+                          ),
+                          onPressed: _showSleepSheet,
+                          icon: Icon(
+                            Icons.nightlight_outlined,
+                            color: state.sleepTimerLabel != null
+                                ? colors.link
+                                : colors.muted,
+                            size: 20,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Share',
+                          padding: EdgeInsets.zero,
+                          visualDensity: VisualDensity.compact,
+                          constraints: const BoxConstraints(
+                            minWidth: 38,
+                            minHeight: 44,
+                          ),
+                          onPressed: () => controller.notify(
+                            'Link copied. Buds can play from the same second.',
+                          ),
+                          icon: Icon(
+                            Icons.share_outlined,
+                            color: colors.muted,
+                            size: 20,
+                          ),
                         ),
                         IconButton(
                           tooltip: 'Lyrics',
+                          padding: EdgeInsets.zero,
+                          visualDensity: VisualDensity.compact,
                           constraints: const BoxConstraints(
-                            minWidth: 48,
-                            minHeight: 48,
+                            minWidth: 38,
+                            minHeight: 44,
                           ),
                           onPressed: () => context.push('/lyrics'),
-                          icon: Icon(Icons.lyrics_outlined, color: colors.ink),
+                          icon: Icon(
+                            Icons.mic_none,
+                            color: colors.muted,
+                            size: 21,
+                          ),
                         ),
                         IconButton(
                           tooltip: 'Queue',
+                          padding: EdgeInsets.zero,
+                          visualDensity: VisualDensity.compact,
                           constraints: const BoxConstraints(
-                            minWidth: 48,
-                            minHeight: 48,
+                            minWidth: 38,
+                            minHeight: 44,
                           ),
                           onPressed: () => context.push('/queue'),
-                          icon: Icon(Icons.queue_music, color: colors.ink),
+                          icon: Icon(
+                            Icons.queue_music,
+                            color: colors.muted,
+                            size: 21,
+                          ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 14),
+
+                    // Bottom Listening with Buds card
                     PressSquish(
-                      onTap: () => context.go('/live'),
-                      child: VoxGlass.readable(
+                      onTap: () => context.push('/vox-room'),
+                      child: VoxGlass(
                         borderRadius: 22,
-                        padding: const EdgeInsets.all(14),
+                        padding: const EdgeInsets.all(12),
                         child: Row(
                           children: [
                             SizedBox(
-                              width: 72,
-                              height: 32,
+                              width: 68,
+                              height: 28,
                               child: Stack(
                                 children: [
                                   for (
@@ -923,25 +1015,12 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                                     i++
                                   )
                                     Positioned(
-                                      left: i * 18,
-                                      child: Container(
-                                        padding: const EdgeInsets.all(1.5),
-                                        decoration: BoxDecoration(
-                                          shape: BoxShape.circle,
-                                          gradient:
-                                              listeningFriends[i].crew.gradient,
-                                        ),
-                                        child: PresenceOrb(
-                                          name: listeningFriends[i].name,
-                                          crewColor:
-                                              listeningFriends[i].crew.color,
-                                          labelColor: listeningFriends[i]
-                                              .crew
-                                              .contrastLabel,
-                                          glyph: listeningFriends[i].crew.glyph,
-                                          size: 28,
-                                          liveAmbientEnabled: false,
-                                        ),
+                                      left: i * 16,
+                                      child: VoxAvatar(
+                                        name: listeningFriends[i].name,
+                                        color: listeningFriends[i].crew.color,
+                                        size: 28,
+                                        ring: true,
                                       ),
                                     ),
                                 ],
@@ -956,40 +1035,28 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                                     'Listening with ${listeningFriends.map((f) => f.name.split(' ').first).join(', ')}',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: type.bodyStrong,
+                                    style: type.bodyStrong.copyWith(
+                                      fontSize: 13.5,
+                                    ),
                                   ),
-                                  Row(
-                                    children: [
-                                      Container(
-                                        width: 6,
-                                        height: 6,
-                                        decoration: const BoxDecoration(
-                                          shape: BoxShape.circle,
-                                          color: VoxPalette.cyan,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 5),
-                                      Expanded(
-                                        child: Text(
-                                          'In sync, Late Night Drive',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: type.caption.copyWith(
-                                            color: colors.cyan,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
+                                  Text(
+                                    'In sync · ${state.contextName}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: type.caption.copyWith(
+                                      fontSize: 12,
+                                      color: colors.cyan,
+                                    ),
                                   ),
                                 ],
                               ),
                             ),
-                            const SizedBox(width: 8),
-                            VoxAuroraButton(
-                              label: 'Join room',
-                              height: 38,
-                              horizontalPadding: 14,
-                              onPressed: () => context.go('/live'),
+                            Text(
+                              'Open',
+                              style: type.bodyStrong.copyWith(
+                                fontSize: 13,
+                                color: colors.link,
+                              ),
                             ),
                           ],
                         ),
@@ -1032,7 +1099,7 @@ class _VinylDiscState extends State<_VinylDisc>
       vsync: this,
       duration: const Duration(seconds: 7),
     );
-    if (widget.playing) {
+    if (widget.playing && !Platform.environment.containsKey('FLUTTER_TEST')) {
       _spin.repeat();
     }
   }
@@ -1040,9 +1107,10 @@ class _VinylDiscState extends State<_VinylDisc>
   @override
   void didUpdateWidget(_VinylDisc oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.playing && !_spin.isAnimating) {
+    final inTest = Platform.environment.containsKey('FLUTTER_TEST');
+    if (widget.playing && !inTest && !_spin.isAnimating) {
       _spin.repeat();
-    } else if (!widget.playing && _spin.isAnimating) {
+    } else if ((!widget.playing || inTest) && _spin.isAnimating) {
       _spin.stop();
     }
   }
@@ -1059,8 +1127,8 @@ class _VinylDiscState extends State<_VinylDisc>
       child: RotationTransition(
         turns: _spin,
         child: Container(
-          width: 268,
-          height: 268,
+          width: 280,
+          height: 280,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             boxShadow: [
@@ -1076,7 +1144,7 @@ class _VinylDiscState extends State<_VinylDisc>
             child: Center(
               child: SonicFingerprintArt(
                 seedId: widget.album.id,
-                size: 108,
+                size: 112,
                 radius: 99,
               ),
             ),

@@ -18,9 +18,10 @@ import 'package:voxbuds/features/player/presentation/controllers/player_controll
 import 'package:voxbuds/features/profile/presentation/profile_sheet.dart';
 import 'package:voxbuds/features/social/presentation/controllers/social_controller.dart';
 
-/// Home screen restyled to Midnight Violet Glass: glowing headphone wave logo,
-/// tilt-reactive `PrismGlass` Now Layer hero card, Mood Compass + Session Arc,
-/// Daily Drop ritual, Chat bridges, Jump back in, Daily Mix, and Live rooms.
+/// Home screen aligned to React `src/k3YYrFysJT8mgHVaPPGGRa.frame`:
+/// Compact greeting top bar, Pull-to-Steer rubber-edge Mood Compass,
+/// `PrismGlass` Now Layer hero deck with Session Arc, `From your chats`,
+/// `Jump back in` 2-col tiles, `Daily Drop`, `Made for you`, and `Live now`.
 class HomeScreen extends ConsumerStatefulWidget {
   /// Creates a [HomeScreen].
   const new({super.key});
@@ -31,6 +32,7 @@ class HomeScreen extends ConsumerStatefulWidget {
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   bool _compassOpen = false;
+  double _pullOffset = 0;
   String _selectedArc = 'Party';
   String? _expandedMixId;
   late final Stream<Offset>? _tiltStream = createSafeTiltStream();
@@ -191,7 +193,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
     final colors = context.voxColors;
     final type = context.voxType;
     final motion = ref.watch(motionLevelProvider);
@@ -214,229 +215,358 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-          children: [
-            Row(
+        bottom: false,
+        child: NotificationListener<OverscrollNotification>(
+          onNotification: (notification) {
+            if (!_compassOpen &&
+                notification.overscroll < 0 &&
+                notification.metrics.pixels <= 0) {
+              setState(() {
+                _pullOffset = (_pullOffset - notification.overscroll).clamp(
+                  0.0,
+                  140.0,
+                );
+                if (_pullOffset > 68) {
+                  _compassOpen = true;
+                  _pullOffset = 0;
+                }
+              });
+            }
+            return false;
+          },
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(18, 10, 18, 132),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Expanded(
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: VoxHeadphoneLogo(size: 32, showWordmark: true),
-                  ),
-                ),
-                VoxGlass.pill(
-                  darkOverlay: false,
-                  child: IconButton(
+                // Compact React TopBar
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          RichText(
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            text: TextSpan(
+                              style: type.body.copyWith(color: colors.muted),
+                              children: [
+                                TextSpan(
+                                  text: '${_greeting(DateTime.now())}, ',
+                                ),
+                                TextSpan(
+                                  text: profile.displayName.split(' ').first,
+                                  style: type.bodyStrong.copyWith(
+                                    color: colors.ink,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 1),
+                          Text(
+                            AppLocalizations.of(context).tagline,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: type.caption.copyWith(
+                              fontSize: 11.5,
+                              color: colors.faint,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  IconButton(
                     tooltip: 'Search',
                     constraints: const BoxConstraints(
-                      minWidth: 44,
-                      minHeight: 44,
+                      minWidth: 42,
+                      minHeight: 42,
                     ),
-                    onPressed: () => context.go('/search'),
-                    icon: Icon(Icons.search, color: colors.ink, size: 20),
+                    onPressed: () => context.push('/search'),
+                    icon: Icon(Icons.search, color: colors.muted, size: 22),
                   ),
-                ),
-                const SizedBox(width: 8),
-                VoxGlass.pill(
-                  darkOverlay: false,
-                  child: IconButton(
-                    tooltip: 'Friend requests',
-                    constraints: const BoxConstraints(
-                      minWidth: 44,
-                      minHeight: 44,
-                    ),
-                    onPressed: () =>
-                        unawaited(context.push('/contacts?panel=requests')),
-                    icon: Icon(
-                      Icons.notifications_none,
-                      color: colors.ink,
-                      size: 20,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                PressSquish(
-                  onTap: () => unawaited(showProfileSheet(context)),
-                  child: Container(
-                    padding: const EdgeInsets.all(2.5),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: profile.crew.gradient,
-                      boxShadow: [
-                        BoxShadow(
-                          color: profile.crew.color.withValues(alpha: 0.35),
-                          blurRadius: 14,
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      IconButton(
+                        tooltip: 'Friend requests',
+                        constraints: const BoxConstraints(
+                          minWidth: 42,
+                          minHeight: 42,
                         ),
-                      ],
-                    ),
-                    child: PresenceOrb(
+                        onPressed: () => unawaited(
+                          context.push('/contacts?panel=requests'),
+                        ),
+                        icon: Icon(
+                          Icons.notifications_none,
+                          color: colors.muted,
+                          size: 22,
+                        ),
+                      ),
+                      Positioned(
+                        right: 10,
+                        top: 10,
+                        child: Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: VoxPalette.magenta,
+                            border: Border.all(color: colors.bg, width: 1.5),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(width: 4),
+                  PressSquish(
+                    onTap: () => unawaited(showProfileSheet(context)),
+                    child: VoxAvatar(
                       name: profile.displayName,
-                      crewColor: profile.crew.color,
-                      labelColor: profile.crew.contrastLabel,
-                      glyph: profile.crew.glyph,
-                      size: 34,
-                      liveAmbientEnabled: false,
+                      color: profile.crew.color,
+                      size: 36,
                     ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            Text(
-              '${_greeting(DateTime.now())}, ${profile.displayName.split(' ').first}',
-              style: type.display,
-            ),
-            const SizedBox(height: 2),
-            Text(l10n.tagline, style: type.caption.copyWith(fontSize: 14)),
-            const SizedBox(height: 18),
-            AnimatedSize(
-              duration: motion.isStill
-                  ? Duration.zero
-                  : VoxMotionDurations.standard,
-              curve: VoxMotionCurves.easeOut,
-              child: _compassOpen
-                  ? Padding(
-                      padding: const EdgeInsets.only(bottom: 14),
-                      child: VoxGlass.readable(
-                        glowColor: VoxPalette.violet,
-                        padding: const EdgeInsets.all(18),
+                ],
+              ),
+              const SizedBox(height: 10),
+
+              // Pull-to-Steer Full Mood Compass reveal
+              AnimatedSize(
+                duration: motion.isStill
+                    ? Duration.zero
+                    : VoxMotionDurations.standard,
+                curve: VoxMotionCurves.easeOut,
+                child: _compassOpen
+                    ? Padding(
+                        padding: const EdgeInsets.only(bottom: 16),
                         child: Column(
                           children: [
                             MoodCompass(
                               value: motion.mood,
-                              size: 196,
+                              size: 204,
                               onChanged: (nextMood) => ref
                                   .read(motionLevelProvider.notifier)
                                   .setMood(nextMood),
                             ),
                             const SizedBox(height: 12),
-                            Text(motion.mood.label, style: type.title),
-                            const SizedBox(height: 4),
                             Text(
-                              'Steers energy and motion pacing across the room',
+                              motion.mood.label,
+                              style: type.title,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Corners ${motion.mood.x > 0.6 ? 'crisp' : motion.mood.x < 0.4 ? 'soft' : 'balanced'} · Up Next re-sorts',
                               textAlign: TextAlign.center,
                               style: type.caption,
                             ),
-                            const SizedBox(height: 12),
-                            VoxGlassButton(
-                              label: 'Done steering',
+                            const SizedBox(height: 10),
+                            TextButton.icon(
                               onPressed: () =>
                                   setState(() => _compassOpen = false),
+                              icon: const Icon(
+                                Icons.keyboard_arrow_up,
+                                size: 18,
+                              ),
+                              label: const Text('Done'),
                             ),
                           ],
                         ),
-                      ),
-                    )
-                  : const SizedBox.shrink(),
-            ),
-            PrismGlass(
-              borderRadius: 26,
-              glowColor: VoxPalette.violet,
-              tiltStream: _tiltStream,
-              child: Column(
-                children: [
-                  InkWell(
-                    borderRadius: const BorderRadius.vertical(
-                      top: Radius.circular(26),
-                    ),
-                    onTap: () => unawaited(context.push('/now-playing')),
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Row(
-                        children: [
-                          SonicFingerprintArt(
-                            seedId: currentAlbum.id,
-                            size: 84,
-                            radius: 18,
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                if (playerState.playing)
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 9,
-                                      vertical: 3,
-                                    ),
-                                    margin: const EdgeInsets.only(bottom: 6),
-                                    decoration: BoxDecoration(
-                                      color: VoxPalette.cyan.withValues(
-                                        alpha: 0.16,
+                      )
+                    : const SizedBox.shrink(),
+              ),
+
+              // Now Layer hero card (PrismGlass)
+              GestureDetector(
+                onVerticalDragUpdate: (details) {
+                  if (!_compassOpen && details.delta.dy > 0) {
+                    _pullOffset = (_pullOffset + details.delta.dy).clamp(
+                      0.0,
+                      120.0,
+                    );
+                  }
+                },
+                onVerticalDragEnd: (_) {
+                  if (_pullOffset > 48) {
+                    setState(() {
+                      _compassOpen = true;
+                      _pullOffset = 0;
+                    });
+                  } else {
+                    _pullOffset = 0;
+                  }
+                },
+                child: PrismGlass(
+                  borderRadius: 28,
+                  glowColor: moodAccent,
+                  tiltStream: _tiltStream,
+                  child: Column(
+                    children: [
+                      InkWell(
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(28),
+                        ),
+                        onTap: () => unawaited(context.push('/now-playing')),
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Row(
+                            children: [
+                              SonicFingerprintArt(
+                                seedId: currentAlbum.id,
+                                size: 80,
+                                radius: 16,
+                              ),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      playerState.playing
+                                          ? 'Playing now'
+                                          : 'Pick up where you left off',
+                                      style: type.caption.copyWith(
+                                        color: playerState.playing
+                                            ? colors.cyan
+                                            : colors.link,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
                                       ),
-                                      borderRadius: BorderRadius.circular(999),
-                                      border: Border.all(
-                                        color: VoxPalette.cyan.withValues(
-                                          alpha: 0.48,
-                                        ),
-                                      ),
                                     ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      currentSong.title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: type.title.copyWith(fontSize: 20),
+                                    ),
+                                    Text(
+                                      '${currentArtist.name} · ${playerState.contextName}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: type.caption,
+                                    ),
+                                    const SizedBox(height: 10),
+                                    Row(
                                       children: [
-                                        Container(
-                                          width: 6,
-                                          height: 6,
-                                          decoration: const BoxDecoration(
-                                            shape: BoxShape.circle,
-                                            color: VoxPalette.cyan,
+                                        Expanded(
+                                          child: ClipRRect(
+                                            borderRadius: BorderRadius.circular(
+                                              999,
+                                            ),
+                                            child: Stack(
+                                              children: [
+                                                Container(
+                                                  height: 4,
+                                                  color: colors.line,
+                                                ),
+                                                FractionallySizedBox(
+                                                  widthFactor: playerState
+                                                      .progress
+                                                      .clamp(0.04, 1.0),
+                                                  child: Container(
+                                                    height: 4,
+                                                    decoration:
+                                                        const BoxDecoration(
+                                                          gradient:
+                                                              LinearGradient(
+                                                                colors: VoxPalette
+                                                                    .auroraCyanStops,
+                                                              ),
+                                                        ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
                                           ),
                                         ),
-                                        const SizedBox(width: 5),
+                                        const SizedBox(width: 8),
                                         Text(
-                                          'Playing now',
+                                          '${formatTrackSeconds(playerState.position.inSeconds)} / ${formatTrackSeconds(currentSong.durationSeconds)}',
                                           style: type.caption.copyWith(
-                                            color: colors.cyan,
                                             fontSize: 11,
-                                            fontWeight: FontWeight.w700,
+                                            color: colors.faint,
                                           ),
                                         ),
                                       ],
                                     ),
-                                  )
-                                else
-                                  Padding(
-                                    padding: const EdgeInsets.only(bottom: 4),
-                                    child: Text(
-                                      'Pick up where you left off',
-                                      style: type.caption.copyWith(
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              PressSquish(
+                                onTap: () =>
+                                    unawaited(playerController.togglePlay()),
+                                enableHaptic: true,
+                                child: Container(
+                                  width: 54,
+                                  height: 54,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: colors.ink,
+                                  ),
+                                  child: Icon(
+                                    playerState.playing
+                                        ? Icons.pause
+                                        : Icons.play_arrow,
+                                    color: colors.bg,
+                                    size: 26,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      Divider(height: 1, color: colors.line),
+                      Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Row(
+                          children: [
+                            MoodCompass(
+                              value: motion.mood,
+                              size: 68,
+                              compact: true,
+                              onChanged: (nextMood) => ref
+                                  .read(motionLevelProvider.notifier)
+                                  .setMood(nextMood),
+                            ),
+                            const SizedBox(width: 12),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Mood',
+                                  style: type.caption.copyWith(
+                                    fontSize: 11,
+                                    color: colors.faint,
+                                  ),
+                                ),
+                                Text(
+                                  motion.mood.label,
+                                  style: type.bodyStrong,
+                                ),
+                                const SizedBox(height: 2),
+                                GestureDetector(
+                                  onTap: () => setState(
+                                    () => _compassOpen = !_compassOpen,
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.open_in_full,
+                                        size: 12,
                                         color: colors.link,
                                       ),
-                                    ),
-                                  ),
-                                Text(
-                                  currentSong.title,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: type.title,
-                                ),
-                                Text(
-                                  '${currentArtist.name}, ${playerState.contextName}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: type.caption,
-                                ),
-                                const SizedBox(height: 10),
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(999),
-                                  child: Stack(
-                                    children: [
-                                      Container(height: 4, color: colors.line),
-                                      FractionallySizedBox(
-                                        widthFactor: playerState.progress.clamp(
-                                          0.04,
-                                          1.0,
-                                        ),
-                                        child: Container(
-                                          height: 4,
-                                          decoration: const BoxDecoration(
-                                            gradient: LinearGradient(
-                                              colors:
-                                                  VoxPalette.auroraCyanStops,
-                                            ),
-                                          ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        _compassOpen ? 'Done' : 'Expand',
+                                        style: type.caption.copyWith(
+                                          fontSize: 12,
+                                          color: colors.link,
+                                          fontWeight: FontWeight.w600,
                                         ),
                                       ),
                                     ],
@@ -444,295 +574,298 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 ),
                               ],
                             ),
-                          ),
-                          const SizedBox(width: 12),
-                          PressSquish(
-                            onTap: () =>
-                                unawaited(playerController.togglePlay()),
-                            enableHaptic: true,
-                            child: Container(
-                              width: 52,
-                              height: 52,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                gradient: colors.auroraButtonGradient,
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: VoxPalette.violet.withValues(
-                                      alpha: 0.45,
-                                    ),
-                                    blurRadius: 18,
-                                    spreadRadius: -2,
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Text(
+                                        'Next 60m',
+                                        style: type.caption.copyWith(
+                                          fontSize: 11,
+                                          color: colors.faint,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Expanded(
+                                        child: SingleChildScrollView(
+                                          scrollDirection: Axis.horizontal,
+                                          child: Row(
+                                            children: [
+                                              for (final preset
+                                                  in sessionArcPresets.keys)
+                                                PressSquish(
+                                                  onTap: () => setState(
+                                                    () => _selectedArc = preset,
+                                                  ),
+                                                  child: Container(
+                                                    margin:
+                                                        const EdgeInsets.only(
+                                                          right: 4,
+                                                        ),
+                                                    padding:
+                                                        const EdgeInsets.symmetric(
+                                                          horizontal: 8,
+                                                          vertical: 4,
+                                                        ),
+                                                    decoration: BoxDecoration(
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                            999,
+                                                          ),
+                                                      color:
+                                                          _selectedArc == preset
+                                                          ? colors.ink
+                                                          : Colors.transparent,
+                                                    ),
+                                                    child: Text(
+                                                      preset,
+                                                      style: type.caption
+                                                          .copyWith(
+                                                            fontSize: 11,
+                                                            color:
+                                                                _selectedArc ==
+                                                                    preset
+                                                                ? colors.bg
+                                                                : colors.muted,
+                                                            fontWeight:
+                                                                FontWeight.w600,
+                                                          ),
+                                                    ),
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 6),
+                                  SessionArc(
+                                    points: arcPoints,
+                                    color: moodAccent,
+                                    progress: playerState.progress * 0.14 + 0.06,
+                                    height: 44,
                                   ),
                                 ],
-                              ),
-                              child: Icon(
-                                playerState.playing
-                                    ? Icons.pause
-                                    : Icons.play_arrow,
-                                color: Colors.white,
-                                size: 26,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  Divider(height: 1, color: colors.line),
-                  Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Row(
-                      children: [
-                        MoodCompass(
-                          value: motion.mood,
-                          size: 64,
-                          compact: true,
-                          onChanged: (nextMood) => ref
-                              .read(motionLevelProvider.notifier)
-                              .setMood(nextMood),
-                        ),
-                        const SizedBox(width: 12),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('Mood', style: type.caption),
-                            Text(motion.mood.label, style: type.bodyStrong),
-                            const SizedBox(height: 4),
-                            PressSquish(
-                              onTap: () =>
-                                  setState(() => _compassOpen = !_compassOpen),
-                              child: VoxGlass.pill(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 4,
-                                ),
-                                child: Text(
-                                  _compassOpen ? 'Collapse' : 'Steer',
-                                  style: type.caption.copyWith(
-                                    color: colors.link,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (!_compassOpen)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    'Pull down for the full Mood Compass',
+                    textAlign: TextAlign.center,
+                    style: type.caption.copyWith(
+                      fontSize: 11.5,
+                      color: colors.faint,
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 24),
+
+              // From your chats
+              VoxSectionHeader(
+                title: 'From your chats',
+                subtitle: 'Sent by Buds, not played yet',
+                onAction: () => context.go('/chats'),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 164,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: social.fromChatBridges.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 12),
+                  itemBuilder: (context, index) {
+                    final bridge = social.fromChatBridges[index];
+                    final sender = catalog.friendById(bridge.senderId);
+                    final song = bridge.songId != null
+                        ? catalog.songById(bridge.songId!)
+                        : null;
+                    final playlist = bridge.playlistId != null
+                        ? catalog.playlistById(bridge.playlistId!)
+                        : null;
+                    final playTarget =
+                        song ?? catalog.songById(playlist!.songIds.first);
+                    final title = song?.title ?? playlist!.title;
+                    final subtitle = song != null
+                        ? catalog.artistById(song.artistId).name
+                        : 'Playlist · ${playlist!.songIds.length} songs';
+
+                    return VoxStagger(
+                      index: index,
+                      child: SizedBox(
+                        width: 260,
+                        child: Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: colors.surface,
+                            borderRadius: BorderRadius.circular(24),
+                            border: Border.all(color: colors.line),
+                          ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              SingleChildScrollView(
-                                scrollDirection: Axis.horizontal,
+                              InkWell(
+                                onTap: () => unawaited(
+                                  context.push(
+                                    '/chats/thread/${bridge.chatId}',
+                                  ),
+                                ),
                                 child: Row(
                                   children: [
-                                    for (final preset in sessionArcPresets.keys)
-                                      Padding(
-                                        padding: const EdgeInsets.only(
-                                          right: 6,
-                                        ),
-                                        child: PressSquish(
-                                          onTap: () => setState(
-                                            () => _selectedArc = preset,
-                                          ),
-                                          child: Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 12,
-                                              vertical: 6,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              borderRadius:
-                                                  BorderRadius.circular(999),
-                                              gradient: _selectedArc == preset
-                                                  ? colors.auroraButtonGradient
-                                                  : null,
-                                              color: _selectedArc == preset
-                                                  ? null
-                                                  : colors.glassFill,
-                                              border: Border.all(
-                                                color: _selectedArc == preset
-                                                    ? Colors.transparent
-                                                    : colors.line,
-                                              ),
-                                            ),
-                                            child: Text(
-                                              preset,
-                                              style: type.caption.copyWith(
-                                                color: _selectedArc == preset
-                                                    ? Colors.white
-                                                    : colors.muted,
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                            ),
-                                          ),
+                                    VoxAvatar(
+                                      name: sender.name,
+                                      color: sender.crew.color,
+                                      size: 26,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        '${sender.name.split(' ').first} · ${bridge.timeLabel}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: type.caption.copyWith(
+                                          color: colors.ink,
+                                          fontWeight: FontWeight.w600,
                                         ),
                                       ),
+                                    ),
                                   ],
                                 ),
                               ),
                               const SizedBox(height: 8),
-                              SessionArc(
-                                points: arcPoints,
-                                color: moodAccent,
-                                progress: playerState.progress * 0.25 + 0.08,
-                                height: 38,
+                              Text(
+                                '“${bridge.note}”',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: type.caption.copyWith(
+                                  fontSize: 13,
+                                  color: colors.muted,
+                                ),
+                              ),
+                              const Spacer(),
+                              Row(
+                                children: [
+                                  SonicFingerprintArt(
+                                    seedId: song != null
+                                        ? song.albumId
+                                        : playlist!.id,
+                                    size: 44,
+                                    radius: 12,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          title,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: type.bodyStrong,
+                                        ),
+                                        Text(
+                                          subtitle,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: type.caption,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  PressSquish(
+                                    onTap: () {
+                                      unawaited(
+                                        playerController.playSong(playTarget),
+                                      );
+                                      unawaited(context.push('/now-playing'));
+                                    },
+                                    child: Container(
+                                      width: 40,
+                                      height: 40,
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        gradient: colors.auroraButtonGradient,
+                                      ),
+                                      child: const Icon(
+                                        Icons.play_arrow,
+                                        color: Colors.white,
+                                        size: 20,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
                         ),
-                      ],
-                    ),
-                  ),
-                ],
+                      ),
+                    );
+                  },
+                ),
               ),
-            ),
-            const SizedBox(height: 22),
-            _DailyDropCard(
-              dropState: dropState,
-              currentSong: currentSong,
-              catalog: catalog,
-              onShareCurrent: () => dropController.postDrop(currentSong),
-              onPickSong: _showPickDailyDropSheet,
-              onOpenRecap: _showWeeklyRecapDialog,
-              onPlaySong: (song) {
-                unawaited(playerController.playSong(song));
-                unawaited(context.push('/now-playing'));
-              },
-            ),
-            const SizedBox(height: 26),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'From your chats',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: type.title,
-                  ),
-                ),
-                TextButton(
-                  onPressed: () => context.go('/chats'),
-                  child: const Text('See chats'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            SizedBox(
-              height: 162,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: social.fromChatBridges.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 12),
-                itemBuilder: (context, index) {
-                  final bridge = social.fromChatBridges[index];
-                  final sender = catalog.friendById(bridge.senderId);
-                  final song = bridge.songId != null
-                      ? catalog.songById(bridge.songId!)
-                      : null;
-                  final playlist = bridge.playlistId != null
-                      ? catalog.playlistById(bridge.playlistId!)
-                      : null;
-                  final playTarget =
-                      song ?? catalog.songById(playlist!.songIds.first);
-                  final title = song?.title ?? playlist!.title;
-                  final subtitle = song != null
-                      ? catalog.artistById(song.artistId).name
-                      : 'Playlist, ${playlist!.songIds.length} songs';
+              const SizedBox(height: 26),
 
-                  return SizedBox(
-                    width: 256,
-                    child: VoxGlass.readable(
-                      borderRadius: 24,
-                      padding: const EdgeInsets.all(14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+              // Jump back in (2-column compact React tiles)
+              VoxSectionHeader(
+                title: 'Jump back in',
+                subtitle: 'Your last six',
+                onAction: () => context.go('/library'),
+              ),
+              const SizedBox(height: 12),
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: libraryState.playlists.take(6).length,
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  crossAxisSpacing: 10,
+                  mainAxisSpacing: 10,
+                  childAspectRatio: 3.1,
+                ),
+                itemBuilder: (context, index) {
+                  final playlist = libraryState.playlists[index];
+                  return PressSquish(
+                    onTap: () => unawaited(
+                      context.push('/library/playlist/${playlist.id}'),
+                    ),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: colors.surface,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: colors.line),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Row(
                         children: [
-                          InkWell(
-                            onTap: () => unawaited(
-                              context.push('/chats/thread/${bridge.chatId}'),
-                            ),
-                            child: Row(
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.all(1.5),
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    gradient: sender.crew.gradient,
-                                  ),
-                                  child: PresenceOrb(
-                                    name: sender.name,
-                                    crewColor: sender.crew.color,
-                                    labelColor: sender.crew.contrastLabel,
-                                    glyph: sender.crew.glyph,
-                                    size: 28,
-                                    liveAmbientEnabled: false,
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    '${sender.name.split(' ').first}, ${bridge.timeLabel}',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: type.caption,
-                                  ),
-                                ),
-                              ],
-                            ),
+                          SonicFingerprintArt(
+                            seedId: playlist.id,
+                            size: 56,
+                            radius: 0,
                           ),
-                          const SizedBox(height: 8),
-                          Text(
-                            bridge.note,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: type.body,
-                          ),
-                          const Spacer(),
-                          Row(
-                            children: [
-                              SonicFingerprintArt(
-                                seedId: song != null
-                                    ? song.albumId
-                                    : playlist!.id,
-                                size: 42,
-                                radius: 12,
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: Text(
+                                playlist.title,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: type.bodyStrong.copyWith(fontSize: 13.5),
                               ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      title,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: type.bodyStrong,
-                                    ),
-                                    Text(
-                                      subtitle,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: type.caption,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              IconButton(
-                                tooltip: 'Play $title',
-                                onPressed: () {
-                                  unawaited(
-                                    playerController.playSong(playTarget),
-                                  );
-                                  unawaited(context.push('/now-playing'));
-                                },
-                                icon: Icon(
-                                  Icons.play_circle_filled,
-                                  color: colors.link,
-                                  size: 32,
-                                ),
-                              ),
-                            ],
+                            ),
                           ),
                         ],
                       ),
@@ -740,73 +873,39 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   );
                 },
               ),
-            ),
-            const SizedBox(height: 26),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Jump back in',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: type.title,
-                  ),
-                ),
-                TextButton(
-                  onPressed: () => context.go('/library'),
-                  child: const Text('Library'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            for (final playlist in libraryState.playlists.take(4))
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: PressSquish(
-                  onTap: () => unawaited(
-                    context.push('/library/playlist/${playlist.id}'),
-                  ),
-                  child: VoxGlass.readable(
-                    borderRadius: 18,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
-                    ),
-                    child: Row(
-                      children: [
-                        SonicFingerprintArt(
-                          seedId: playlist.id,
-                          size: 48,
-                          radius: 13,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(playlist.title, style: type.bodyStrong),
-                              Text(
-                                '${playlist.songIds.length} songs',
-                                style: type.caption,
-                              ),
-                            ],
-                          ),
-                        ),
-                        Icon(Icons.chevron_right, color: colors.muted),
-                      ],
-                    ),
-                  ),
-                ),
+              const SizedBox(height: 24),
+
+              // Daily Drop ritual card (compact below Jump back in)
+              _DailyDropCard(
+                dropState: dropState,
+                currentSong: currentSong,
+                catalog: catalog,
+                onShareCurrent: () => dropController.postDrop(currentSong),
+                onPickSong: _showPickDailyDropSheet,
+                onOpenRecap: _showWeeklyRecapDialog,
+                onPlaySong: (song) {
+                  unawaited(playerController.playSong(song));
+                  unawaited(context.push('/now-playing'));
+                },
               ),
-            const SizedBox(height: 22),
-            Text('Made for you', style: type.title),
-            const SizedBox(height: 10),
-            for (final mix in _dailyMixSeeds)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: VoxGlass.readable(
-                  borderRadius: 22,
+              const SizedBox(height: 26),
+
+              // Made for you
+              const VoxSectionHeader(
+                title: 'Made for you',
+                subtitle: 'Updated with your circle',
+                actionLabel: null,
+              ),
+              const SizedBox(height: 10),
+              for (final mix in _dailyMixSeeds)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 10),
                   padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: colors.surface,
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(color: colors.line),
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -815,7 +914,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           SonicFingerprintArt(
                             seedId: mix.id,
                             size: 54,
-                            radius: 14,
+                            radius: 12,
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -829,19 +928,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           ),
                           IconButton(
                             tooltip: 'Why this mix',
-                            onPressed: () {
-                              setState(
-                                () => _expandedMixId = _expandedMixId == mix.id
-                                    ? null
-                                    : mix.id,
-                              );
-                            },
+                            onPressed: () => setState(
+                              () => _expandedMixId = _expandedMixId == mix.id
+                                  ? null
+                                  : mix.id,
+                            ),
                             icon: Icon(Icons.info_outline, color: colors.muted),
                           ),
-                          VoxAuroraButton(
+                          VoxInkButton(
                             label: 'Play',
-                            height: 40,
-                            horizontalPadding: 16,
+                            height: 38,
                             onPressed: () {
                               unawaited(
                                 playerController.playSong(
@@ -862,70 +958,33 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     ],
                   ),
                 ),
+              const SizedBox(height: 20),
+
+              // Live now
+              VoxSectionHeader(
+                title: 'Live now',
+                subtitle: 'Listen with your circle',
+                actionLabel: 'Sessions',
+                onAction: () => context.go('/sessions'),
               ),
-            const SizedBox(height: 20),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Live now',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: type.title,
-                  ),
-                ),
-                TextButton(
-                  onPressed: () => context.go('/live'),
-                  child: const Text('Sessions'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            for (final room in social.liveNowRooms)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: PressSquish(
-                  onTap: () => context.go('/live'),
-                  child: VoxGlass.readable(
-                    borderRadius: 20,
+              const SizedBox(height: 8),
+              for (final room in social.liveNowRooms)
+                InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: () => context.push('/vox-room?id=${room.id}'),
+                  child: Padding(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 12,
+                      horizontal: 4,
+                      vertical: 8,
                     ),
                     child: Row(
                       children: [
                         Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 9,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: VoxPalette.cyan.withValues(alpha: 0.16),
-                            borderRadius: BorderRadius.circular(999),
-                            border: Border.all(
-                              color: VoxPalette.cyan.withValues(alpha: 0.45),
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                width: 6,
-                                height: 6,
-                                decoration: const BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: VoxPalette.cyan,
-                                ),
-                              ),
-                              const SizedBox(width: 5),
-                              Text(
-                                'Live',
-                                style: type.caption.copyWith(
-                                  color: colors.cyan,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
+                          width: 8,
+                          height: 8,
+                          decoration: const BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: VoxPalette.cyan,
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -935,22 +994,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             children: [
                               Text(room.title, style: type.bodyStrong),
                               Text(
-                                '${room.modeLabel}, ${catalog.friendById(room.hostId).name}',
+                                '${room.modeLabel} · ${catalog.friendById(room.hostId).name}',
                                 style: type.caption,
                               ),
                             ],
                           ),
                         ),
                         Text(
-                          '${room.listenerIds.length} listening',
-                          style: type.caption,
+                          'Join',
+                          style: type.bodyStrong.copyWith(color: colors.link),
                         ),
                       ],
                     ),
                   ),
                 ),
-              ),
-          ],
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -981,76 +1041,65 @@ class _DailyDropCard extends StatelessWidget {
     final colors = context.voxColors;
     final type = context.voxType;
 
-    return VoxGlass.readable(
-      borderRadius: 26,
-      glowColor: VoxPalette.magenta,
-      padding: const EdgeInsets.all(18),
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: colors.line),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: VoxPalette.amber.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(
-                    color: VoxPalette.amber.withValues(alpha: 0.45),
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.auto_awesome, size: 13, color: colors.amber),
-                    const SizedBox(width: 5),
-                    Text(
-                      'Daily Drop',
-                      style: type.caption.copyWith(
-                        color: colors.ink,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
+              Icon(Icons.auto_awesome, size: 15, color: colors.amber),
+              const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  '${dropState.streakDays} day streak',
+                  'Daily Drop · ${dropState.streakDays} day streak',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: type.caption.copyWith(fontWeight: FontWeight.w600),
+                  style: type.caption.copyWith(
+                    color: colors.ink,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
-              TextButton(onPressed: onOpenRecap, child: const Text('Recap')),
+              TextButton(
+                onPressed: onOpenRecap,
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(44, 32),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                ),
+                child: const Text('Recap'),
+              ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
           if (!dropState.hasPostedToday) ...[
             Text(
               'Two-minute circle drop (${formatTrackSeconds(dropState.secondsRemaining)} left)',
-              style: type.title,
+              style: type.sectionTitle,
             ),
             const SizedBox(height: 4),
             Text(
               'Post one track to reveal ${dropState.friendDrops.length} friend drops from today.',
-              style: type.body.copyWith(color: colors.muted),
+              style: type.caption,
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             Wrap(
               spacing: 10,
-              runSpacing: 10,
+              runSpacing: 8,
               children: [
                 VoxAuroraButton(
                   label: 'Share "${currentSong.title}"',
+                  height: 42,
                   onPressed: onShareCurrent,
                 ),
                 VoxGlassButton(
                   label: 'Pick another song',
+                  height: 42,
                   onPressed: onPickSong,
                 ),
               ],
@@ -1058,31 +1107,21 @@ class _DailyDropCard extends StatelessWidget {
           ] else ...[
             Text(
               "Today's drop: ${dropState.postedSong!.title}",
-              style: type.title,
+              style: type.sectionTitle,
             ),
             const SizedBox(height: 8),
-            for (final entry in dropState.friendDrops) ...[
+            for (final entry in dropState.friendDrops)
               Builder(
                 builder: (context) {
                   final friend = catalog.friendById(entry.friendId);
                   final song = catalog.songById(entry.songId);
                   return ListTile(
                     contentPadding: EdgeInsets.zero,
-                    minTileHeight: 54,
-                    leading: Container(
-                      padding: const EdgeInsets.all(1.5),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: friend.crew.gradient,
-                      ),
-                      child: PresenceOrb(
-                        name: friend.name,
-                        crewColor: friend.crew.color,
-                        labelColor: friend.crew.contrastLabel,
-                        glyph: friend.crew.glyph,
-                        size: 36,
-                        liveAmbientEnabled: false,
-                      ),
+                    minTileHeight: 50,
+                    leading: VoxAvatar(
+                      name: friend.name,
+                      color: friend.crew.color,
+                      size: 36,
                     ),
                     title: Text(
                       '${friend.name}, ${song.title}',
@@ -1102,13 +1141,12 @@ class _DailyDropCard extends StatelessWidget {
                       icon: Icon(
                         Icons.play_circle_filled,
                         color: colors.link,
-                        size: 30,
+                        size: 28,
                       ),
                     ),
                   );
                 },
               ),
-            ],
           ],
         ],
       ),

@@ -7,12 +7,14 @@ import 'package:vox_motion/vox_motion.dart';
 import 'package:voxbuds/core/theme/sonic_fingerprint_art.dart';
 import 'package:voxbuds/core/theme/vox_colors.dart';
 import 'package:voxbuds/core/theme/vox_theme.dart';
+import 'package:voxbuds/core/theme/vox_widgets.dart';
 import 'package:voxbuds/features/player/domain/catalog_models.dart';
 import 'package:voxbuds/features/player/presentation/controllers/player_controller.dart';
-import 'package:voxbuds/features/player/presentation/widgets/song_row.dart';
 
-/// Editable playback queue (`SliverReorderableList` + `Dismissible`, context queue,
-/// and Autoplay toggle).
+/// Editable playback queue aligned to React `Queue` (`gXghLKQ8CjdKDL5iwkzoRP.frame`):
+/// `Now playing` glass card with `VoxGradientText` & `VoxEqualizer`,
+/// drag-reorderable + swipe/X-removable `Next in queue`, gradient context header,
+/// `VoxToggle` Autoplay, and clean borderless context rows.
 class QueueScreen extends ConsumerWidget {
   /// Creates a [QueueScreen].
   const new({super.key});
@@ -40,17 +42,21 @@ class QueueScreen extends ConsumerWidget {
     return Scaffold(
       backgroundColor: colors.bg,
       appBar: AppBar(
-        backgroundColor: colors.surface.withValues(alpha: 0.72),
+        backgroundColor: Colors.transparent,
         leading: IconButton(
           tooltip: 'Back',
           onPressed: () => context.pop(),
-          icon: const Icon(Icons.keyboard_arrow_down),
+          icon: const Icon(Icons.keyboard_arrow_down, size: 28),
         ),
         title: Text('Queue', style: type.title),
         actions: [
-          TextButton(
+          TextButton.icon(
             onPressed: () => controller.notify('Saved as playlist "Queue"'),
-            child: const Text('Save playlist'),
+            icon: Icon(Icons.save_outlined, size: 17, color: colors.ink),
+            label: Text(
+              'Save as playlist',
+              style: type.caption.copyWith(color: colors.ink),
+            ),
           ),
         ],
       ),
@@ -61,47 +67,47 @@ class QueueScreen extends ConsumerWidget {
           slivers: [
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                child: Text('Now playing', style: type.title),
+                padding: const EdgeInsets.fromLTRB(18, 12, 18, 8),
+                child: Text(
+                  'Now playing',
+                  style: type.caption.copyWith(color: colors.muted),
+                ),
               ),
             ),
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: VoxGlass.readable(
-                  borderRadius: 20,
-                  glowColor: VoxPalette.violet,
-                  padding: const EdgeInsets.all(14),
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                child: VoxGlass(
+                  borderRadius: 22,
+                  padding: const EdgeInsets.all(12),
                   child: Row(
                     children: [
                       SonicFingerprintArt(
                         seedId: album.id,
-                        size: 52,
-                        radius: 14,
+                        size: 56,
+                        radius: 12,
                       ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
+                            VoxGradientText(
                               current.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: type.bodyStrong,
+                              style: type.bodyStrong.copyWith(fontSize: 16),
                             ),
                             Text(artist.name, style: type.caption),
                           ],
                         ),
                       ),
-                      if (state.playing)
-                        EqTyping(color: colors.cyan, bpm: current.bpm)
-                      else
-                        Icon(Icons.equalizer, size: 18, color: colors.cyan),
+                      VoxEqualizer(
+                        playing: state.playing,
+                        color: colors.cyan,
+                      ),
                       const SizedBox(width: 12),
                       Text(
                         formatTrackSeconds(current.durationSeconds),
-                        style: type.caption,
+                        style: type.caption.copyWith(color: colors.faint),
                       ),
                     ],
                   ),
@@ -110,27 +116,32 @@ class QueueScreen extends ConsumerWidget {
             ),
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
+                padding: const EdgeInsets.fromLTRB(18, 24, 18, 8),
                 child: Row(
                   children: [
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Next in queue', style: type.title),
+                          Text('Next in queue', style: type.sectionTitle),
                           Text(
-                            'Drag to reorder, swipe to remove',
+                            'Songs you added play first. Drag to reorder, swipe to remove.',
                             style: type.caption,
                           ),
                         ],
                       ),
                     ),
                     if (state.userQueue.isNotEmpty)
-                      TextButton(
+                      TextButton.icon(
                         onPressed: controller.clearQueue,
-                        child: Text(
+                        icon: Icon(
+                          Icons.delete_outline,
+                          size: 16,
+                          color: colors.muted,
+                        ),
+                        label: Text(
                           'Clear',
-                          style: type.body.copyWith(color: colors.error),
+                          style: type.caption.copyWith(color: colors.muted),
                         ),
                       ),
                   ],
@@ -140,11 +151,11 @@ class QueueScreen extends ConsumerWidget {
             if (state.userQueue.isEmpty)
               SliverToBoxAdapter(
                 child: Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 16),
+                  margin: const EdgeInsets.symmetric(horizontal: 18),
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
                     color: colors.surface,
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(20),
                     border: Border.all(color: colors.line),
                   ),
                   child: Text(
@@ -180,33 +191,29 @@ class QueueScreen extends ConsumerWidget {
                       color: Colors.transparent,
                       child: InkWell(
                         onTap: () => unawaited(controller.playSong(queued)),
-                        child: Container(
-                          constraints: const BoxConstraints(minHeight: 60),
+                        child: Padding(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
+                            horizontal: 14,
                             vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            border: Border(
-                              bottom: BorderSide(color: colors.line),
-                            ),
                           ),
                           child: Row(
                             children: [
                               ReorderableDragStartListener(
                                 index: index,
                                 child: SizedBox(
-                                  width: 48,
-                                  height: 48,
+                                  width: 34,
+                                  height: 44,
                                   child: Icon(
-                                    Icons.drag_handle,
-                                    color: colors.muted,
+                                    Icons.drag_indicator,
+                                    color: colors.faint,
+                                    size: 20,
                                   ),
                                 ),
                               ),
                               SonicFingerprintArt(
                                 seedId: queuedAlbum.id,
-                                size: 44,
+                                size: 46,
+                                radius: 10,
                               ),
                               const SizedBox(width: 12),
                               Expanded(
@@ -228,9 +235,15 @@ class QueueScreen extends ConsumerWidget {
                                   ],
                                 ),
                               ),
-                              Text(
-                                formatTrackSeconds(queued.durationSeconds),
-                                style: type.caption,
+                              IconButton(
+                                tooltip: 'Remove from queue',
+                                onPressed: () =>
+                                    controller.removeFromQueue(queued.id),
+                                icon: Icon(
+                                  Icons.close,
+                                  size: 18,
+                                  color: colors.muted,
+                                ),
                               ),
                             ],
                           ),
@@ -242,42 +255,90 @@ class QueueScreen extends ConsumerWidget {
               ),
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
-                child: Text(
-                  'Next from ${state.contextName}',
-                  style: type.title,
+                padding: const EdgeInsets.fromLTRB(18, 24, 18, 8),
+                child: Row(
+                  children: [
+                    Text('Next from: ', style: type.sectionTitle),
+                    Expanded(
+                      child: VoxGradientText(
+                        state.contextName,
+                        style: type.sectionTitle,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
             SliverList.builder(
-              itemCount: state.contextQueue.take(8).length,
+              itemCount: state.contextQueue.length,
               itemBuilder: (context, index) {
-                return SongRow(
-                  song: state.contextQueue[index],
-                  contextSongIds: state.contextQueue.map((s) => s.id).toList(),
-                  contextName: state.contextName,
+                final track = state.contextQueue[index];
+                final trackArtist = catalog.artistById(track.artistId);
+                final trackAlbum = catalog.albumById(track.albumId);
+                return InkWell(
+                  onTap: () => unawaited(controller.playSong(track)),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 8,
+                    ),
+                    child: Row(
+                      children: [
+                        SonicFingerprintArt(
+                          seedId: trackAlbum.id,
+                          size: 46,
+                          radius: 10,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                track.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: type.body,
+                              ),
+                              Text(
+                                trackArtist.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: type.caption,
+                              ),
+                            ],
+                          ),
+                        ),
+                        Text(
+                          formatTrackSeconds(track.durationSeconds),
+                          style: type.caption.copyWith(color: colors.faint),
+                        ),
+                      ],
+                    ),
+                  ),
                 );
               },
             ),
             SliverToBoxAdapter(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
+                padding: const EdgeInsets.fromLTRB(18, 20, 18, 8),
                 child: Row(
                   children: [
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Autoplay similar songs', style: type.title),
+                          Text('Autoplay', style: type.bodyStrong),
                           Text(
-                            'Keep playing when your queue ends',
+                            'Keep playing similar tracks when queue ends',
                             style: type.caption,
                           ),
                         ],
                       ),
                     ),
-                    Switch(
+                    VoxToggle(
                       value: state.autoplay,
+                      semanticLabel: 'Autoplay',
                       onChanged: controller.setAutoplay,
                     ),
                   ],
@@ -288,10 +349,47 @@ class QueueScreen extends ConsumerWidget {
               SliverList.builder(
                 itemCount: autoplayTracks.length,
                 itemBuilder: (context, index) {
-                  return SongRow(song: autoplayTracks[index]);
+                  final track = autoplayTracks[index];
+                  final trackArtist = catalog.artistById(track.artistId);
+                  final trackAlbum = catalog.albumById(track.albumId);
+                  return Opacity(
+                    opacity: 0.78,
+                    child: InkWell(
+                      onTap: () => unawaited(controller.playSong(track)),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 7,
+                        ),
+                        child: Row(
+                          children: [
+                            SonicFingerprintArt(
+                              seedId: trackAlbum.id,
+                              size: 44,
+                              radius: 10,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(track.title, style: type.body),
+                                  Text(trackArtist.name, style: type.caption),
+                                ],
+                              ),
+                            ),
+                            Text(
+                              formatTrackSeconds(track.durationSeconds),
+                              style: type.caption.copyWith(color: colors.faint),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
                 },
               ),
-            const SliverToBoxAdapter(child: SizedBox(height: 32)),
+            const SliverToBoxAdapter(child: SizedBox(height: 36)),
           ],
         ),
       ),
