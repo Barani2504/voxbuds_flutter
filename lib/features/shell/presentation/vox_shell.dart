@@ -233,9 +233,7 @@ class _BottomNavBar extends StatelessWidget {
     final colors = context.voxColors;
     final type = context.voxType;
     final motion = context.voxMotion;
-    final moodColor = moodRampColor(context.voxColors.brightness == Brightness.dark
-        ? MoodPoint.neutral
-        : MoodPoint.neutral);
+    final moodColor = moodRampColor(motion.mood);
     final activeDotColor = colors.moodAccent;
 
     return VoxGlass.surface(

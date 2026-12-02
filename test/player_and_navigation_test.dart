@@ -29,11 +29,12 @@ void main() {
         fallbackArgb: CrewIdentity.lagoon.color.toARGB32(),
       ),
     );
-    expect(argb, isNot(0));
+    final color = Color(argb);
+    expect(color.r, greaterThan(color.b));
   });
 
   test('smartShuffleSongs avoids consecutive tracks from same artist', () {
-    const catalog = MockCatalogRepository();
+    const catalog = YoutubeCatalogRepository();
     final sample = [
       catalog.songById('s1'),
       catalog.songById('s2'),
@@ -93,7 +94,23 @@ void main() {
 
     await tester.tap(find.text('Explore'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Artists, songs, Buds, channels'));
+    await tester.scrollUntilVisible(
+      find.text('T-Series'),
+      300,
+      scrollable: find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.ensureVisible(find.text('T-Series'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('T-Series'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Tum Hi Ho'), findsWidgets);
+
+    await tester.tap(find.byTooltip('Clear search'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Kairo Blue'));
     await tester.pumpAndSettle();

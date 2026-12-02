@@ -120,7 +120,12 @@ class SongRow extends ConsumerWidget {
                 ),
                 const SizedBox(width: 10),
               ],
-              SonicFingerprintArt(seedId: album.id, size: 48, radius: 12),
+              SonicFingerprintArt(
+                seedId: album.id,
+                imageUrl: song.effectiveThumbnailUrl,
+                size: 48,
+                radius: 12,
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(

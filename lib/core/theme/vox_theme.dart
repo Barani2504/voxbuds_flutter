@@ -48,6 +48,7 @@ abstract final class VoxTheme {
     final motionTheme = VoxMotionTheme(
       calmLevel: calmLevel,
       tempoMultiplier: mood.tempoMultiplier,
+      mood: mood,
     );
 
     final colorScheme = ColorScheme(

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -1099,7 +1098,7 @@ class _VinylDiscState extends State<_VinylDisc>
       vsync: this,
       duration: const Duration(seconds: 7),
     );
-    if (widget.playing && !Platform.environment.containsKey('FLUTTER_TEST')) {
+    if (widget.playing && !isFlutterTestEnv) {
       _spin.repeat();
     }
   }
@@ -1107,7 +1106,7 @@ class _VinylDiscState extends State<_VinylDisc>
   @override
   void didUpdateWidget(_VinylDisc oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final inTest = Platform.environment.containsKey('FLUTTER_TEST');
+    final inTest = isFlutterTestEnv;
     if (widget.playing && !inTest && !_spin.isAnimating) {
       _spin.repeat();
     } else if ((!widget.playing || inTest) && _spin.isAnimating) {

@@ -27,7 +27,7 @@ Future<void> loadVoxTestFonts() async {
   if (iconsFile.existsSync()) {
     final bytes = await iconsFile.readAsBytes();
     final loader = FontLoader('MaterialIcons')
-      ..addFont(Future.value(ByteData.view(bytes.buffer)));
+      ..addFont(Future.syncValue(ByteData.view(bytes.buffer)));
     await loader.load();
   }
 }
@@ -37,7 +37,7 @@ Future<void> _loadFont(String family, String relativePath) async {
   if (!file.existsSync()) return;
   final bytes = await file.readAsBytes();
   final loader = FontLoader(family)
-    ..addFont(Future.value(ByteData.view(bytes.buffer)));
+    ..addFont(Future.syncValue(ByteData.view(bytes.buffer)));
   await loader.load();
 }
 

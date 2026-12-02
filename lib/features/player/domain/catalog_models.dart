@@ -163,8 +163,10 @@ class Song {
     required this.plays,
     required this.quality,
     required this.bpm,
-    required this.audioAssetPath,
-    required this.license,
+    this.youtubeVideoId = '',
+    this.thumbnailUrl,
+    this.audioAssetPath = '',
+    this.license = 'YouTube Stream',
     this.explicit = false,
   });
 
@@ -192,14 +194,30 @@ class Song {
   /// Tempo in beats per minute for `BeatClock` & kinetic lyrics.
   final int bpm;
 
-  /// Verified bundled CC0 audio asset path (`assets/audio/...`).
+  /// YouTube 11-character video identifier streamed via `youtube_player_iframe`.
+  final String youtubeVideoId;
+
+  /// Optional explicit thumbnail URL (falls back to YouTube `hqdefault`).
+  final String? thumbnailUrl;
+
+  /// Legacy/optional fallback asset path.
   final String audioAssetPath;
 
-  /// Verified license identifier (e.g. `CC0 1.0`).
+  /// Stream source attribution label.
   final String license;
 
   /// Whether track carries explicit lyrics metadata.
   final bool explicit;
+
+  /// Best available artwork URL for cover tiles and lock-screen MediaSession.
+  String get effectiveThumbnailUrl {
+    final explicitUrl = thumbnailUrl;
+    if (explicitUrl != null && explicitUrl.isNotEmpty) return explicitUrl;
+    if (youtubeVideoId.isNotEmpty) {
+      return 'https://i.ytimg.com/vi/$youtubeVideoId/hqdefault.jpg';
+    }
+    return '';
+  }
 }
 
 /// Curated or collaborative playlist.

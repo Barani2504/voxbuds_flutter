@@ -1,8 +1,8 @@
-import 'dart:io' show Platform;
-
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:home_widget/home_widget.dart';
+import 'package:vox_motion/vox_motion.dart';
 
 /// Provider syncing Now Playing and Friends' Live Pulse state to the Android
 /// home-screen `AppWidgetProvider` via `home_widget`.
@@ -26,7 +26,9 @@ class VoxHomeWidgetBridge {
     required bool playing,
     required String livePulseLabel,
   }) async {
-    if (Platform.environment.containsKey('FLUTTER_TEST')) {
+    if (isFlutterTestEnv ||
+        kIsWeb ||
+        defaultTargetPlatform != TargetPlatform.android) {
       return;
     }
     try {

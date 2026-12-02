@@ -61,9 +61,9 @@ int extractDominantArgbIsolate(DominantColorRequest request) {
   }
 
   final targetBrand = request.isDark ? VoxPalette.violet : VoxPalette.lavender;
-  // Blend dominant cover pigment 60% with Violet so Aurora backdrops stay cohesive
-  // on brand across Dark and Lavender Mist modes.
-  final blended = Color.lerp(chosen, targetBrand, 0.60);
+  // Blend dominant cover pigment lightly (15%) with Violet so album colors
+  // remain distinct and vibrant rather than muddying into uniform purple.
+  final blended = Color.lerp(chosen, targetBrand, 0.15);
   return (blended ?? targetBrand).toARGB32();
 }
 
@@ -86,7 +86,7 @@ class DominantColorCache {
         ? CrewIdentity.lagoon.color
         : crewColors.first.color;
     final targetBrand = isDark ? VoxPalette.violet : VoxPalette.lavender;
-    return Color.lerp(seedColor, targetBrand, 0.60) ?? targetBrand;
+    return Color.lerp(seedColor, targetBrand, 0.15) ?? targetBrand;
   }
 
   /// Extracts and caches one flat dominant color in a `compute()` isolate.

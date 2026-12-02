@@ -3,16 +3,27 @@ import 'dart:async';
 import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
-import 'package:just_audio/just_audio.dart';
 import 'package:voxbuds/features/player/domain/catalog_models.dart';
 
-/// Foreground `audio_service` MediaSession handler coordinating Android media
-/// notifications, audio focus/becoming-noisy handling, and `just_audio` loops.
+/// Foreground `audio_service` MediaSession handler coordinating OS media
+/// notifications, audio focus / becoming-noisy interruptions, and lock-screen
+/// transport controls while the hidden YouTube IFrame WebView handles playback.
 class VoxAudioHandler extends BaseAudioHandler with SeekHandler {
   /// Creates a [VoxAudioHandler].
-  new({this.onSkipToNext, this.onSkipToPrevious, this.onLogicalSeek});
+  new({
+    this.onRemotePlay,
+    this.onRemotePause,
+    this.onSkipToNext,
+    this.onSkipToPrevious,
+    this.onLogicalSeek,
+    this.onRemoteSetSpeed,
+  });
 
-  AudioPlayer? _player;
+  /// Invoked when the OS notification / lock screen presses Play.
+  final Future<void> Function()? onRemotePlay;
+
+  /// Invoked when the OS notification / lock screen presses Pause.
+  final Future<void> Function()? onRemotePause;
 
   /// Callback fired when user presses Skip Next on the lock screen or notification.
   final VoidCallback? onSkipToNext;
@@ -21,100 +32,109 @@ class VoxAudioHandler extends BaseAudioHandler with SeekHandler {
   final VoidCallback? onSkipToPrevious;
 
   /// Callback fired when user seeks on the notification scrubber.
-  final void Function(Duration logicalPosition)? onLogicalSeek;
+  final Future<void> Function(Duration logicalPosition)? onLogicalSeek;
 
-  /// Configures audio session focus and headphone unplug interruption handling.
+  /// Callback fired when the OS media session requests a playback rate change.
+  final Future<void> Function(double speed)? onRemoteSetSpeed;
+
+  bool _playing = false;
+  double _speed = 1;
+  Duration _position = Duration.zero;
+  StreamSubscription<void>? _noisySub;
+  StreamSubscription<AudioInterruptionEvent>? _interruptionSub;
+
+  /// Configures OS audio focus (`music`) and headphone unplug interruptions.
   Future<void> configureAudioSession() async {
-    final player = _player ??= AudioPlayer();
-    final session = await AudioSession.instance;
-    await session.configure(const AudioSessionConfiguration.music());
-    session.becomingNoisyEventStream.listen((_) {
-      unawaited(pause());
-    });
-    player.playerStateStream.listen((state) {
-      _broadcastState(playing: state.playing, speed: player.speed);
-    });
+    try {
+      final session = await AudioSession.instance;
+      await session.configure(const AudioSessionConfiguration.music());
+      unawaited(_noisySub?.cancel());
+      _noisySub = session.becomingNoisyEventStream.listen((_) {
+        unawaited(pause());
+      });
+      unawaited(_interruptionSub?.cancel());
+      _interruptionSub = session.interruptionEventStream.listen((event) {
+        if (event.begin && event.type == AudioInterruptionType.pause) {
+          unawaited(pause());
+        } else if (!event.begin &&
+            event.type == AudioInterruptionType.pause &&
+            !_playing) {
+          // Leave paused until user resumes explicitly, keeping state synced.
+          _broadcastState(playing: false);
+        }
+      });
+    } on Object {
+      // Safe no-op on targets without native AudioSession plugin support.
+    }
   }
 
-  /// Loads a legal CC0 asset stem and updates the system MediaSession card.
-  Future<void> loadSong({
+  /// Updates the OS MediaSession card (`MediaItem`) & playback state for [song].
+  Future<void> syncTrack({
     required Song song,
     required String artistName,
     required String albumTitle,
-    Duration initialPosition = Duration.zero,
-    bool autoPlay = true,
+    required Duration initialPosition,
+    required bool autoPlay,
   }) async {
-    final player = _player ??= AudioPlayer();
+    _position = initialPosition;
+    _playing = autoPlay;
+    final thumbUrl = song.effectiveThumbnailUrl;
     mediaItem.add(
       MediaItem(
-        id: song.id,
+        id: song.youtubeVideoId.isNotEmpty ? song.youtubeVideoId : song.id,
         title: song.title,
         artist: artistName,
         album: albumTitle,
         duration: Duration(seconds: song.durationSeconds),
+        artUri: thumbUrl.isNotEmpty ? Uri.tryParse(thumbUrl) : null,
       ),
     );
-    await player.setAsset(song.audioAssetPath);
-    await player.setLoopMode(LoopMode.one);
-    if (initialPosition > Duration.zero) {
-      final stemDur = player.duration;
-      if (stemDur != null && stemDur > Duration.zero) {
-        await player.seek(
-          Duration(
-            milliseconds:
-                initialPosition.inMilliseconds % stemDur.inMilliseconds,
-          ),
-        );
-      }
-    }
     _broadcastState(
       playing: autoPlay,
       position: initialPosition,
-      speed: player.speed,
+      speed: _speed,
     );
-    if (autoPlay) {
-      unawaited(player.play());
-    } else {
-      await player.pause();
-    }
   }
 
   @override
   Future<void> play() async {
-    await _player?.play();
+    _playing = true;
     _broadcastState(playing: true);
+    final remote = onRemotePlay;
+    if (remote != null) {
+      await remote();
+    }
   }
 
   @override
   Future<void> pause() async {
-    await _player?.pause();
+    _playing = false;
     _broadcastState(playing: false);
+    final remote = onRemotePause;
+    if (remote != null) {
+      await remote();
+    }
   }
 
   @override
   Future<void> seek(Duration position) async {
-    onLogicalSeek?.call(position);
-    final player = _player;
-    final stemDur = player?.duration;
-    if (player != null && stemDur != null && stemDur > Duration.zero) {
-      await player.seek(
-        Duration(
-          milliseconds: position.inMilliseconds % stemDur.inMilliseconds,
-        ),
-      );
+    _position = position;
+    _broadcastState(playing: _playing, position: position);
+    final remote = onLogicalSeek;
+    if (remote != null) {
+      await remote(position);
     }
-    _broadcastState(
-      playing: player?.playing ?? false,
-      position: position,
-      speed: player?.speed ?? 1.0,
-    );
   }
 
   @override
   Future<void> setSpeed(double speed) async {
     final clamped = speed.clamp(0.5, 3.0);
-    await _player?.setSpeed(clamped);
-    _broadcastState(playing: _player?.playing ?? false, speed: clamped);
+    _speed = clamped;
+    _broadcastState(playing: _playing, speed: clamped);
+    final remote = onRemoteSetSpeed;
+    if (remote != null) {
+      await remote(clamped);
+    }
   }
 
   @override
@@ -127,19 +147,32 @@ class VoxAudioHandler extends BaseAudioHandler with SeekHandler {
     onSkipToPrevious?.call();
   }
 
-  /// Syncs external logical clock updates into the Android lock-screen notification.
-  void publishLogicalPosition(Duration position, {required bool playing}) {
-    _broadcastState(
-      playing: playing,
-      position: position,
-      speed: _player?.speed ?? 1.0,
-    );
+  /// Syncs YouTube iframe state updates into the OS lock-screen notification.
+  void publishLogicalState({
+    required Duration position,
+    required bool playing,
+    double? speed,
+    Duration? duration,
+  }) {
+    _position = position;
+    _playing = playing;
+    if (speed != null) {
+      _speed = speed;
+    }
+    final currentItem = mediaItem.valueOrNull;
+    if (duration != null &&
+        duration > Duration.zero &&
+        currentItem != null &&
+        currentItem.duration != duration) {
+      mediaItem.add(currentItem.copyWith(duration: duration));
+    }
+    _broadcastState(playing: playing, position: position, speed: _speed);
   }
 
   void _broadcastState({
     required bool playing,
     Duration? position,
-    double speed = 1.0,
+    double? speed,
   }) {
     playbackState.add(
       PlaybackState(
@@ -156,15 +189,17 @@ class VoxAudioHandler extends BaseAudioHandler with SeekHandler {
         androidCompactActionIndices: const [0, 1, 2],
         processingState: AudioProcessingState.ready,
         playing: playing,
-        updatePosition: position ?? playbackState.value.updatePosition,
-        speed: speed,
+        updatePosition: position ?? _position,
+        speed: speed ?? _speed,
       ),
     );
   }
 
-  /// Releases the underlying `AudioPlayer`.
-  Future<void> disposePlayer() async {
-    await _player?.dispose();
-    _player = null;
+  /// Releases audio focus subscriptions when the app disposes.
+  Future<void> disposeHandler() async {
+    await _noisySub?.cancel();
+    await _interruptionSub?.cancel();
+    _noisySub = null;
+    _interruptionSub = null;
   }
 }

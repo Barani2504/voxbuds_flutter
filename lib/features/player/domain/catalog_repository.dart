@@ -53,4 +53,15 @@ abstract interface class CatalogRepository {
 
   /// Trending Search queries.
   List<String> get trendingSearches;
+
+  /// Searches YouTube Data API v3 / global + Indian catalog for [query],
+  /// registering resolved [Song], [Artist], and [Album] models in memory.
+  Future<List<Song>> searchYouTube(String query);
+
+  /// Registers dynamically discovered YouTube metadata into ID lookup caches.
+  void registerDynamicTracks({
+    required List<Song> songs,
+    required List<Artist> artists,
+    required List<Album> albums,
+  });
 }

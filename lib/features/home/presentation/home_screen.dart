@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/physics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -30,12 +31,44 @@ class HomeScreen extends ConsumerStatefulWidget {
   ConsumerState<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends ConsumerState<HomeScreen> {
+class _HomeScreenState extends ConsumerState<HomeScreen>
+    with SingleTickerProviderStateMixin {
   bool _compassOpen = false;
   double _pullOffset = 0;
   String _selectedArc = 'Party';
   String? _expandedMixId;
   late final Stream<Offset>? _tiltStream = createSafeTiltStream();
+  late final AnimationController _pullSpringController;
+
+  @override
+  void initState() {
+    super.initState();
+    _pullSpringController = AnimationController.unbounded(vsync: this)
+      ..addListener(() {
+        if (!mounted) return;
+        setState(() {
+          _pullOffset = _pullSpringController.value.clamp(0.0, 140.0);
+        });
+      });
+  }
+
+  @override
+  void dispose() {
+    _pullSpringController.dispose();
+    super.dispose();
+  }
+
+  void _releasePullSpring() {
+    if (_pullOffset <= 0.1) {
+      if (_pullOffset != 0) {
+        setState(() => _pullOffset = 0);
+      }
+      return;
+    }
+    const spring = SpringDescription(mass: 1, stiffness: 280, damping: 24);
+    final simulation = SpringSimulation(spring, _pullOffset, 0, 0);
+    _pullSpringController.animateWith(simulation);
+  }
 
   String _greeting(DateTime now) {
     final hour = now.hour;
@@ -216,25 +249,54 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       backgroundColor: Colors.transparent,
       body: SafeArea(
         bottom: false,
-        child: NotificationListener<OverscrollNotification>(
+        child: NotificationListener<ScrollNotification>(
           onNotification: (notification) {
-            if (!_compassOpen &&
-                notification.overscroll < 0 &&
-                notification.metrics.pixels <= 0) {
-              setState(() {
-                _pullOffset = (_pullOffset - notification.overscroll).clamp(
-                  0.0,
-                  140.0,
-                );
-                if (_pullOffset > 68) {
-                  _compassOpen = true;
-                  _pullOffset = 0;
+            if (_compassOpen) return false;
+            if (notification is ScrollUpdateNotification) {
+              final dy = notification.dragDetails?.delta.dy;
+              final delta = dy != null && dy > 0
+                  ? dy
+                  : ((notification.scrollDelta ?? 0) < 0
+                        ? -(notification.scrollDelta ?? 0)
+                        : 0.0);
+              if (notification.metrics.pixels <= 0 && delta > 0) {
+                if (_pullSpringController.isAnimating) {
+                  _pullSpringController.stop();
                 }
-              });
+                setState(() {
+                  _pullOffset = (_pullOffset + delta).clamp(0.0, 140.0);
+                  if (_pullOffset > 68) {
+                    _compassOpen = true;
+                    _pullOffset = 0;
+                  }
+                });
+              }
+            } else if (notification is OverscrollNotification) {
+              if (notification.overscroll < 0 &&
+                  notification.metrics.pixels <= 0) {
+                if (_pullSpringController.isAnimating) {
+                  _pullSpringController.stop();
+                }
+                setState(() {
+                  _pullOffset = (_pullOffset - notification.overscroll).clamp(
+                    0.0,
+                    140.0,
+                  );
+                  if (_pullOffset > 68) {
+                    _compassOpen = true;
+                    _pullOffset = 0;
+                  }
+                });
+              }
+            } else if (notification is ScrollEndNotification) {
+              _releasePullSpring();
             }
             return false;
           },
           child: SingleChildScrollView(
+            physics: const BouncingScrollPhysics(
+              parent: AlwaysScrollableScrollPhysics(),
+            ),
             padding: const EdgeInsets.fromLTRB(18, 10, 18, 132),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -378,25 +440,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
 
               // Now Layer hero card (PrismGlass)
-              GestureDetector(
-                onVerticalDragUpdate: (details) {
-                  if (!_compassOpen && details.delta.dy > 0) {
-                    _pullOffset = (_pullOffset + details.delta.dy).clamp(
-                      0.0,
-                      120.0,
-                    );
-                  }
-                },
-                onVerticalDragEnd: (_) {
-                  if (_pullOffset > 48) {
-                    setState(() {
-                      _compassOpen = true;
-                      _pullOffset = 0;
-                    });
-                  } else {
-                    _pullOffset = 0;
-                  }
-                },
+              Transform.translate(
+                offset: Offset(0, _pullOffset * 0.35),
                 child: PrismGlass(
                   borderRadius: 28,
                   glowColor: moodAccent,
@@ -414,6 +459,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             children: [
                               SonicFingerprintArt(
                                 seedId: currentAlbum.id,
+                                imageUrl: currentSong.effectiveThumbnailUrl,
                                 size: 80,
                                 radius: 16,
                               ),

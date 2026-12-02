@@ -1,8 +1,8 @@
 import 'dart:async';
-import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:vox_motion/vox_motion.dart';
 import 'package:voxbuds/features/player/presentation/controllers/player_controller.dart';
 import 'package:voxbuds/features/sessions/data/in_memory_session_bus.dart';
 import 'package:voxbuds/features/sessions/domain/session_models.dart';
@@ -190,7 +190,7 @@ class SessionsController extends Notifier<ActiveRoomViewState> {
       unawaited(_applySyncSnapshot(snapshot));
     });
 
-    if (startSyncTimer && !Platform.environment.containsKey('FLUTTER_TEST')) {
+    if (startSyncTimer && !isFlutterTestEnv) {
       _syncLoop = Timer.periodic(
         const Duration(milliseconds: 500),
         (_) => unawaited(runSyncTick()),

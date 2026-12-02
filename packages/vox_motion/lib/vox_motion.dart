@@ -22,5 +22,6 @@ export 'src/prism_glass.dart';
 export 'src/ring_burst.dart';
 export 'src/session_arc.dart';
 export 'src/singing_wave.dart';
+export 'src/test_env_stub.dart' if (dart.library.io) 'src/test_env_io.dart';
 export 'src/tokens.dart';
 export 'src/vox_glass.dart';

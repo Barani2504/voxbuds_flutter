@@ -27,7 +27,7 @@ void main() {
     expect(dispatch.hour, greaterThanOrEqualTo(8));
     expect(dispatch.hour, lessThan(22));
 
-    const catalog = MockCatalogRepository();
+    const catalog = YoutubeCatalogRepository();
     container
         .read(dailyDropControllerProvider.notifier)
         .postDrop(catalog.songById('s2'), note: 'Night drive');

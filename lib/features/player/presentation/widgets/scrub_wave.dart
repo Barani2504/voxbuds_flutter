@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
@@ -136,9 +135,7 @@ class _ScrubWaveState extends ConsumerState<ScrubWave>
     final restColor = widget.inactiveBarColor ?? colors.line;
 
     final animateBreath =
-        widget.playing &&
-        motion.isFull &&
-        !Platform.environment.containsKey('FLUTTER_TEST');
+        widget.playing && motion.isFull && !isFlutterTestEnv;
     if (animateBreath && !_breathController.isAnimating) {
       _breathController.repeat();
     } else if (!animateBreath && _breathController.isAnimating) {

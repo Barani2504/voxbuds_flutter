@@ -211,6 +211,7 @@ class VoxMotionTheme extends ThemeExtension<VoxMotionTheme> {
   const new({
     required this.calmLevel,
     required this.tempoMultiplier,
+    this.mood = MoodPoint.neutral,
     this.chipRadius = 8,
     this.coverRadius = 6,
     this.listRowRadius = 0,
@@ -224,6 +225,9 @@ class VoxMotionTheme extends ThemeExtension<VoxMotionTheme> {
 
   /// Duration multiplier from the current Mood Compass position.
   final double tempoMultiplier;
+
+  /// Active functional Mood Compass coordinate.
+  final MoodPoint mood;
 
   /// Radius for chips (`8`).
   final double chipRadius;
@@ -259,6 +263,7 @@ class VoxMotionTheme extends ThemeExtension<VoxMotionTheme> {
   VoxMotionTheme copyWith({
     CalmLevel? calmLevel,
     double? tempoMultiplier,
+    MoodPoint? mood,
     double? chipRadius,
     double? coverRadius,
     double? listRowRadius,
@@ -269,6 +274,7 @@ class VoxMotionTheme extends ThemeExtension<VoxMotionTheme> {
     return VoxMotionTheme(
       calmLevel: calmLevel ?? this.calmLevel,
       tempoMultiplier: tempoMultiplier ?? this.tempoMultiplier,
+      mood: mood ?? this.mood,
       chipRadius: chipRadius ?? this.chipRadius,
       coverRadius: coverRadius ?? this.coverRadius,
       listRowRadius: listRowRadius ?? this.listRowRadius,
@@ -285,6 +291,7 @@ class VoxMotionTheme extends ThemeExtension<VoxMotionTheme> {
       calmLevel: t < 0.5 ? calmLevel : other.calmLevel,
       tempoMultiplier:
           tempoMultiplier + (other.tempoMultiplier - tempoMultiplier) * t,
+      mood: MoodPoint.lerp(mood, other.mood, t),
       chipRadius: chipRadius + (other.chipRadius - chipRadius) * t,
       coverRadius: coverRadius + (other.coverRadius - coverRadius) * t,
       listRowRadius: listRowRadius + (other.listRowRadius - listRowRadius) * t,

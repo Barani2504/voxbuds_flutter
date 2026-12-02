@@ -33,13 +33,26 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
   String? _openChannelId = 'ch1';
   final Set<String> _followedChannels = {'ch1'};
   final Map<String, int> _channelPollVotes = {};
+  List<Song> _remoteMix = const [];
 
   static const _suggestions = [
     'rainy tram ride, hopeful',
     'late night neon drive',
+    'Arijit Singh T-Series romantic',
     'sunday coffee lo-fi',
-    'high energy 126 bpm',
   ];
+
+  void _buildMixForPrompt(String prompt) {
+    final clean = prompt.trim();
+    if (clean.isEmpty) return;
+    setState(() => _builtPrompt = clean);
+    unawaited(
+      ref.read(catalogRepositoryProvider).searchYouTube(clean).then((found) {
+        if (!mounted || _builtPrompt != clean || found.isEmpty) return;
+        setState(() => _remoteMix = found.take(5).toList());
+      }),
+    );
+  }
 
   @override
   void dispose() {
@@ -101,9 +114,12 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     final pool = _humanOnly
         ? catalog.songs.where((s) => !s.id.endsWith('9')).toList()
         : catalog.songs;
-    final mix = _builtPrompt == null
+    final localMix = _builtPrompt == null
         ? const <Song>[]
         : _describeMix(_builtPrompt!, pool);
+    final mix = _remoteMix.isNotEmpty && _builtPrompt != null
+        ? _remoteMix
+        : localMix;
     final sortedPool = [...pool]..sort((a, b) => b.bpm.compareTo(a.bpm));
     final maxStart = math.max(0, sortedPool.length - 4);
     final dialStart = ((_dial / 100) * maxStart).round().clamp(0, maxStart);
@@ -222,7 +238,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                             ),
                             onSubmitted: (v) {
                               if (v.trim().isNotEmpty) {
-                                setState(() => _builtPrompt = v.trim());
+                                _buildMixForPrompt(v);
                               }
                             },
                           ),
@@ -237,9 +253,9 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                             final q = _promptController.text.trim();
                             if (q.isEmpty) {
                               _promptController.text = _suggestions.first;
-                              setState(() => _builtPrompt = _suggestions.first);
+                              _buildMixForPrompt(_suggestions.first);
                             } else {
-                              setState(() => _builtPrompt = q);
+                              _buildMixForPrompt(q);
                             }
                           },
                         ),
@@ -255,7 +271,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                           PressSquish(
                             onTap: () {
                               _promptController.text = s;
-                              setState(() => _builtPrompt = s);
+                              _buildMixForPrompt(s);
                             },
                             child: Container(
                               margin: const EdgeInsets.only(right: 8),
@@ -645,7 +661,9 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                 return VoxStagger(
                   index: index,
                   child: PressSquish(
-                    onTap: () => context.push('/search'),
+                    onTap: () => context.push(
+                      '/search?q=${Uri.encodeComponent(genre.name)}',
+                    ),
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(18),
                       child: Container(

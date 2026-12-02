@@ -1,7 +1,8 @@
-import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:vox_motion/src/test_env_stub.dart'
+    if (dart.library.io) 'package:vox_motion/src/test_env_io.dart';
 import 'package:vox_motion/src/tokens.dart';
 
 /// Slow-drifting 3-orb Aurora gradient wash behind Midnight Violet Glass and
@@ -70,7 +71,7 @@ class _AuroraBackdropState extends State<AuroraBackdrop>
     final disableAnimations =
         MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
-    final inFlutterTest = Platform.environment.containsKey('FLUTTER_TEST');
+    final inFlutterTest = isFlutterTestEnv;
 
     if (calm == CalmLevel.still || disableAnimations || inFlutterTest) {
       _controller

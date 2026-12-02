@@ -42,11 +42,14 @@ enum SearchFilter {
   final String label;
 }
 
-/// Search & genre browse surface with debounced suggestions, filter pills,
-/// voice/song recognition simulation overlays, and zero gradients/drop shadows.
+/// Search & genre browse surface with debounced YouTube + catalog search,
+/// route query (`?q=...`) prefill, filter pills, and voice/song recognition.
 class SearchScreen extends ConsumerStatefulWidget {
   /// Creates a [SearchScreen].
-  const new({super.key});
+  const new({super.key, this.initialQuery});
+
+  /// Optional query passed from routes like `/search?q=Bollywood`.
+  final String? initialQuery;
 
   @override
   ConsumerState<SearchScreen> createState() => _SearchScreenState();
@@ -58,6 +61,24 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   String _debouncedTerm = '';
   SearchFilter _filter = SearchFilter.all;
   String? _listenMode;
+  List<Song> _remoteSongs = const [];
+  bool _searchingRemote = false;
+  int _searchSeq = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    final seedQuery = widget.initialQuery?.trim() ?? '';
+    if (seedQuery.isNotEmpty) {
+      _queryController.text = seedQuery;
+      _debouncedTerm = seedQuery.toLowerCase();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          unawaited(_runRemoteSearch(seedQuery));
+        }
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -66,12 +87,37 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     super.dispose();
   }
 
+  Future<void> _runRemoteSearch(String query) async {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) {
+      if (mounted) {
+        setState(() {
+          _remoteSongs = const [];
+          _searchingRemote = false;
+        });
+      }
+      return;
+    }
+    final seq = ++_searchSeq;
+    setState(() => _searchingRemote = true);
+    final results = await ref
+        .read(catalogRepositoryProvider)
+        .searchYouTube(trimmed);
+    if (!mounted || seq != _searchSeq) return;
+    setState(() {
+      _remoteSongs = results;
+      _searchingRemote = false;
+    });
+  }
+
   void _onQueryChanged(String value) {
     setState(() {});
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 160), () {
       if (!mounted) return;
-      setState(() => _debouncedTerm = value.trim().toLowerCase());
+      final trimmed = value.trim();
+      setState(() => _debouncedTerm = trimmed.toLowerCase());
+      unawaited(_runRemoteSearch(trimmed));
     });
   }
 
@@ -81,7 +127,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     _queryController.selection = TextSelection.fromPosition(
       TextPosition(offset: value.length),
     );
-    setState(() => _debouncedTerm = value.trim().toLowerCase());
+    final trimmed = value.trim();
+    setState(() => _debouncedTerm = trimmed.toLowerCase());
+    unawaited(_runRemoteSearch(trimmed));
   }
 
   @override
@@ -90,7 +138,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     final type = context.voxType;
     final catalog = ref.watch(catalogRepositoryProvider);
 
-    final matchedSongs = _debouncedTerm.isEmpty
+    final localSongs = _debouncedTerm.isEmpty
         ? const <Song>[]
         : catalog.songs
               .where(
@@ -100,9 +148,20 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                         .artistById(s.artistId)
                         .name
                         .toLowerCase()
-                        .contains(_debouncedTerm),
+                        .contains(_debouncedTerm) ||
+                    catalog
+                        .artistById(s.artistId)
+                        .genre
+                        .toLowerCase()
+                        .contains(_debouncedTerm) ||
+                    s.youtubeVideoId.toLowerCase() == _debouncedTerm,
               )
               .toList();
+    final seenSongIds = <String>{};
+    final matchedSongs = <Song>[
+      for (final s in [...localSongs, ..._remoteSongs])
+        if (seenSongIds.add(s.id)) s,
+    ];
     final matchedArtists = _debouncedTerm.isEmpty
         ? const <Artist>[]
         : catalog.artists
@@ -398,6 +457,17 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   ),
                 ] else ...[
                   const SizedBox(height: 16),
+                  if (_searchingRemote) ...[
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(999),
+                      child: LinearProgressIndicator(
+                        minHeight: 2,
+                        color: colors.cyan,
+                        backgroundColor: colors.line,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                   VoxPills<SearchFilter>(
                     items: SearchFilter.values,
                     value: _filter,

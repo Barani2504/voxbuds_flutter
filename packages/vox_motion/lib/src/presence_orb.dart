@@ -1,10 +1,11 @@
-import 'dart:io' show Platform;
 import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vox_motion/src/beat_clock.dart';
 import 'package:vox_motion/src/motion_level.dart';
+import 'package:vox_motion/src/test_env_stub.dart'
+    if (dart.library.io) 'package:vox_motion/src/test_env_io.dart';
 import 'package:vox_motion/src/tokens.dart';
 
 /// Geometric crew glyph kinds so color is never the sole identity signal.
@@ -151,7 +152,7 @@ class _PresenceOrbState extends ConsumerState<PresenceOrb>
     final beatSource = ref.watch(beatSourceProvider);
     final clock = BeatClockScope.maybeOf(context);
     final ambientOn =
-        !Platform.environment.containsKey('FLUTTER_TEST') &&
+        !isFlutterTestEnv &&
         widget.liveAmbientEnabled &&
         motion.isFull &&
         beatSource.playing;

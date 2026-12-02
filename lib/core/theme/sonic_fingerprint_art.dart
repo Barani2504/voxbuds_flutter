@@ -1,10 +1,13 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:vox_motion/vox_motion.dart';
 import 'package:voxbuds/core/theme/vox_colors.dart';
 
 /// Procedural layered artwork matching React `Art.tsx` (`Cover` radial light
-/// pools + 5 geometric `Motif` patterns) with a crisp 1px inner ring.
+/// pools + 5 geometric `Motif` patterns) with a crisp 1px inner ring and
+/// optional remote thumbnail overlay via [imageUrl].
 class SonicFingerprintArt extends StatelessWidget {
   /// Creates a [SonicFingerprintArt] cover tile.
   const new({
@@ -15,6 +18,7 @@ class SonicFingerprintArt extends StatelessWidget {
     this.semanticLabel,
     this.paletteOverride,
     this.showShadow = false,
+    this.imageUrl,
   });
 
   /// Stable seed (track ID, album ID, playlist ID, or user ID).
@@ -34,6 +38,9 @@ class SonicFingerprintArt extends StatelessWidget {
 
   /// Adds subtle ambient shadow behind hero-sized covers.
   final bool showShadow;
+
+  /// Optional remote thumbnail (e.g. YouTube `hqdefault.jpg`).
+  final String? imageUrl;
 
   @override
   Widget build(BuildContext context) {
@@ -66,15 +73,22 @@ class SonicFingerprintArt extends StatelessWidget {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                CustomPaint(
+                ImpellerCoverShader(
                   size: Size.square(size),
-                  painter: _LayeredCoverPainter(
-                    motifIndex: motifIndex,
-                    colorA: colors[0],
-                    colorB: colors[1],
-                    colorC: colors[2],
-                  ),
+                  seed: hash,
+                  motifIndex: motifIndex,
+                  colorA: colors[0],
+                  colorB: colors[1],
+                  colorC: colors[2],
                 ),
+                if (!isFlutterTestEnv &&
+                    imageUrl != null &&
+                    imageUrl!.isNotEmpty)
+                  Image.network(
+                    imageUrl!,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                  ),
                 DecoratedBox(
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(radius),
@@ -115,6 +129,121 @@ class SonicFingerprintArt extends StatelessWidget {
   static List<Color> _paletteForSeed(String seedId) {
     return _curatedPalettes[_hash(seedId) % _curatedPalettes.length];
   }
+}
+
+/// Modern Impeller fragment-shader cover glow wrapper that loads
+/// `shaders/cover_glow.frag` via `FutureBuilder<FragmentProgram>` and falls
+/// back cleanly to [_LayeredCoverPainter] `CustomPaint` while loading or in
+/// headless test runners.
+class ImpellerCoverShader extends StatefulWidget {
+  /// Creates an [ImpellerCoverShader].
+  const new({
+    required this.size,
+    required this.seed,
+    required this.motifIndex,
+    required this.colorA,
+    required this.colorB,
+    required this.colorC,
+    super.key,
+  });
+
+  final Size size;
+  final int seed;
+  final int motifIndex;
+  final Color colorA;
+  final Color colorB;
+  final Color colorC;
+
+  @override
+  State<ImpellerCoverShader> createState() => _ImpellerCoverShaderState();
+}
+
+class _ImpellerCoverShaderState extends State<ImpellerCoverShader> {
+  static Future<ui.FragmentProgram>? _programFuture;
+
+  Future<ui.FragmentProgram>? _resolveProgram() {
+    if (isFlutterTestEnv) return null;
+    return _programFuture ??= ui.FragmentProgram.fromAsset(
+      'shaders/cover_glow.frag',
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final fallback = CustomPaint(
+      size: widget.size,
+      painter: _LayeredCoverPainter(
+        motifIndex: widget.motifIndex,
+        colorA: widget.colorA,
+        colorB: widget.colorB,
+        colorC: widget.colorC,
+      ),
+    );
+    final future = _resolveProgram();
+    if (future == null) return fallback;
+
+    return FutureBuilder<ui.FragmentProgram>(
+      future: future,
+      builder: (context, snapshot) {
+        final program = snapshot.data;
+        if (program == null) return fallback;
+        return CustomPaint(
+          size: widget.size,
+          painter: _ShaderCoverPainter(
+            program: program,
+            seed: widget.seed,
+            colorA: widget.colorA,
+            colorB: widget.colorB,
+            colorC: widget.colorC,
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _ShaderCoverPainter extends CustomPainter {
+  const new({
+    required this.program,
+    required this.seed,
+    required this.colorA,
+    required this.colorB,
+    required this.colorC,
+  });
+
+  final ui.FragmentProgram program;
+  final int seed;
+  final Color colorA;
+  final Color colorB;
+  final Color colorC;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final shader = program.fragmentShader()
+      ..setFloat(0, size.width)
+      ..setFloat(1, size.height)
+      ..setFloat(2, (seed % 997).toDouble())
+      ..setFloat(3, colorA.r)
+      ..setFloat(4, colorA.g)
+      ..setFloat(5, colorA.b)
+      ..setFloat(6, colorA.a)
+      ..setFloat(7, colorB.r)
+      ..setFloat(8, colorB.g)
+      ..setFloat(9, colorB.b)
+      ..setFloat(10, colorB.a)
+      ..setFloat(11, colorC.r)
+      ..setFloat(12, colorC.g)
+      ..setFloat(13, colorC.b)
+      ..setFloat(14, colorC.a);
+    canvas.drawRect(Offset.zero & size, Paint()..shader = shader);
+  }
+
+  @override
+  bool shouldRepaint(_ShaderCoverPainter oldDelegate) =>
+      oldDelegate.seed != seed ||
+      oldDelegate.colorA != colorA ||
+      oldDelegate.colorB != colorB ||
+      oldDelegate.colorC != colorC;
 }
 
 class _LayeredCoverPainter extends CustomPainter {

@@ -1,6 +1,6 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,7 +13,7 @@ import 'package:voxbuds/core/theme/vox_type.dart';
 /// Shared `sensors_plus` normalized accelerometer tilt stream wrapped so headless
 /// tests and devices without sensors degrade safely without errors.
 Stream<Offset>? createSafeTiltStream() {
-  if (Platform.environment.containsKey('FLUTTER_TEST')) {
+  if (isFlutterTestEnv) {
     return null;
   }
   try {
@@ -876,9 +876,7 @@ class _VoxEqualizerState extends ConsumerState<VoxEqualizer>
   Widget build(BuildContext context) {
     final motion = ref.watch(motionLevelProvider);
     final animate =
-        widget.playing &&
-        !motion.isStill &&
-        !Platform.environment.containsKey('FLUTTER_TEST');
+        widget.playing && !motion.isStill && !isFlutterTestEnv;
 
     if (animate && !_controller.isAnimating) {
       _controller.repeat();
@@ -971,9 +969,7 @@ class _VoxVisualizerState extends ConsumerState<VoxVisualizer>
   Widget build(BuildContext context) {
     final motion = ref.watch(motionLevelProvider);
     final animate =
-        widget.playing &&
-        !motion.isStill &&
-        !Platform.environment.containsKey('FLUTTER_TEST');
+        widget.playing && !motion.isStill && !isFlutterTestEnv;
     if (animate && !_controller.isAnimating) {
       _controller.repeat();
     } else if (!animate && _controller.isAnimating) {
@@ -1057,13 +1053,13 @@ class _VoxStaggerState extends State<VoxStagger>
   @override
   void initState() {
     super.initState();
-    final inTest = Platform.environment.containsKey('FLUTTER_TEST');
+    const inTest = false;
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 240),
-      value: inTest ? 1.0 : 0.0,
+      value: isFlutterTestEnv || inTest ? 1.0 : 0.0,
     );
-    if (!inTest) {
+    if (!isFlutterTestEnv) {
       final delayMs = math.min(widget.index, 8) * 40;
       if (delayMs == 0) {
         _controller.forward();
@@ -1142,8 +1138,7 @@ class _VoxMeshBackgroundState extends ConsumerState<VoxMeshBackground>
   Widget build(BuildContext context) {
     final colors = context.voxColors;
     final motion = ref.watch(motionLevelProvider);
-    final animate =
-        !motion.isStill && !Platform.environment.containsKey('FLUTTER_TEST');
+    final animate = !motion.isStill && !isFlutterTestEnv;
 
     if (animate && !_controller.isAnimating) {
       _controller.repeat();
@@ -1163,12 +1158,10 @@ class _VoxMeshBackgroundState extends ConsumerState<VoxMeshBackground>
           child: AnimatedBuilder(
             animation: _controller,
             builder: (context, _) {
-              return CustomPaint(
-                painter: _MeshBlobsPainter(
-                  phase: animate ? _controller.value * math.pi * 2 : 0.6,
-                  palette: p,
-                  scrimColor: colors.bg.withValues(alpha: 0.52),
-                ),
+              return ImpellerMeshShader(
+                phase: animate ? _controller.value * math.pi * 2 : 0.6,
+                palette: p,
+                scrimColor: colors.bg.withValues(alpha: 0.52),
               );
             },
           ),
@@ -1177,6 +1170,114 @@ class _VoxMeshBackgroundState extends ConsumerState<VoxMeshBackground>
       ],
     );
   }
+}
+
+/// Impeller AOT fragment-shader mesh background wrapper loading
+/// `shaders/mesh_wash.frag` via `FutureBuilder<FragmentProgram>`, falling back
+/// cleanly to [_MeshBlobsPainter] `CustomPaint` while loading or on headless runners.
+class ImpellerMeshShader extends StatefulWidget {
+  /// Creates an [ImpellerMeshShader].
+  const new({
+    required this.phase,
+    required this.palette,
+    required this.scrimColor,
+    super.key,
+  });
+
+  final double phase;
+  final List<Color> palette;
+  final Color scrimColor;
+
+  @override
+  State<ImpellerMeshShader> createState() => _ImpellerMeshShaderState();
+}
+
+class _ImpellerMeshShaderState extends State<ImpellerMeshShader> {
+  static Future<ui.FragmentProgram>? _programFuture;
+
+  Future<ui.FragmentProgram>? _resolveProgram() {
+    if (isFlutterTestEnv) return null;
+    return _programFuture ??= ui.FragmentProgram.fromAsset(
+      'shaders/mesh_wash.frag',
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final fallback = CustomPaint(
+      painter: _MeshBlobsPainter(
+        phase: widget.phase,
+        palette: widget.palette,
+        scrimColor: widget.scrimColor,
+      ),
+    );
+    final future = _resolveProgram();
+    if (future == null) return fallback;
+
+    return FutureBuilder<ui.FragmentProgram>(
+      future: future,
+      builder: (context, snapshot) {
+        final program = snapshot.data;
+        if (program == null) return fallback;
+        return CustomPaint(
+          painter: _ShaderMeshPainter(
+            program: program,
+            phase: widget.phase,
+            palette: widget.palette,
+            scrimColor: widget.scrimColor,
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _ShaderMeshPainter extends CustomPainter {
+  const new({
+    required this.program,
+    required this.phase,
+    required this.palette,
+    required this.scrimColor,
+  });
+
+  final ui.FragmentProgram program;
+  final double phase;
+  final List<Color> palette;
+  final Color scrimColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p0 = palette[0];
+    final p1 = palette[1];
+    final p2 = palette[2];
+    final shader = program.fragmentShader()
+      ..setFloat(0, size.width)
+      ..setFloat(1, size.height)
+      ..setFloat(2, phase)
+      ..setFloat(3, p0.r)
+      ..setFloat(4, p0.g)
+      ..setFloat(5, p0.b)
+      ..setFloat(6, p0.a)
+      ..setFloat(7, p1.r)
+      ..setFloat(8, p1.g)
+      ..setFloat(9, p1.b)
+      ..setFloat(10, p1.a)
+      ..setFloat(11, p2.r)
+      ..setFloat(12, p2.g)
+      ..setFloat(13, p2.b)
+      ..setFloat(14, p2.a)
+      ..setFloat(15, scrimColor.r)
+      ..setFloat(16, scrimColor.g)
+      ..setFloat(17, scrimColor.b)
+      ..setFloat(18, scrimColor.a);
+    canvas.drawRect(Offset.zero & size, Paint()..shader = shader);
+  }
+
+  @override
+  bool shouldRepaint(_ShaderMeshPainter oldDelegate) =>
+      oldDelegate.phase != phase ||
+      oldDelegate.palette != palette ||
+      oldDelegate.scrimColor != scrimColor;
 }
 
 class _MeshBlobsPainter extends CustomPainter {

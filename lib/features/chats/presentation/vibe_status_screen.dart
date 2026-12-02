@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -57,7 +56,7 @@ class _VibeStatusScreenState extends ConsumerState<VibeStatusScreen>
         }
       });
 
-    if (widget.who != 'me' && !Platform.environment.containsKey('FLUTTER_TEST')) {
+    if (widget.who != 'me' && !isFlutterTestEnv) {
       _storyProgress.forward(from: 0);
     }
   }
@@ -85,7 +84,7 @@ class _VibeStatusScreenState extends ConsumerState<VibeStatusScreen>
       }
       _selectedReaction = null;
     });
-    if (!Platform.environment.containsKey('FLUTTER_TEST')) {
+    if (!isFlutterTestEnv) {
       _storyProgress.forward(from: 0);
     }
   }
@@ -100,7 +99,7 @@ class _VibeStatusScreenState extends ConsumerState<VibeStatusScreen>
       }
       _selectedReaction = null;
     });
-    if (!Platform.environment.containsKey('FLUTTER_TEST')) {
+    if (!isFlutterTestEnv) {
       _storyProgress.forward(from: 0);
     }
   }
@@ -133,7 +132,7 @@ class _VibeStatusScreenState extends ConsumerState<VibeStatusScreen>
     return GestureDetector(
       onLongPressStart: (_) => _storyProgress.stop(),
       onLongPressEnd: (_) {
-        if (!Platform.environment.containsKey('FLUTTER_TEST')) {
+        if (!isFlutterTestEnv) {
           _storyProgress.forward();
         }
       },

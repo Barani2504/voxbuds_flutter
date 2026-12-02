@@ -12,6 +12,7 @@ import 'package:voxbuds/features/player/domain/catalog_models.dart';
 import 'package:voxbuds/features/player/domain/catalog_repository.dart';
 import 'package:voxbuds/features/player/domain/echo_marker.dart';
 import 'package:voxbuds/features/player/domain/music_source.dart';
+import 'package:youtube_player_iframe/youtube_player_iframe.dart' as yt;
 
 /// Cover presentation style in `NowPlaying`.
 enum PlayerArtStyle {
@@ -22,9 +23,9 @@ enum PlayerArtStyle {
   vinyl,
 }
 
-/// Catalog data source provider (swappable with remote repository).
+/// Catalog data source provider (YouTube-backed global + Indian music catalog).
 final catalogRepositoryProvider = Provider<CatalogRepository>(
-  (ref) => const MockCatalogRepository(),
+  (ref) => const YoutubeCatalogRepository(),
 );
 
 /// Cached `compute()` isolate dominant backdrop color extractor.
@@ -32,12 +33,20 @@ final dominantColorCacheProvider = Provider<DominantColorCache>(
   (ref) => DominantColorCache(),
 );
 
-/// Audio playback engine provider (`just_audio` + `audio_service`).
+/// Audio playback engine provider (`youtube_player_iframe` + `audio_service`).
 final musicSourceProvider = Provider<MusicSource>((ref) {
   final catalog = ref.watch(catalogRepositoryProvider);
-  final source = JustAudioMusicSource(catalog: catalog);
+  final source = YoutubeMusicSource(catalog: catalog);
   ref.onDispose(source.dispose);
   return source;
+});
+
+/// Exposes the root `YoutubePlayerController` when mounted outside headless tests.
+final youtubePlayerControllerProvider = Provider<yt.YoutubePlayerController?>((
+  ref,
+) {
+  final source = ref.watch(musicSourceProvider);
+  return source is YoutubeMusicSource ? source.iframeController : null;
 });
 
 /// Reactive playback, queue, and Echo state backing Player, Search, Library, and Orb.
@@ -234,11 +243,22 @@ class PlayerController extends Notifier<PlayerState> {
   StreamSubscription<MusicPlaybackSnapshot>? _sub;
   final Map<String, DateTime> _lastEchoTriggeredAt = <String, DateTime>{};
   int _lastPositionSec = 75;
+  String? _lastSyncedWidgetSongId;
+  bool? _lastSyncedWidgetPlaying;
 
   @override
   PlayerState build() {
     final catalog = ref.read(catalogRepositoryProvider);
     final source = ref.read(musicSourceProvider);
+    if (source is YoutubeMusicSource) {
+      source
+        ..onRemoteSkipNext = () {
+          unawaited(next());
+        }
+        ..onRemoteSkipPrevious = () {
+          unawaited(prev());
+        };
+    }
 
     final initialPlaylist = catalog.playlistById('p1');
     final initialSong = catalog.songById('s1');
@@ -330,6 +350,7 @@ class PlayerController extends Notifier<PlayerState> {
       echoBurstCount: burstCount,
     );
     _syncBeatSource();
+    _syncHomeWidgetIfNeeded();
   }
 
   void _syncBeatSource() {
@@ -341,6 +362,15 @@ class PlayerController extends Notifier<PlayerState> {
           playing: state.playing,
           seed: seed,
         );
+  }
+
+  void _syncHomeWidgetIfNeeded() {
+    if (_lastSyncedWidgetSongId == state.currentSong.id &&
+        _lastSyncedWidgetPlaying == state.playing) {
+      return;
+    }
+    _lastSyncedWidgetSongId = state.currentSong.id;
+    _lastSyncedWidgetPlaying = state.playing;
     final artist = ref
         .read(catalogRepositoryProvider)
         .artistById(state.currentSong.artistId);
@@ -362,6 +392,7 @@ class PlayerController extends Notifier<PlayerState> {
     final nextPlaying = !state.playing;
     state = state.copyWith(playing: nextPlaying);
     _syncBeatSource();
+    _syncHomeWidgetIfNeeded();
     if (nextPlaying) {
       await source.play();
     } else {
@@ -400,6 +431,7 @@ class PlayerController extends Notifier<PlayerState> {
       clearEchoPreview: true,
     );
     _syncBeatSource();
+    _syncHomeWidgetIfNeeded();
     await ref.read(musicSourceProvider).loadTrack(song);
   }
 
