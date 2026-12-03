@@ -164,6 +164,7 @@ class Song {
     required this.quality,
     required this.bpm,
     this.youtubeVideoId = '',
+    this.streamUrl = '',
     this.thumbnailUrl,
     this.audioAssetPath = '',
     this.license = 'YouTube Stream',
@@ -194,8 +195,11 @@ class Song {
   /// Tempo in beats per minute for `BeatClock` & kinetic lyrics.
   final int bpm;
 
-  /// YouTube 11-character video identifier streamed via `youtube_player_iframe`.
+  /// YouTube 11-character video identifier streamed via InnerTube / IFrame.
   final String youtubeVideoId;
+
+  /// Direct audio stream URL (e.g. Audius or Jamendo MP3 stream).
+  final String streamUrl;
 
   /// Optional explicit thumbnail URL (falls back to YouTube `hqdefault`).
   final String? thumbnailUrl;

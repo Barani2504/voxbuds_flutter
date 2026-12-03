@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -397,12 +398,32 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
     );
     final easeBack = state.scrubbing && !motion.isStill;
     final meshPalette = album.crewColors.map((c) => c.color).toList();
+    final coverUrl =
+        ref.watch(currentTrackArtworkProvider).value ??
+        song.effectiveThumbnailUrl;
 
     return Scaffold(
       backgroundColor: colors.bg,
-      body: VoxMeshBackground(
-        palette: meshPalette,
-        child: SafeArea(
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (!isFlutterTestEnv && coverUrl.isNotEmpty)
+            Positioned.fill(
+              child: Opacity(
+                opacity: colors.brightness == Brightness.dark ? 0.24 : 0.16,
+                child: ImageFiltered(
+                  imageFilter: ui.ImageFilter.blur(sigmaX: 32, sigmaY: 32),
+                  child: Image.network(
+                    coverUrl,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                  ),
+                ),
+              ),
+            ),
+          VoxMeshBackground(
+            palette: meshPalette,
+            child: SafeArea(
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(20, 6, 20, 24),
             child: Center(
@@ -483,13 +504,14 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                               if (state.artStyle == PlayerArtStyle.vinyl)
                                 _VinylDisc(
                                   album: album,
+                                  imageUrl: coverUrl,
                                   playing: state.playing && !motion.isStill,
                                   ringColor: colors.line,
                                 )
                               else
                                 SonicFingerprintArt(
                                   seedId: album.id,
-                                  imageUrl: song.effectiveThumbnailUrl,
+                                  imageUrl: coverUrl,
                                   size: artSize,
                                   radius: 28,
                                   showShadow: true,
@@ -1068,6 +1090,8 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
             ),
           ),
         ),
+          ),
+        ],
       ),
     );
   }
@@ -1078,11 +1102,13 @@ class _VinylDisc extends StatefulWidget {
     required this.album,
     required this.playing,
     required this.ringColor,
+    this.imageUrl,
   });
 
   final Album album;
   final bool playing;
   final Color ringColor;
+  final String? imageUrl;
 
   @override
   State<_VinylDisc> createState() => _VinylDiscState();
@@ -1144,6 +1170,7 @@ class _VinylDiscState extends State<_VinylDisc>
             child: Center(
               child: SonicFingerprintArt(
                 seedId: widget.album.id,
+                imageUrl: widget.imageUrl,
                 size: 112,
                 radius: 99,
               ),

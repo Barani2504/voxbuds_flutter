@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:vox_motion/vox_motion.dart';
 import 'package:voxbuds/core/theme/crew_identity.dart';
+import 'package:voxbuds/features/player/data/open_music_catalog_service.dart';
 import 'package:voxbuds/features/player/data/vibetube_innertube_service.dart';
 import 'package:voxbuds/features/player/domain/catalog_models.dart';
 import 'package:voxbuds/features/player/domain/catalog_repository.dart';
@@ -150,13 +151,30 @@ class YoutubeCatalogRepository implements CatalogRepository {
     }
 
     try {
-      // Primary: VibeTube direct YouTube InnerTube search (Android & iOS, zero API key).
-      if (!kIsWeb) {
-        final innerTubeTracks = await VibeTubeInnerTubeService.instance
-            .searchMusic(trimmed);
-        if (innerTubeTracks.isNotEmpty) {
-          return _registerVibeTubeTracks(innerTubeTracks, genreHint: trimmed);
-        }
+      final open = OpenMusicCatalogService.instance;
+      final results = await Future.wait<List<Song>>([
+        if (!kIsWeb)
+          VibeTubeInnerTubeService.instance
+              .searchMusic(trimmed)
+              .then(
+                (tracks) => _registerVibeTubeTracks(tracks, genreHint: trimmed),
+              )
+              .catchError((_) => const <Song>[])
+        else
+          Future<List<Song>>.syncValue(const <Song>[]),
+        open
+            .searchAudius(trimmed)
+            .then((tracks) => _registerOpenMusicTracks(tracks, genreHint: trimmed))
+            .catchError((_) => const <Song>[]),
+        open
+            .searchJamendo(trimmed)
+            .then((tracks) => _registerOpenMusicTracks(tracks, genreHint: trimmed))
+            .catchError((_) => const <Song>[]),
+      ]);
+
+      final merged = _interleaveUniqueSongs(results, maxCount: 48);
+      if (merged.isNotEmpty) {
+        return merged;
       }
 
       // Secondary: YouTube Data API v3 (when key defined) or CORS Web wrapper.
@@ -185,25 +203,44 @@ class YoutubeCatalogRepository implements CatalogRepository {
 
     final future = () async {
       try {
-        if (!kIsWeb) {
-          final tracks = await VibeTubeInnerTubeService.instance
-              .getDiscoverMusicFeed(region: region);
-          if (tracks.isNotEmpty) {
-            final mapped = _registerVibeTubeTracks(
-              tracks,
-              genreHint: 'VibeTube Global',
-            );
-            _discoverCache = mapped;
-            return mapped;
-          }
-        } else {
-          final webTracks = await searchYouTube(
-            'Bollywood T-Series global hits',
-          );
-          if (webTracks.isNotEmpty) {
-            _discoverCache = webTracks;
-            return webTracks;
-          }
+        final open = OpenMusicCatalogService.instance;
+        final lists = await Future.wait<List<Song>>([
+          if (!kIsWeb)
+            VibeTubeInnerTubeService.instance
+                .getDiscoverMusicFeed(region: region)
+                .then(
+                  (tracks) => _registerVibeTubeTracks(
+                    tracks,
+                    genreHint: 'VibeTube Global',
+                  ),
+                )
+                .catchError((_) => const <Song>[])
+          else
+            Future<List<Song>>.syncValue(const <Song>[]),
+          open
+              .fetchAudiusTrending()
+              .then(
+                (tracks) => _registerOpenMusicTracks(
+                  tracks,
+                  genreHint: 'Audius Trending',
+                ),
+              )
+              .catchError((_) => const <Song>[]),
+          open
+              .fetchJamendoTrending()
+              .then(
+                (tracks) => _registerOpenMusicTracks(
+                  tracks,
+                  genreHint: 'Jamendo',
+                ),
+              )
+              .catchError((_) => const <Song>[]),
+        ]);
+
+        final merged = _interleaveUniqueSongs(lists, maxCount: 72);
+        if (merged.isNotEmpty) {
+          _discoverCache = merged;
+          return merged;
         }
       } on Object {
         // Return static seeded tracks cleanly if offline.
@@ -215,6 +252,95 @@ class YoutubeCatalogRepository implements CatalogRepository {
 
     _discoverInFlight = future;
     return await future;
+  }
+
+  List<Song> _interleaveUniqueSongs(
+    List<List<Song>> sources, {
+    int maxCount = 64,
+  }) {
+    final active = [
+      for (final list in sources)
+        if (list.isNotEmpty) list,
+    ];
+    final seenIds = <String>{};
+    final out = <Song>[];
+    var idx = 0;
+    var progressed = true;
+    while (progressed && out.length < maxCount) {
+      progressed = false;
+      for (final list in active) {
+        if (idx < list.length) {
+          final song = list[idx];
+          if (seenIds.add(song.id)) {
+            out.add(song);
+            progressed = true;
+          }
+        }
+      }
+      idx++;
+    }
+    return out;
+  }
+
+  List<Song> _registerOpenMusicTracks(
+    List<OpenMusicTrack> tracks, {
+    required String genreHint,
+  }) {
+    final resolvedSongs = <Song>[];
+    final resolvedArtists = <Artist>[];
+    final resolvedAlbums = <Album>[];
+
+    for (var i = 0; i < tracks.length; i++) {
+      final t = tracks[i];
+      if (t.id.isEmpty || t.streamUrl.isEmpty) continue;
+      final crew = CrewIdentity.forUserId('${t.source}_${t.artistName}');
+      final artistId = '${t.source.toLowerCase()}_a_${t.artistName.hashCode.abs()}';
+      final albumId = '${t.source.toLowerCase()}_al_${t.id.hashCode.abs()}';
+
+      resolvedArtists.add(
+        Artist(
+          id: artistId,
+          name: t.artistName,
+          genre: t.genre.isNotEmpty ? t.genre : genreHint,
+          listeners: t.plays > 0 ? t.plays : 420000,
+          crew: crew,
+          bio: '${t.source} artist (${t.artistName}).',
+        ),
+      );
+      resolvedAlbums.add(
+        Album(
+          id: albumId,
+          title: t.albumTitle.isNotEmpty ? t.albumTitle : t.artistName,
+          artistId: artistId,
+          year: 2026,
+          type: t.albumTitle.isNotEmpty ? ReleaseType.album : ReleaseType.single,
+          crewColors: [crew, CrewIdentity.orchid, CrewIdentity.sky],
+          shapeIndex: i % 5,
+        ),
+      );
+      resolvedSongs.add(
+        Song(
+          id: t.id,
+          title: t.title,
+          artistId: artistId,
+          albumId: albumId,
+          durationSeconds: t.durationSeconds > 0 ? t.durationSeconds : 180,
+          plays: t.plays > 0 ? t.plays : 540000,
+          quality: AudioQualityTier.high,
+          bpm: 96 + (t.id.hashCode.abs() % 42),
+          streamUrl: t.streamUrl,
+          thumbnailUrl: t.artworkUrl.isNotEmpty ? t.artworkUrl : null,
+          license: '${t.source} Stream',
+        ),
+      );
+    }
+
+    registerDynamicTracks(
+      songs: resolvedSongs,
+      artists: resolvedArtists,
+      albums: resolvedAlbums,
+    );
+    return resolvedSongs;
   }
 
   @override

@@ -115,6 +115,9 @@ class _VoxOrbState extends ConsumerState<VoxOrb>
     final dropBus = ref.watch(dropBusProvider);
     final clock = BeatClockScope.maybeOf(context);
     final album = catalog.albumById(playerState.currentSong.albumId);
+    final orbImageUrl =
+        ref.watch(currentTrackArtworkProvider).value ??
+        playerState.currentSong.effectiveThumbnailUrl;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -272,6 +275,7 @@ class _VoxOrbState extends ConsumerState<VoxOrb>
                     key: dropBus.orbKey,
                     child: _OrbCircleBody(
                       seedId: album.id,
+                      imageUrl: orbImageUrl,
                       progress: playerState.progress,
                       playing: playerState.playing,
                       clock: clock,
@@ -293,9 +297,11 @@ class _OrbCircleBody extends StatelessWidget {
     required this.progress,
     required this.playing,
     required this.clock,
+    this.imageUrl,
   });
 
   final String seedId;
+  final String? imageUrl;
   final double progress;
   final bool playing;
   final BeatClock? clock;
@@ -341,7 +347,12 @@ class _OrbCircleBody extends StatelessWidget {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      SonicFingerprintArt(seedId: seedId, size: 50, radius: 99),
+                      SonicFingerprintArt(
+                        seedId: seedId,
+                        imageUrl: imageUrl,
+                        size: 50,
+                        radius: 99,
+                      ),
                       ColoredBox(
                         color: Colors.black.withValues(alpha: 0.30),
                         child: Icon(

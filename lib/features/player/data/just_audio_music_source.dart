@@ -27,9 +27,7 @@ class YoutubeMusicSource implements MusicSource {
   }) {
     if (enablePlatformAudio && !isFlutterTestEnv) {
       _initIframeController();
-      if (!kIsWeb) {
-        _initDirectAudioPlayer();
-      }
+      _initDirectAudioPlayer();
     }
   }
 
@@ -264,8 +262,41 @@ class YoutubeMusicSource implements MusicSource {
       }
     }
 
-    final videoId = song.youtubeVideoId;
     final directPlayer = _audioPlayer;
+    if (!isFlutterTestEnv &&
+        directPlayer != null &&
+        song.streamUrl.isNotEmpty) {
+      _isLoadingDirect = true;
+      _usingDirectAudio = true;
+      try {
+        _syncClock(false);
+        unawaited(_iframeController?.pauseVideo());
+        await directPlayer.setUrl(song.streamUrl, initialPosition: clampedPos);
+        if (loadGen != _loadGeneration) return const Ok(null);
+        if (autoPlay) {
+          unawaited(directPlayer.play());
+        } else {
+          await directPlayer.pause();
+        }
+        return const Ok(null);
+      } on Object catch (error) {
+        if (loadGen == _loadGeneration && song.youtubeVideoId.isEmpty) {
+          _usingDirectAudio = false;
+          _emit(_snapshot.copyWith(playing: false));
+          return Err(
+            UnexpectedVoxError(
+              'Could not play stream for "${song.title}": $error',
+            ),
+          );
+        }
+      } finally {
+        if (loadGen == _loadGeneration) {
+          _isLoadingDirect = false;
+        }
+      }
+    }
+
+    final videoId = song.youtubeVideoId;
     if (!isFlutterTestEnv &&
         !kIsWeb &&
         directPlayer != null &&

@@ -11,6 +11,7 @@ import 'package:voxbuds/core/theme/crew_identity.dart';
 import 'package:voxbuds/features/library/presentation/playlist_screen.dart';
 import 'package:voxbuds/features/player/data/dominant_color_extractor.dart';
 import 'package:voxbuds/features/player/data/mock_catalog_repository.dart';
+import 'package:voxbuds/features/player/data/open_music_catalog_service.dart';
 import 'package:voxbuds/features/player/data/vibetube_innertube_service.dart';
 import 'package:voxbuds/features/player/domain/catalog_models.dart';
 import 'package:voxbuds/features/player/domain/echo_marker.dart';
@@ -170,6 +171,84 @@ void main() {
     expect(audio, isNotNull);
     expect(audio!.url, 'https://example.googlevideo.com/audio140');
     expect(audio.duration.inSeconds, 262);
+  });
+
+  test('OpenMusicCatalogService parses Audius, Jamendo, and cover artwork', () async {
+    final mockClient = MockClient((request) async {
+      if (request.url.host == 'api.audius.co') {
+        return http.Response(
+          jsonEncode({
+            'data': [
+              {
+                'id': 'mRqz49r',
+                'title': 'Drunken Banana',
+                'duration': 298,
+                'play_count': 4200,
+                'genre': 'Electronic',
+                'user': {'name': 'Fer Bronckers'},
+                'artwork': {
+                  '480x480': 'https://cdn.audius.co/art480.jpg',
+                },
+              },
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      if (request.url.host == 'api.jamendo.com') {
+        return http.Response(
+          jsonEncode({
+            'results': [
+              {
+                'id': '9981',
+                'name': 'Monsoon Echo',
+                'artist_name': 'Indus Collective',
+                'album_name': 'Monsoon Sessions',
+                'duration': 215,
+                'audio': 'https://mp3d.jamendo.com/track9981.mp3',
+                'album_image': 'https://usercontent.jamendo.com/art9981.jpg',
+              },
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      return http.Response(
+        jsonEncode({
+          'results': [
+            {
+              'artworkUrl100': 'https://is1-ssl.mzstatic.com/cover/100x100bb.jpg',
+            },
+          ],
+        }),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+
+    final service = OpenMusicCatalogService(
+      client: mockClient,
+      jamendoClientId: 'test_client_id',
+    );
+    final audius = await service.fetchAudiusTrending();
+    expect(audius, hasLength(1));
+    expect(audius.first.id, 'aud_mRqz49r');
+    expect(audius.first.artworkUrl, 'https://cdn.audius.co/art480.jpg');
+    expect(audius.first.streamUrl, contains('api.audius.co/v1/tracks/mRqz49r/stream'));
+
+    final jamendo = await service.searchJamendo('Monsoon');
+    expect(jamendo, hasLength(1));
+    expect(jamendo.first.id, 'jam_9981');
+    expect(jamendo.first.albumTitle, 'Monsoon Sessions');
+    expect(jamendo.first.streamUrl, 'https://mp3d.jamendo.com/track9981.mp3');
+
+    final cover = await service.resolveRelatedArtwork(
+      title: 'Tum Hi Ho',
+      artist: 'Arijit Singh',
+    );
+    expect(cover, 'https://is1-ssl.mzstatic.com/cover/600x600bb.jpg');
   });
 
   test(

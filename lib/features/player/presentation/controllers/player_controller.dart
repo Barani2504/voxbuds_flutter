@@ -9,6 +9,7 @@ import 'package:voxbuds/features/home/data/vox_home_widget_bridge.dart';
 import 'package:voxbuds/features/player/data/dominant_color_extractor.dart';
 import 'package:voxbuds/features/player/data/just_audio_music_source.dart';
 import 'package:voxbuds/features/player/data/mock_catalog_repository.dart';
+import 'package:voxbuds/features/player/data/open_music_catalog_service.dart';
 import 'package:voxbuds/features/player/domain/catalog_models.dart';
 import 'package:voxbuds/features/player/domain/catalog_repository.dart';
 import 'package:voxbuds/features/player/domain/echo_marker.dart';
@@ -29,10 +30,32 @@ final catalogRepositoryProvider = Provider<CatalogRepository>(
   (ref) => const YoutubeCatalogRepository(),
 );
 
-/// Live VibeTube global & Indian music feed loaded via InnerTube.
+/// Live VibeTube + Audius + Jamendo music feed.
 final liveCatalogProvider = FutureProvider<List<Song>>(
   (ref) => ref.watch(catalogRepositoryProvider).fetchGlobalMusicCatalog(),
 );
+
+/// Resolves high-resolution music-related artwork for the currently playing track.
+final FutureProvider<String> currentTrackArtworkProvider =
+    FutureProvider<String>((ref) async {
+      final song = ref.watch(
+        playerControllerProvider.select((s) => s.currentSong),
+      );
+      final artist = ref.read(catalogRepositoryProvider).artistById(song.artistId);
+      final fallbackUrl = song.effectiveThumbnailUrl;
+      if (isFlutterTestEnv || song.title.isEmpty) return fallbackUrl;
+
+      final isAlreadyAlbumArt =
+          fallbackUrl.isNotEmpty && !fallbackUrl.contains('i.ytimg.com');
+      if (isAlreadyAlbumArt) return fallbackUrl;
+
+      final enriched = await OpenMusicCatalogService.instance
+          .resolveRelatedArtwork(title: song.title, artist: artist.name);
+      if (enriched != null && enriched.isNotEmpty) {
+        return enriched;
+      }
+      return fallbackUrl;
+    });
 
 /// Cached `compute()` isolate dominant backdrop color extractor.
 final dominantColorCacheProvider = Provider<DominantColorCache>(

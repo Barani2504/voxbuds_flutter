@@ -683,6 +683,9 @@ class _SearchMiniPlayer extends ConsumerWidget {
     final controller = ref.read(playerControllerProvider.notifier);
     final song = playerState.currentSong;
     final artist = catalog.artistById(song.artistId);
+    final coverUrl =
+        ref.watch(currentTrackArtworkProvider).value ??
+        song.effectiveThumbnailUrl;
 
     return Positioned(
       left: 14,
@@ -700,7 +703,7 @@ class _SearchMiniPlayer extends ConsumerWidget {
               children: [
                 SonicFingerprintArt(
                   seedId: song.albumId,
-                  imageUrl: song.effectiveThumbnailUrl,
+                  imageUrl: coverUrl,
                   size: 44,
                   radius: 10,
                 ),

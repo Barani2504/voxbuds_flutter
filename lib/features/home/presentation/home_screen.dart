@@ -243,6 +243,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     final currentSong = playerState.currentSong;
     final currentArtist = catalog.artistById(currentSong.artistId);
     final currentAlbum = catalog.albumById(currentSong.albumId);
+    final heroCoverUrl =
+        ref.watch(currentTrackArtworkProvider).value ??
+        currentSong.effectiveThumbnailUrl;
     final arcPoints =
         sessionArcPresets[_selectedArc] ?? sessionArcPresets.values.first;
     final moodAccent = moodRampColor(motion.mood);
@@ -461,7 +464,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                             children: [
                               SonicFingerprintArt(
                                 seedId: currentAlbum.id,
-                                imageUrl: currentSong.effectiveThumbnailUrl,
+                                imageUrl: heroCoverUrl,
                                 size: 80,
                                 radius: 16,
                               ),
