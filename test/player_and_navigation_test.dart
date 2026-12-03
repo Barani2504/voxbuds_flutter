@@ -7,6 +7,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:voxbuds/app.dart';
+import 'package:voxbuds/core/backend/supabase_backend_service.dart';
+import 'package:voxbuds/core/config/vox_env.dart';
 import 'package:voxbuds/core/theme/crew_identity.dart';
 import 'package:voxbuds/features/explore/presentation/artist_screen.dart';
 import 'package:voxbuds/features/library/presentation/create_playlist_screen.dart';
@@ -420,5 +422,32 @@ void main() {
     expect(find.text('Next in queue'), findsOneWidget);
     expect(find.byTooltip('Lyrics'), findsOneWidget);
     expect(find.byTooltip('Queue'), findsOneWidget);
+  });
+
+  test('VoxEnv resolves Supabase URL, parses .env lines, and gates readiness cleanly', () {
+    expect(
+      VoxEnv.supabaseUrl,
+      'https://mjmfgmqljfgqwcmrrfvs.supabase.co',
+    );
+    expect(VoxEnv.isSupabaseConfigured, isFalse);
+    expect(SupabaseBackendService.instance.isReady, isFalse);
+
+    final parsed = VoxEnv.parseDotEnvString('''
+# comment
+SUPABASE_URL=https://mjmfgmqljfgqwcmrrfvs.supabase.co
+SUPABASE_ANON_KEY="sb_publishable_demo_key"
+JAMENDO_CLIENT_ID='demo_jam'
+''');
+    expect(parsed['SUPABASE_URL'], 'https://mjmfgmqljfgqwcmrrfvs.supabase.co');
+    expect(parsed['SUPABASE_ANON_KEY'], 'sb_publishable_demo_key');
+    expect(parsed['JAMENDO_CLIENT_ID'], 'demo_jam');
+
+    VoxEnv.setTestOverrides({
+      'SUPABASE_URL': 'https://mjmfgmqljfgqwcmrrfvs.supabase.co',
+      'SUPABASE_ANON_KEY': 'sb_publishable_demo_key',
+    });
+    addTearDown(VoxEnv.clearTestOverrides);
+    expect(VoxEnv.isSupabaseConfigured, isTrue);
+    expect(VoxEnv.supabaseAnonKey, 'sb_publishable_demo_key');
   });
 }

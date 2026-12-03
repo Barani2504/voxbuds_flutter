@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:vox_motion/vox_motion.dart';
+import 'package:voxbuds/core/backend/supabase_backend_service.dart';
 import 'package:voxbuds/core/error/vox_error.dart';
 import 'package:voxbuds/core/theme/crew_identity.dart';
 import 'package:voxbuds/features/home/data/vox_home_widget_bridge.dart';
@@ -726,6 +727,7 @@ class PlayerController extends Notifier<PlayerState> {
       echoBurstCount: state.echoBurstCount + 1,
       notice: 'Pinned Echo at ${formatTrackSeconds(atSeconds)}',
     );
+    unawaited(ref.read(supabaseBackendProvider).syncEcho(marker));
   }
 
   /// Dismisses active Echo preview overlay.

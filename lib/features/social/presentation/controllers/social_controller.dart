@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:vox_motion/vox_motion.dart';
+import 'package:voxbuds/core/backend/supabase_backend_service.dart';
 import 'package:voxbuds/core/theme/crew_identity.dart';
 import 'package:voxbuds/features/home/presentation/controllers/daily_drop_controller.dart';
 import 'package:voxbuds/features/player/domain/catalog_models.dart';
@@ -77,9 +78,23 @@ class UserProfileController extends Notifier<UserProfileState> {
     );
   }
 
+  void _syncProfile() {
+    unawaited(
+      ref.read(supabaseBackendProvider).syncProfile(
+        id: 'me',
+        displayName: state.displayName,
+        username: state.username,
+        bio: state.bio,
+        crewId: state.crew.name,
+        inviteCode: state.inviteCode,
+      ),
+    );
+  }
+
   /// Changes the user's flat crew identity color.
   void setCrew(CrewIdentity crew) {
     state = state.copyWith(crew: crew);
+    _syncProfile();
   }
 
   /// Updates user bio text.
@@ -90,6 +105,7 @@ class UserProfileController extends Notifier<UserProfileState> {
           : state.displayName,
       bio: bio?.trim() ?? state.bio,
     );
+    _syncProfile();
   }
 
   /// Rotates the user's 8-char unambiguous invite code.
@@ -101,6 +117,7 @@ class UserProfileController extends Notifier<UserProfileState> {
         rotation: _codeRotation,
       ),
     );
+    _syncProfile();
   }
 
   /// Marks onboarding complete with optional invite partner compatibility.
@@ -393,6 +410,11 @@ class ChatsController extends Notifier<ChatsState> {
     scheduleTick(EchoTickState.sent, 350);
     scheduleTick(EchoTickState.delivered, 750);
     scheduleTick(EchoTickState.read, 1200);
+    unawaited(
+      ref
+          .read(supabaseBackendProvider)
+          .syncChatMessage(threadId: chatId, message: message),
+    );
     return id;
   }
 

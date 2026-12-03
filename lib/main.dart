@@ -2,6 +2,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:voxbuds/app.dart';
+import 'package:voxbuds/core/backend/supabase_backend_service.dart';
+import 'package:voxbuds/core/config/vox_env.dart';
 import 'package:voxbuds/core/flavors/app_flavor.dart';
 
 /// Launches VoxBuds bound to a specific [AppFlavor].
@@ -21,4 +23,9 @@ AppFlavor _resolveFlavor() => switch (appFlavor) {
   _ => AppFlavor.dev,
 };
 
-void main() => bootstrapVoxBuds(_resolveFlavor());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await VoxEnv.load();
+  await SupabaseBackendService.instance.initializeIfConfigured();
+  bootstrapVoxBuds(_resolveFlavor());
+}

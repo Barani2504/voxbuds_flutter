@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:voxbuds/core/config/vox_env.dart';
 
 /// Track metadata fetched from open music APIs (Audius & Jamendo) with
 /// direct stream URLs and square cover artwork.
@@ -60,8 +61,7 @@ class OpenMusicCatalogService {
   /// Creates an [OpenMusicCatalogService].
   new({http.Client? client, String? jamendoClientId})
     : _http = client ?? http.Client(),
-      _jamendoClientId =
-          jamendoClientId ?? const String.fromEnvironment('JAMENDO_CLIENT_ID');
+      _explicitJamendoClientId = jamendoClientId;
 
   /// Shared singleton used across catalog & Now Playing artwork lookup.
   static final OpenMusicCatalogService instance = OpenMusicCatalogService();
@@ -71,7 +71,9 @@ class OpenMusicCatalogService {
   static const String _jamendoBase = 'https://api.jamendo.com/v3.0';
 
   final http.Client _http;
-  final String _jamendoClientId;
+  final String? _explicitJamendoClientId;
+  String get _jamendoClientId =>
+      _explicitJamendoClientId ?? VoxEnv.jamendoClientId;
   final Map<String, String> _artworkCache = <String, String>{};
 
   /// Fetches trending tracks from Audius (`api.audius.co/v1/tracks/trending`).

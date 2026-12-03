@@ -3,7 +3,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:voxbuds/core/backend/supabase_backend_service.dart';
 import 'package:voxbuds/features/player/domain/catalog_models.dart';
+import 'package:voxbuds/features/player/presentation/controllers/player_controller.dart';
 import 'package:voxbuds/features/social/data/mock_social_repository.dart';
 import 'package:voxbuds/features/social/domain/social_models.dart';
 
@@ -170,16 +172,28 @@ class DailyDropController extends Notifier<DailyDropState> {
   void postDrop(Song song, {String? note}) {
     _countdownTimer?.cancel();
     _countdownTimer = null;
+    final cleanNote = note?.trim().isEmpty ?? true ? null : note!.trim();
     final updatedWeek = [...state.weeklySongIds.skip(1), song.id];
     state = state.copyWith(
       windowActive: false,
       secondsRemaining: 0,
       postedSong: song,
-      postedNote: note?.trim().isEmpty ?? true ? null : note!.trim(),
+      postedNote: cleanNote,
       streakDays: state.hasPostedToday
           ? state.streakDays
           : state.streakDays + 1,
       weeklySongIds: updatedWeek,
+    );
+    final artistName = ref
+        .read(catalogRepositoryProvider)
+        .artistById(song.artistId)
+        .name;
+    unawaited(
+      ref.read(supabaseBackendProvider).syncDailyDrop(
+        song: song,
+        artistName: artistName,
+        note: cleanNote,
+      ),
     );
   }
 

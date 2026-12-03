@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:voxbuds/core/backend/supabase_backend_service.dart';
 import 'package:voxbuds/core/theme/crew_identity.dart';
 import 'package:voxbuds/features/player/domain/catalog_models.dart';
 import 'package:voxbuds/features/player/presentation/controllers/player_controller.dart';
@@ -159,22 +162,32 @@ class LibraryController extends Notifier<LibraryState> {
 
   /// Adds [songId] to [playlistId] if not already present.
   void addSongToPlaylist(String playlistId, String songId) {
+    Playlist? synced;
     final updated = state.playlists.map((p) {
       if (p.id != playlistId || p.songIds.contains(songId)) return p;
-      return p.copyWith(songIds: [...p.songIds, songId]);
+      synced = p.copyWith(songIds: [...p.songIds, songId]);
+      return synced!;
     }).toList();
     state = state.copyWith(playlists: updated);
+    if (synced != null) {
+      unawaited(ref.read(supabaseBackendProvider).syncPlaylist(synced!));
+    }
   }
 
   /// Removes a set of [songIds] from [playlistId].
   void removeSongsFromPlaylist(String playlistId, Set<String> songIds) {
+    Playlist? synced;
     final updated = state.playlists.map((p) {
       if (p.id != playlistId) return p;
-      return p.copyWith(
+      synced = p.copyWith(
         songIds: p.songIds.where((id) => !songIds.contains(id)).toList(),
       );
+      return synced!;
     }).toList();
     state = state.copyWith(playlists: updated);
+    if (synced != null) {
+      unawaited(ref.read(supabaseBackendProvider).syncPlaylist(synced!));
+    }
   }
 
   /// Adds a newly created playlist to Library and returns it.
@@ -200,6 +213,7 @@ class LibraryController extends Notifier<LibraryState> {
       updatedLabel: 'just now',
     );
     state = state.copyWith(playlists: [created, ...state.playlists]);
+    unawaited(ref.read(supabaseBackendProvider).syncPlaylist(created));
     return created;
   }
 
