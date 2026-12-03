@@ -192,6 +192,11 @@ class _VoxRoomScreenState extends ConsumerState<VoxRoomScreen> {
                         _PassTheAuxStage(
                           session: session,
                           songId: song.albumId,
+                          songShapeIndex: album.shapeIndex,
+                          songPalette: album.crewColors
+                              .map((c) => c.color)
+                              .toList(),
+                          songImageUrl: song.effectiveThumbnailUrl,
                           songTitle: song.title,
                           artistName: artist.name,
                           remainingSeconds: remainingTurnSec,
@@ -300,22 +305,21 @@ class _VoxRoomScreenState extends ConsumerState<VoxRoomScreen> {
                                       padding: const EdgeInsets.only(right: 8),
                                       child: PressSquish(
                                         onTap: () => _sendReaction(emoji),
-                                        child: Container(
-                                          width: 44,
-                                          height: 44,
-                                          decoration: BoxDecoration(
-                                            color: colors.surface,
-                                            shape: BoxShape.circle,
-                                            border: Border.all(
-                                              color: colors.line,
+                                        child: Semantics(
+                                          label: emoji,
+                                          button: true,
+                                          child: Container(
+                                            width: 44,
+                                            height: 44,
+                                            decoration: BoxDecoration(
+                                              color: colors.surface,
+                                              shape: BoxShape.circle,
+                                              border: Border.all(
+                                                color: colors.line,
+                                              ),
                                             ),
-                                          ),
-                                          alignment: Alignment.center,
-                                          child: Text(
-                                            emoji,
-                                            style: const TextStyle(
-                                              fontSize: 18,
-                                            ),
+                                            alignment: Alignment.center,
+                                            child: _buildReactionGlyph(emoji),
                                           ),
                                         ),
                                       ),
@@ -619,6 +623,9 @@ class _PassTheAuxStage extends StatelessWidget {
   const new({
     required this.session,
     required this.songId,
+    required this.songShapeIndex,
+    required this.songPalette,
+    required this.songImageUrl,
     required this.songTitle,
     required this.artistName,
     required this.remainingSeconds,
@@ -633,6 +640,9 @@ class _PassTheAuxStage extends StatelessWidget {
 
   final LiveSessionSnapshot session;
   final String songId;
+  final int songShapeIndex;
+  final List<Color> songPalette;
+  final String songImageUrl;
   final String songTitle;
   final String artistName;
   final int remainingSeconds;
@@ -654,16 +664,16 @@ class _PassTheAuxStage extends StatelessWidget {
 
     return Column(
       children: [
-        // Radial orbital stage matching React VoxRoom
+        // Radial orbital stage matching React VoxRoom (with clearance for bottom participant label)
         SizedBox(
-          height: 250,
+          height: 286,
           child: LayoutBuilder(
             builder: (context, constraints) {
               final center = Offset(
                 constraints.maxWidth / 2,
                 constraints.maxHeight / 2,
               );
-              const radius = 92.0;
+              const radius = 94.0;
               return Stack(
                 fit: StackFit.expand,
                 children: [
@@ -680,6 +690,9 @@ class _PassTheAuxStage extends StatelessWidget {
                   Center(
                     child: SonicFingerprintArt(
                       seedId: songId,
+                      paletteOverride: songPalette,
+                      shapeIndex: songShapeIndex,
+                      imageUrl: songImageUrl,
                       size: 108,
                       radius: 22,
                       showShadow: true,
@@ -759,6 +772,7 @@ class _PassTheAuxStage extends StatelessWidget {
             },
           ),
         ),
+        const SizedBox(height: 12),
         Text(songTitle, style: type.title, textAlign: TextAlign.center),
         Text(
           artistName,
@@ -1048,4 +1062,16 @@ class _SyncRoomStage extends StatelessWidget {
       ],
     );
   }
+}
+
+Widget _buildReactionGlyph(String emoji) {
+  final (icon, color) = switch (emoji) {
+    '🔥' => (Icons.local_fire_department_rounded, const Color(0xFFFF6B3D)),
+    '💜' => (Icons.favorite_rounded, VoxPalette.violet),
+    '🙌' => (Icons.celebration_rounded, const Color(0xFFFFB84D)),
+    '😭' => (Icons.water_drop_rounded, VoxPalette.cyan),
+    '🕺' => (Icons.music_note_rounded, VoxPalette.magenta),
+    _ => (Icons.auto_awesome_rounded, VoxPalette.violet),
+  };
+  return Icon(icon, size: 19, color: color);
 }

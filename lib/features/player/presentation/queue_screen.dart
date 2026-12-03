@@ -84,6 +84,11 @@ class QueueScreen extends ConsumerWidget {
                     children: [
                       SonicFingerprintArt(
                         seedId: album.id,
+                        paletteOverride: album.crewColors
+                            .map((c) => c.color)
+                            .toList(),
+                        shapeIndex: album.shapeIndex,
+                        imageUrl: current.effectiveThumbnailUrl,
                         size: 56,
                         radius: 12,
                       ),

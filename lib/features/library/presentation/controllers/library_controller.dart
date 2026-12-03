@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:voxbuds/core/theme/crew_identity.dart';
 import 'package:voxbuds/features/player/domain/catalog_models.dart';
 import 'package:voxbuds/features/player/presentation/controllers/player_controller.dart';
 
@@ -174,6 +175,32 @@ class LibraryController extends Notifier<LibraryState> {
       );
     }).toList();
     state = state.copyWith(playlists: updated);
+  }
+
+  /// Adds a newly created playlist to Library and returns it.
+  Playlist createPlaylist({
+    required String title,
+    required PlaylistPrivacy privacy,
+    required List<CrewIdentity> crewColors,
+    required int shapeIndex,
+  }) {
+    final cleanTitle = title.trim().isEmpty ? 'My playlist' : title.trim();
+    final created = Playlist(
+      id: 'p_custom_${DateTime.now().millisecondsSinceEpoch}',
+      title: cleanTitle,
+      description: 'Created by you · ${privacy.label}',
+      crewColors: crewColors,
+      shapeIndex: shapeIndex,
+      songIds: const ['s1', 's10'],
+      ownerId: 'me',
+      collaboratorIds: privacy == PlaylistPrivacy.friendsOnly
+          ? const ['f1', 'f2']
+          : const [],
+      privacy: privacy,
+      updatedLabel: 'just now',
+    );
+    state = state.copyWith(playlists: [created, ...state.playlists]);
+    return created;
   }
 
   /// Reorders tracks inside [playlistId] (`newIndex` pre-adjusted by `onReorderItem`).

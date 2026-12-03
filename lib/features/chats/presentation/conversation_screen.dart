@@ -320,7 +320,10 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
                   children: [
                     for (final emoji in const ['🔥', '💜', '😭', '🪩', '✨'])
                       ActionChip(
-                        label: Text(emoji),
+                        label: Semantics(
+                          label: emoji,
+                          child: _conversationReactionIcon(emoji, size: 18),
+                        ),
                         onPressed: () {
                           controller.toggleReaction(
                             widget.chatId,
@@ -714,6 +717,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
                     children: [
                       SonicFingerprintArt(
                         seedId: playerState.currentSong.albumId,
+                        imageUrl: playerState.currentSong.effectiveThumbnailUrl,
                         size: 20,
                         radius: 99,
                       ),
@@ -874,6 +878,11 @@ class _ChatBubbleRow extends ConsumerWidget {
     final portalKey = GlobalKey();
     final echoCardKey = GlobalKey();
     final hasReactions = message.reactions.isNotEmpty;
+    final isSongBubble =
+        message.type == ChatMessageType.song && message.songId != null;
+    final songCardAlbum = isSongBubble
+        ? catalog.albumById(catalog.songById(message.songId!).albumId)
+        : null;
 
     return Align(
       alignment: isMine ? Alignment.centerRight : Alignment.centerLeft,
@@ -890,10 +899,20 @@ class _ChatBubbleRow extends ConsumerWidget {
             Container(
               constraints: const BoxConstraints(maxWidth: 300),
               margin: EdgeInsets.only(bottom: hasReactions ? 18 : 8),
-              padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+              padding: isSongBubble
+                  ? const EdgeInsets.fromLTRB(8, 8, 8, 8)
+                  : const EdgeInsets.fromLTRB(12, 10, 12, 10),
               decoration: BoxDecoration(
-                // React Conversation uses solid violet for outgoing, raised surface for incoming
-                color: isMine ? VoxPalette.violet : colors.raised,
+                // React Conversation uses translucent dark glass for song cards,
+                // solid violet for outgoing text, raised surface for incoming.
+                color: isSongBubble
+                    ? (isMine
+                          ? Color.alphaBlend(
+                              VoxPalette.violet.withValues(alpha: 0.24),
+                              colors.surface,
+                            )
+                          : colors.raised)
+                    : (isMine ? VoxPalette.violet : colors.raised),
                 borderRadius: BorderRadius.only(
                   topLeft: const Radius.circular(18),
                   topRight: const Radius.circular(18),
@@ -945,6 +964,10 @@ class _ChatBubbleRow extends ConsumerWidget {
                             catalog.songById(message.songId!).artistId,
                           )
                           .name,
+                      albumShapeIndex: songCardAlbum?.shapeIndex,
+                      albumPalette: songCardAlbum?.crewColors
+                          .map((c) => c.color)
+                          .toList(),
                       crew: senderCrew,
                       portalKey: portalKey,
                       echoCardKey: echoCardKey,
@@ -1159,19 +1182,30 @@ class _ChatBubbleRow extends ConsumerWidget {
                 bottom: 6,
                 left: isMine ? null : 10,
                 right: isMine ? 10 : null,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: colors.surface,
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: colors.line),
-                  ),
-                  child: Text(
-                    message.reactions.join(' '),
-                    style: const TextStyle(fontSize: 12),
+                child: Semantics(
+                  label: message.reactions.join(' '),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colors.surface,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: colors.line),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (var i = 0; i < message.reactions.length; i++) ...[
+                          if (i > 0) const SizedBox(width: 4),
+                          _conversationReactionIcon(
+                            message.reactions[i],
+                            size: 13,
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -1193,11 +1227,15 @@ class _SongMessageCard extends StatelessWidget {
     required this.onTogether,
     required this.onOpenPortal,
     required this.onShareEchoCard,
+    this.albumShapeIndex,
+    this.albumPalette,
     this.echoAtSeconds,
   });
 
   final Song song;
   final String artistName;
+  final int? albumShapeIndex;
+  final List<Color>? albumPalette;
   final CrewIdentity crew;
   final GlobalKey portalKey;
   final GlobalKey echoCardKey;
@@ -1231,6 +1269,9 @@ class _SongMessageCard extends StatelessWidget {
                 children: [
                   SonicFingerprintArt(
                     seedId: song.albumId,
+                    paletteOverride: albumPalette,
+                    shapeIndex: albumShapeIndex,
+                    imageUrl: song.effectiveThumbnailUrl,
                     size: 46,
                     radius: 10,
                   ),
@@ -1592,4 +1633,18 @@ class _StaticWallpaperPainter extends CustomPainter {
   @override
   bool shouldRepaint(_StaticWallpaperPainter oldDelegate) =>
       oldDelegate.bg != bg || oldDelegate.stripe != stripe;
+}
+
+Widget _conversationReactionIcon(String emoji, {double size = 16}) {
+  final (icon, color) = switch (emoji) {
+    '🔥' => (Icons.local_fire_department_rounded, const Color(0xFFFF6B3D)),
+    '💜' => (Icons.favorite_rounded, VoxPalette.violet),
+    '🙌' => (Icons.celebration_rounded, const Color(0xFFFFB84D)),
+    '😭' => (Icons.water_drop_rounded, VoxPalette.cyan),
+    '🕺' => (Icons.music_note_rounded, VoxPalette.magenta),
+    '🪩' => (Icons.album_rounded, VoxPalette.violet),
+    '✨' => (Icons.auto_awesome_rounded, const Color(0xFFFFD166)),
+    _ => (Icons.favorite_rounded, VoxPalette.violet),
+  };
+  return Icon(icon, size: size, color: color);
 }

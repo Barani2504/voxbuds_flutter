@@ -8,6 +8,8 @@ import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:voxbuds/app.dart';
 import 'package:voxbuds/core/theme/crew_identity.dart';
+import 'package:voxbuds/features/explore/presentation/artist_screen.dart';
+import 'package:voxbuds/features/library/presentation/create_playlist_screen.dart';
 import 'package:voxbuds/features/library/presentation/playlist_screen.dart';
 import 'package:voxbuds/features/player/data/dominant_color_extractor.dart';
 import 'package:voxbuds/features/player/data/mock_catalog_repository.dart';
@@ -367,5 +369,32 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  testWidgets('ArtistScreen and CreatePlaylistScreen render React-matched controls', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(412, 892));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: MaterialApp(home: ArtistScreen(artistId: 'a1')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Verified artist'), findsOneWidget);
+    expect(find.text('Nova Lux'), findsWidgets);
+    expect(find.text('Popular'), findsOneWidget);
+
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: MaterialApp(home: CreatePlaylistScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('New playlist'), findsOneWidget);
+    expect(find.text('Who can listen'), findsOneWidget);
+    expect(find.text('Create playlist'), findsOneWidget);
   });
 }

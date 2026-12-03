@@ -122,6 +122,10 @@ class SongRow extends ConsumerWidget {
               ],
               SonicFingerprintArt(
                 seedId: album.id,
+                paletteOverride: album.crewColors
+                    .map((c) => c.color)
+                    .toList(),
+                shapeIndex: album.shapeIndex,
                 imageUrl: song.effectiveThumbnailUrl,
                 size: 48,
                 radius: 12,

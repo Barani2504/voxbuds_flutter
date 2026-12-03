@@ -21,6 +21,7 @@ class VoxType extends ThemeExtension<VoxType> {
     return VoxType(
       display: TextStyle(
         fontFamily: displayFamily,
+        fontFamilyFallback: emojiFallback,
         fontSize: 34,
         height: 40 / 34,
         fontWeight: FontWeight.w800,
@@ -34,6 +35,7 @@ class VoxType extends ThemeExtension<VoxType> {
       ),
       title: TextStyle(
         fontFamily: displayFamily,
+        fontFamilyFallback: emojiFallback,
         fontSize: 24,
         height: 29 / 24,
         fontWeight: FontWeight.w700,
@@ -47,6 +49,7 @@ class VoxType extends ThemeExtension<VoxType> {
       ),
       sectionTitle: TextStyle(
         fontFamily: displayFamily,
+        fontFamilyFallback: emojiFallback,
         fontSize: 19,
         height: 24 / 19,
         fontWeight: FontWeight.w700,
@@ -60,6 +63,7 @@ class VoxType extends ThemeExtension<VoxType> {
       ),
       body: TextStyle(
         fontFamily: bodyFamily,
+        fontFamilyFallback: emojiFallback,
         fontSize: 15,
         height: 22 / 15,
         fontWeight: FontWeight.w400,
@@ -71,6 +75,7 @@ class VoxType extends ThemeExtension<VoxType> {
       ),
       bodyStrong: TextStyle(
         fontFamily: bodyFamily,
+        fontFamilyFallback: emojiFallback,
         fontSize: 15,
         height: 22 / 15,
         fontWeight: FontWeight.w600,
@@ -82,6 +87,7 @@ class VoxType extends ThemeExtension<VoxType> {
       ),
       caption: TextStyle(
         fontFamily: bodyFamily,
+        fontFamilyFallback: emojiFallback,
         fontSize: 13,
         height: 18 / 13,
         fontWeight: FontWeight.w500,
@@ -93,6 +99,7 @@ class VoxType extends ThemeExtension<VoxType> {
       ),
       numeric: TextStyle(
         fontFamily: displayFamily,
+        fontFamilyFallback: emojiFallback,
         fontSize: 15,
         height: 20 / 15,
         fontWeight: FontWeight.w600,
@@ -112,6 +119,14 @@ class VoxType extends ThemeExtension<VoxType> {
 
   /// Asset font family for body copy, labels, and captions.
   static const String bodyFamily = 'InstrumentSans';
+
+  /// OS & desktop emoji/glyph fallback fonts preventing missing-glyph boxes.
+  static const List<String> emojiFallback = [
+    'Noto Color Emoji',
+    'Segoe UI Emoji',
+    'Apple Color Emoji',
+    'sans-serif',
+  ];
 
   final TextStyle display;
   final TextStyle title;

@@ -6,8 +6,10 @@ import 'package:voxbuds/features/chats/presentation/conversation_screen.dart';
 import 'package:voxbuds/features/chats/presentation/vibe_status_screen.dart';
 import 'package:voxbuds/features/contacts/presentation/add_friend_screen.dart';
 import 'package:voxbuds/features/contacts/presentation/contacts_screen.dart';
+import 'package:voxbuds/features/explore/presentation/artist_screen.dart';
 import 'package:voxbuds/features/explore/presentation/explore_screen.dart';
 import 'package:voxbuds/features/home/presentation/home_screen.dart';
+import 'package:voxbuds/features/library/presentation/create_playlist_screen.dart';
 import 'package:voxbuds/features/library/presentation/library_screen.dart';
 import 'package:voxbuds/features/library/presentation/playlist_screen.dart';
 import 'package:voxbuds/features/onboarding/presentation/onboarding_screen.dart';
@@ -91,6 +93,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 routes: [
                   GoRoute(
                     parentNavigatorKey: _rootNavigatorKey,
+                    path: 'create',
+                    builder: (context, state) => const CreatePlaylistScreen(),
+                  ),
+                  GoRoute(
+                    parentNavigatorKey: _rootNavigatorKey,
                     path: 'playlist/:playlistId',
                     builder: (context, state) => PlaylistScreen(
                       playlistId: state.pathParameters['playlistId'] ?? 'p1',
@@ -109,6 +116,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             ],
           ),
         ],
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootNavigatorKey,
+        path: '/artist/:artistId',
+        builder: (context, state) => ArtistScreen(
+          artistId: state.pathParameters['artistId'] ?? 'a1',
+        ),
       ),
       GoRoute(
         parentNavigatorKey: _rootNavigatorKey,

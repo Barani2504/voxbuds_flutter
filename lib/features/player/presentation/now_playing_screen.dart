@@ -511,6 +511,8 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                               else
                                 SonicFingerprintArt(
                                   seedId: album.id,
+                                  paletteOverride: meshPalette,
+                                  shapeIndex: album.shapeIndex,
                                   imageUrl: coverUrl,
                                   size: artSize,
                                   radius: 28,
@@ -568,9 +570,9 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                             children: [
                               Text(
                                 song.title,
-                                maxLines: 1,
+                                maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: type.title.copyWith(fontSize: 26),
+                                style: type.title.copyWith(fontSize: 23),
                               ),
                               const SizedBox(height: 2),
                               Text(
@@ -1027,7 +1029,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                         child: Row(
                           children: [
                             SizedBox(
-                              width: 68,
+                              width: 72,
                               height: 28,
                               child: Stack(
                                 children: [
@@ -1037,7 +1039,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                                     i++
                                   )
                                     Positioned(
-                                      left: i * 16,
+                                      left: i * 18.0,
                                       child: VoxAvatar(
                                         name: listeningFriends[i].name,
                                         color: listeningFriends[i].crew.color,
@@ -1170,6 +1172,10 @@ class _VinylDiscState extends State<_VinylDisc>
             child: Center(
               child: SonicFingerprintArt(
                 seedId: widget.album.id,
+                paletteOverride: widget.album.crewColors
+                    .map((c) => c.color)
+                    .toList(),
+                shapeIndex: widget.album.shapeIndex,
                 imageUrl: widget.imageUrl,
                 size: 112,
                 radius: 99,

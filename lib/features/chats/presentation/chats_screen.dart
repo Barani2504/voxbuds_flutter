@@ -441,10 +441,35 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
 
           if (!chatsState.viewingArchived &&
               chatsState.filter == ChatsFilter.all &&
-              _query.isEmpty &&
-              archivedCount > 0)
+              _query.isEmpty) ...[
+            if (archivedCount > 0)
+              InkWell(
+                onTap: () => controller.setViewingArchived(true),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 12,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.archive_outlined,
+                        color: colors.muted,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Text('Archived', style: type.bodyStrong),
+                      ),
+                      Text('$archivedCount', style: type.caption),
+                    ],
+                  ),
+                ),
+              ),
             InkWell(
-              onTap: () => controller.setViewingArchived(true),
+              onTap: () => ref
+                  .read(playerControllerProvider.notifier)
+                  .notify('Locked chats unlock with device biometrics'),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 20,
@@ -452,16 +477,17 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
                 ),
                 child: Row(
                   children: [
-                    Icon(Icons.archive_outlined, color: colors.muted, size: 20),
+                    Icon(Icons.lock_outline, color: colors.muted, size: 20),
                     const SizedBox(width: 16),
                     Expanded(
-                      child: Text('Archived', style: type.bodyStrong),
+                      child: Text('Locked chats', style: type.bodyStrong),
                     ),
-                    Text('$archivedCount', style: type.caption),
+                    Text('1', style: type.caption),
                   ],
                 ),
               ),
             ),
+          ],
 
           if (visibleThreads.isEmpty)
             Padding(

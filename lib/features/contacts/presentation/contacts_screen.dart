@@ -64,27 +64,43 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
               f.name.toLowerCase().contains(q) ||
               f.username.toLowerCase().contains(q),
         )
-        .toList();
+        .toList()
+      ..sort((a, b) => a.name.compareTo(b.name));
+    final profile = ref.watch(userProfileControllerProvider);
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final motion = ref.watch(motionLevelProvider);
+    final showSyncPrompt =
+        widget.initialPanel == 'sync' && !chatsState.contactSyncAllowed;
 
     return Scaffold(
       backgroundColor: colors.bg,
       appBar: AppBar(
-        backgroundColor: colors.surface.withValues(alpha: 0.72),
+        backgroundColor: Colors.transparent,
         leading: IconButton(
           tooltip: 'Back',
           onPressed: () => context.pop(),
-          icon: const Icon(Icons.chevron_left),
+          icon: const Icon(Icons.chevron_left, size: 28),
         ),
-        title: Text(_tab.label, style: type.title),
+        title: Text(
+          switch (_tab) {
+            _ContactsTab.contacts => 'Select contact',
+            _ContactsTab.requests => 'Friend requests',
+            _ContactsTab.blocked => 'Blocked',
+          },
+          style: type.title,
+        ),
         actions: [
-          IconButton(
-            tooltip: 'Add friend',
-            onPressed: () => unawaited(context.push('/add-friend')),
-            icon: const Icon(Icons.person_add_outlined),
-          ),
+          if (_tab == _ContactsTab.contacts && !showSyncPrompt)
+            Padding(
+              padding: const EdgeInsets.only(right: 16),
+              child: Center(
+                child: Text(
+                  '${friends.length} Buds',
+                  style: type.caption.copyWith(color: colors.muted),
+                ),
+              ),
+            ),
         ],
       ),
       body: AuroraBackdrop(
@@ -137,7 +153,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
               _ContactsTab.contacts => Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (!chatsState.contactSyncAllowed)
+                  if (showSyncPrompt)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 16),
                       child: VoxGlass.readable(
@@ -173,37 +189,121 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                                 VoxGlassButton(
                                   label: 'Not now',
                                   height: 42,
-                                  onPressed: () => playerController.notify(
-                                    'Contact matching stays off. Use invite codes anytime.',
-                                  ),
+                                  onPressed: () => chatsController
+                                      .setContactSyncAllowed(true),
                                 ),
                               ],
                             ),
                           ],
                         ),
                       ),
-                    ),
-                  VoxGlass.pill(
-                    blurSigma: 14,
-                    darkOverlay: false,
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    child: TextField(
-                      onChanged: (value) => setState(() => _query = value),
-                      style: type.body,
-                      decoration: InputDecoration(
-                        hintText: 'Search name or @username',
-                        hintStyle: type.caption,
-                        prefixIcon: Icon(Icons.search, color: colors.muted),
-                        border: InputBorder.none,
-                        isDense: true,
+                    )
+                  else ...[
+                    Container(
+                      height: 46,
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      decoration: BoxDecoration(
+                        color: colors.raised,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: TextField(
+                        onChanged: (value) => setState(() => _query = value),
+                        style: type.body,
+                        decoration: InputDecoration(
+                          hintText: 'Search name or @username',
+                          hintStyle: type.caption.copyWith(color: colors.faint),
+                          prefixIcon: Icon(
+                            Icons.search,
+                            size: 19,
+                            color: colors.faint,
+                          ),
+                          border: InputBorder.none,
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                            vertical: 13,
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  for (final friend in friends)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: PressSquish(
+                    if (q.isEmpty) ...[
+                      const SizedBox(height: 12),
+                      for (final action in [
+                        (
+                          Icons.group_outlined,
+                          'New group',
+                          () => unawaited(context.push('/chats/thread/c2')),
+                        ),
+                        (
+                          Icons.workspaces_outline,
+                          'New community',
+                          () => unawaited(context.push('/chats')),
+                        ),
+                        (
+                          Icons.alternate_email,
+                          'Add friend by username',
+                          () => unawaited(context.push('/add-friend')),
+                        ),
+                        (
+                          Icons.qr_code_scanner,
+                          'Add by Sound Sigil code',
+                          () => unawaited(context.push('/add-friend')),
+                        ),
+                        (
+                          Icons.link,
+                          'Invite via link or QR',
+                          () => playerController.notify(
+                            'Invite link copied: vox.bud/i/${profile.inviteCode}',
+                          ),
+                        ),
+                      ])
+                        InkWell(
+                          borderRadius: BorderRadius.circular(16),
+                          onTap: action.$3,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 4,
+                              vertical: 8,
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 44,
+                                  height: 44,
+                                  decoration: BoxDecoration(
+                                    color: colors.raised,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(
+                                    action.$1,
+                                    size: 19,
+                                    color: colors.link,
+                                  ),
+                                ),
+                                const SizedBox(width: 14),
+                                Text(
+                                  action.$2,
+                                  style: type.bodyStrong.copyWith(
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
+                    const SizedBox(height: 16),
+                    Text(
+                      'Buds on VoxBuds',
+                      style: type.caption.copyWith(
+                        fontSize: 12,
+                        color: colors.faint,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    for (final friend in friends)
+                      InkWell(
+                        borderRadius: BorderRadius.circular(16),
                         onTap: () {
                           final matchingThread = chatsState.threads
                               .where((t) => t.friendId == friend.id)
@@ -211,28 +311,18 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                           final targetId = matchingThread?.id ?? 'c1';
                           unawaited(context.push('/chats/thread/$targetId'));
                         },
-                        child: VoxGlass.readable(
-                          borderRadius: 18,
+                        child: Padding(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 10,
+                            horizontal: 4,
+                            vertical: 9,
                           ),
                           child: Row(
                             children: [
-                              Container(
-                                padding: const EdgeInsets.all(1.5),
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  gradient: friend.crew.gradient,
-                                ),
-                                child: PresenceOrb(
-                                  name: friend.name,
-                                  crewColor: friend.crew.color,
-                                  labelColor: friend.crew.contrastLabel,
-                                  glyph: friend.crew.glyph,
-                                  size: 42,
-                                  liveAmbientEnabled: false,
-                                ),
+                              VoxAvatar(
+                                name: friend.name,
+                                color: friend.crew.color,
+                                size: 44,
+                                online: friend.online,
                               ),
                               const SizedBox(width: 12),
                               Expanded(
@@ -241,11 +331,9 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                                   children: [
                                     Text(friend.name, style: type.bodyStrong),
                                     Text(
-                                      '${friend.online ? 'Online' : 'Offline'}, ${friend.matchPercent}% match',
+                                      '${friend.online ? (friend.listeningSongId != null ? 'Listening now' : 'Online') : 'Last seen recently'} · ${friend.matchPercent}% taste match',
                                       style: type.caption.copyWith(
-                                        color: friend.online
-                                            ? colors.cyan
-                                            : colors.muted,
+                                        color: colors.muted,
                                       ),
                                     ),
                                   ],
@@ -255,7 +343,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                           ),
                         ),
                       ),
-                    ),
+                  ],
                 ],
               ),
               _ContactsTab.requests => Column(

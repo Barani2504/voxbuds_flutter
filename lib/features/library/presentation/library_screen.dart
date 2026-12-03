@@ -59,9 +59,7 @@ class LibraryScreen extends ConsumerWidget {
                   ),
                 ),
                 PressSquish(
-                  onTap: () => playerController.notify(
-                    'Create playlist sheet coming next',
-                  ),
+                  onTap: () => unawaited(context.push('/library/create')),
                   child: Container(
                     width: 40,
                     height: 40,
@@ -149,6 +147,8 @@ class LibraryScreen extends ConsumerWidget {
                             aspectRatio: 1,
                             child: SonicFingerprintArt(
                               seedId: item.seedId,
+                              paletteOverride: item.paletteOverride,
+                              shapeIndex: item.shapeIndex,
                               size: 180,
                               radius: item.isArtist ? 99 : 20,
                             ),
@@ -194,6 +194,8 @@ class LibraryScreen extends ConsumerWidget {
                     title: items[i].title,
                     subtitle: items[i].subtitle,
                     seedId: items[i].seedId,
+                    paletteOverride: items[i].paletteOverride,
+                    shapeIndex: items[i].shapeIndex,
                     accentColor: colors.brand,
                     pinned: items[i].pinned,
                     downloaded: items[i].downloaded,
@@ -225,6 +227,10 @@ class LibraryScreen extends ConsumerWidget {
               subtitle:
                   '${playlist.collaboratorIds.isEmpty ? 'Playlist' : 'Collab'}, $by',
               seedId: playlist.id,
+              paletteOverride: playlist.crewColors
+                  .map((c) => c.color)
+                  .toList(),
+              shapeIndex: playlist.shapeIndex,
               pinned: playlist.pinned,
               downloaded: playlist.downloaded,
               creator: by,
@@ -241,6 +247,8 @@ class LibraryScreen extends ConsumerWidget {
               title: album.title,
               subtitle: '${album.type.label}, $artist',
               seedId: album.id,
+              paletteOverride: album.crewColors.map((c) => c.color).toList(),
+              shapeIndex: album.shapeIndex,
               creator: artist,
               onOpen: (context, controller) {
                 final albumSongs = catalog.songs
@@ -269,21 +277,8 @@ class LibraryScreen extends ConsumerWidget {
               seedId: artist.id,
               creator: artist.name,
               isArtist: true,
-              onOpen: (context, controller) {
-                final artistSongs = catalog.songs
-                    .where((s) => s.artistId == artist.id)
-                    .toList();
-                if (artistSongs.isNotEmpty) {
-                  unawaited(
-                    controller.playSong(
-                      artistSongs.first,
-                      contextIds: artistSongs.map((s) => s.id).toList(),
-                      contextName: artist.name,
-                    ),
-                  );
-                  unawaited(context.push('/now-playing'));
-                }
-              },
+              onOpen: (context, _) =>
+                  unawaited(context.push('/artist/${artist.id}')),
             ),
           );
         }
@@ -334,6 +329,8 @@ class _LibraryEntry {
     required this.seedId,
     required this.creator,
     required this.onOpen,
+    this.paletteOverride,
+    this.shapeIndex,
     this.pinned = false,
     this.downloaded = false,
     this.isArtist = false,
@@ -342,6 +339,8 @@ class _LibraryEntry {
   final String title;
   final String subtitle;
   final String seedId;
+  final List<Color>? paletteOverride;
+  final int? shapeIndex;
   final String creator;
   final bool pinned;
   final bool downloaded;
@@ -356,6 +355,8 @@ class _LibraryEntryTile extends StatelessWidget {
     required this.seedId,
     required this.accentColor,
     required this.onTap,
+    this.paletteOverride,
+    this.shapeIndex,
     this.leadingIcon,
     this.pinned = false,
     this.downloaded = false,
@@ -366,6 +367,8 @@ class _LibraryEntryTile extends StatelessWidget {
   final String title;
   final String subtitle;
   final String seedId;
+  final List<Color>? paletteOverride;
+  final int? shapeIndex;
   final Color accentColor;
   final IconData? leadingIcon;
   final bool pinned;
@@ -410,6 +413,8 @@ class _LibraryEntryTile extends StatelessWidget {
             else
               SonicFingerprintArt(
                 seedId: seedId,
+                paletteOverride: paletteOverride,
+                shapeIndex: shapeIndex,
                 size: 60,
                 radius: isRound ? 99 : 16,
               ),

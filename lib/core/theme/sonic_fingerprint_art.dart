@@ -19,6 +19,7 @@ class SonicFingerprintArt extends StatelessWidget {
     this.paletteOverride,
     this.showShadow = false,
     this.imageUrl,
+    this.shapeIndex,
   });
 
   /// Stable seed (track ID, album ID, playlist ID, or user ID).
@@ -39,14 +40,17 @@ class SonicFingerprintArt extends StatelessWidget {
   /// Adds subtle ambient shadow behind hero-sized covers.
   final bool showShadow;
 
-  /// Optional remote thumbnail (e.g. YouTube `hqdefault.jpg`).
+  /// Optional remote thumbnail (e.g. Audius, Jamendo, or YouTube cover art).
   final String? imageUrl;
+
+  /// Optional explicit geometric motif index (`0..4`) matching React `Art.tsx`.
+  final int? shapeIndex;
 
   @override
   Widget build(BuildContext context) {
     final colors = paletteOverride ?? _paletteForSeed(seedId);
     final hash = _hash(seedId);
-    final motifIndex = hash % 5;
+    final motifIndex = (shapeIndex ?? hash) % 5;
 
     return Semantics(
       image: true,
@@ -192,6 +196,7 @@ class _ImpellerCoverShaderState extends State<ImpellerCoverShader> {
           painter: _ShaderCoverPainter(
             program: program,
             seed: widget.seed,
+            motifIndex: widget.motifIndex,
             colorA: widget.colorA,
             colorB: widget.colorB,
             colorC: widget.colorC,
@@ -206,6 +211,7 @@ class _ShaderCoverPainter extends CustomPainter {
   const new({
     required this.program,
     required this.seed,
+    required this.motifIndex,
     required this.colorA,
     required this.colorB,
     required this.colorC,
@@ -213,6 +219,7 @@ class _ShaderCoverPainter extends CustomPainter {
 
   final ui.FragmentProgram program;
   final int seed;
+  final int motifIndex;
   final Color colorA;
   final Color colorB;
   final Color colorC;
@@ -236,11 +243,13 @@ class _ShaderCoverPainter extends CustomPainter {
       ..setFloat(13, colorC.b)
       ..setFloat(14, colorC.a);
     canvas.drawRect(Offset.zero & size, Paint()..shader = shader);
+    _paintCoverMotif(canvas, size, motifIndex);
   }
 
   @override
   bool shouldRepaint(_ShaderCoverPainter oldDelegate) =>
       oldDelegate.seed != seed ||
+      oldDelegate.motifIndex != motifIndex ||
       oldDelegate.colorA != colorA ||
       oldDelegate.colorB != colorB ||
       oldDelegate.colorC != colorC;
@@ -285,72 +294,11 @@ class _LayeredCoverPainter extends CustomPainter {
       );
     }
 
-    drawPool(Offset(w * 0.12, h * 0.08), w * 0.85, colorA);
-    drawPool(Offset(w * 0.92, h * 0.18), w * 0.72, colorB);
-    drawPool(Offset(w * 0.50, h * 1.05), w * 0.80, colorC);
+    drawPool(Offset(w * 0.12, h * 0.08), w * 0.72, colorA);
+    drawPool(Offset(w * 0.92, h * 0.18), w * 0.68, colorB);
+    drawPool(Offset(w * 0.50, h * 1.05), w * 0.74, colorC);
 
-    final unit = w / 100.0;
-    final strokePaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.42)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = math.max(0.75, 0.85 * unit);
-
-    switch (motifIndex) {
-      case 0:
-        // 5 concentric circles centered at (70, 66)
-        for (final r in const [10.0, 18.0, 26.0, 34.0, 42.0]) {
-          canvas.drawCircle(
-            Offset(70 * unit, 66 * unit),
-            r * unit,
-            strokePaint,
-          );
-        }
-      case 1:
-        // 14 crisp diagonal parallel lines
-        final linePaint = Paint()
-          ..color = Colors.white.withValues(alpha: 0.34)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = math.max(0.65, 0.75 * unit);
-        for (var i = 0; i < 14; i++) {
-          canvas.drawLine(
-            Offset((-20 + i * 9) * unit, 100 * unit),
-            Offset((30 + i * 9) * unit, 0),
-            linePaint,
-          );
-        }
-      case 2:
-        // Soft glowing orb at (32, 36)
-        canvas.drawCircle(
-          Offset(32 * unit, 36 * unit),
-          26 * unit,
-          Paint()
-            ..color = Colors.white.withValues(alpha: 0.30)
-            ..maskFilter = MaskFilter.blur(BlurStyle.normal, 2 * unit),
-        );
-      case 3:
-        // Horizon sun with dark horizontal scanline slices
-        canvas.drawCircle(
-          Offset(50 * unit, 58 * unit),
-          22 * unit,
-          Paint()..color = Colors.white.withValues(alpha: 0.34),
-        );
-        const sliceYs = [62.0, 68.0, 74.0, 80.0];
-        for (var i = 0; i < sliceYs.length; i++) {
-          canvas.drawRect(
-            Rect.fromLTWH(0, sliceYs[i] * unit, w, (1.5 + i * 0.6) * unit),
-            Paint()..color = Colors.black.withValues(alpha: 0.36),
-          );
-        }
-      default:
-        // 7x7 dot matrix grid
-        final dotPaint = Paint()..color = Colors.white.withValues(alpha: 0.42);
-        for (var i = 0; i < 49; i++) {
-          final cx = (14 + (i % 7) * 12) * unit;
-          final cy = (14 + (i ~/ 7) * 12) * unit;
-          final r = (0.9 + ((i * 7) % 5) * 0.35) * unit;
-          canvas.drawCircle(Offset(cx, cy), r, dotPaint);
-        }
-    }
+    _paintCoverMotif(canvas, size, motifIndex);
   }
 
   @override
@@ -359,4 +307,77 @@ class _LayeredCoverPainter extends CustomPainter {
       oldDelegate.colorA != colorA ||
       oldDelegate.colorB != colorB ||
       oldDelegate.colorC != colorC;
+}
+
+void _paintCoverMotif(Canvas canvas, Size size, int motifIndex) {
+  final w = size.width;
+  final unit = w / 100.0;
+  final strokePaint = Paint()
+    ..color = Colors.white.withValues(alpha: 0.44)
+    ..blendMode = BlendMode.overlay
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = math.max(0.75, 0.85 * unit);
+
+  switch (motifIndex) {
+    case 0:
+      // 5 concentric circles centered at (70, 66)
+      for (final r in const [10.0, 18.0, 26.0, 34.0, 42.0]) {
+        canvas.drawCircle(
+          Offset(70 * unit, 66 * unit),
+          r * unit,
+          strokePaint,
+        );
+      }
+    case 1:
+      // 14 crisp diagonal parallel lines
+      final linePaint = Paint()
+        ..color = Colors.white.withValues(alpha: 0.38)
+        ..blendMode = BlendMode.overlay
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = math.max(0.65, 0.75 * unit);
+      for (var i = 0; i < 14; i++) {
+        canvas.drawLine(
+          Offset((-20 + i * 9) * unit, 100 * unit),
+          Offset((30 + i * 9) * unit, 0),
+          linePaint,
+        );
+      }
+    case 2:
+      // Soft glowing orb at (32, 36)
+      canvas.drawCircle(
+        Offset(32 * unit, 36 * unit),
+        26 * unit,
+        Paint()
+          ..color = Colors.white.withValues(alpha: 0.36)
+          ..blendMode = BlendMode.overlay
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, 1.5 * unit),
+      );
+    case 3:
+      // Horizon sun with dark horizontal scanline slices
+      canvas.drawCircle(
+        Offset(50 * unit, 58 * unit),
+        22 * unit,
+        Paint()
+          ..color = Colors.white.withValues(alpha: 0.42)
+          ..blendMode = BlendMode.overlay,
+      );
+      const sliceYs = [62.0, 68.0, 74.0, 80.0];
+      for (var i = 0; i < sliceYs.length; i++) {
+        canvas.drawRect(
+          Rect.fromLTWH(0, sliceYs[i] * unit, w, (1.5 + i * 0.6) * unit),
+          Paint()..color = Colors.black.withValues(alpha: 0.45),
+        );
+      }
+    default:
+      // 7x7 dot matrix grid
+      final dotPaint = Paint()
+        ..color = Colors.white.withValues(alpha: 0.46)
+        ..blendMode = BlendMode.overlay;
+      for (var i = 0; i < 49; i++) {
+        final cx = (14 + (i % 7) * 12) * unit;
+        final cy = (14 + (i ~/ 7) * 12) * unit;
+        final r = (0.9 + ((i * 7) % 5) * 0.35) * unit;
+        canvas.drawCircle(Offset(cx, cy), r, dotPaint);
+      }
+  }
 }

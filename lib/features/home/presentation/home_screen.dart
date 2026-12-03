@@ -312,32 +312,35 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
                         children: [
                           RichText(
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             text: TextSpan(
-                              style: type.body.copyWith(color: colors.muted),
+                              style: type.body.copyWith(
+                                fontSize: 14,
+                                color: colors.muted,
+                              ),
                               children: [
-                                TextSpan(
-                                  text: '${_greeting(DateTime.now())}, ',
-                                ),
+                                TextSpan(text: '${_greeting(DateTime.now())}, '),
                                 TextSpan(
                                   text: profile.displayName.split(' ').first,
                                   style: type.bodyStrong.copyWith(
+                                    fontSize: 14,
                                     color: colors.ink,
                                   ),
                                 ),
                               ],
                             ),
                           ),
-                          const SizedBox(height: 1),
                           Text(
                             AppLocalizations.of(context).tagline,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: type.caption.copyWith(
-                              fontSize: 11.5,
+                              fontSize: 11,
+                              height: 1.25,
                               color: colors.faint,
                             ),
                           ),
@@ -464,6 +467,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                             children: [
                               SonicFingerprintArt(
                                 seedId: currentAlbum.id,
+                                paletteOverride: currentAlbum.crewColors
+                                    .map((c) => c.color)
+                                    .toList(),
+                                shapeIndex: currentAlbum.shapeIndex,
                                 imageUrl: heroCoverUrl,
                                 size: 80,
                                 radius: 16,
@@ -754,6 +761,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                   itemBuilder: (context, index) {
                     final song = liveSongs[index];
                     final artist = catalog.artistById(song.artistId);
+                    final songAlbum = catalog.albumById(song.albumId);
                     return PressSquish(
                       onTap: () {
                         unawaited(
@@ -771,6 +779,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                           children: [
                             SonicFingerprintArt(
                               seedId: song.albumId,
+                              paletteOverride: songAlbum.crewColors
+                                  .map((c) => c.color)
+                                  .toList(),
+                              shapeIndex: songAlbum.shapeIndex,
                               imageUrl: song.effectiveThumbnailUrl,
                               size: 124,
                               radius: 16,

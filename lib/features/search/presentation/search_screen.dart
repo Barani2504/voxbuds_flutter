@@ -545,7 +545,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                         ListTile(
                           contentPadding: EdgeInsets.zero,
                           minTileHeight: 60,
-                          onTap: () => _applyQuery(artist.name),
+                          onTap: () => context.push('/artist/${artist.id}'),
                           leading: VoxAvatar(
                             name: artist.name,
                             color: artist.crew.color,
