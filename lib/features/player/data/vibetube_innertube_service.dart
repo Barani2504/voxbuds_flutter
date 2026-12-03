@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
-/// Track metadata extracted from YouTube InnerTube endpoints (adapted from
-/// `Code-Stride/VibeTube`).
+/// Track metadata extracted from YouTube Music & YouTube InnerTube endpoints
+/// (ported and expanded from `Code-Stride/VibeTube`).
 @immutable
 class VibeTubeTrack {
   /// Creates a [VibeTubeTrack].
@@ -13,6 +13,7 @@ class VibeTubeTrack {
     required this.title,
     required this.channelName,
     required this.thumbnailUrl,
+    this.albumName = '',
     this.channelId = '',
     this.durationSeconds = 210,
     this.viewCount = 0,
@@ -22,22 +23,25 @@ class VibeTubeTrack {
   /// 11-character YouTube video id.
   final String id;
 
-  /// Video / track title.
+  /// Clean track title.
   final String title;
 
-  /// Uploading artist / label channel name (e.g. T-Series, Sony Music India).
+  /// Performing artist(s) or channel name.
   final String channelName;
 
-  /// Channel browse identifier (`UC...`).
-  final String channelId;
+  /// Album / single release name when available from YouTube Music.
+  final String albumName;
 
-  /// High-resolution cover artwork URL.
+  /// High-resolution square or 16:9 cover artwork URL.
   final String thumbnailUrl;
+
+  /// Channel or artist browse identifier (`UC...`).
+  final String channelId;
 
   /// Parsed track length in seconds.
   final int durationSeconds;
 
-  /// Parsed view count.
+  /// Parsed view / play count.
   final int viewCount;
 
   /// Whether this stream is currently live.
@@ -68,9 +72,16 @@ class VibeTubeAudioStream {
   final Duration duration;
 }
 
-/// Direct YouTube InnerTube HTTP client ported from `Code-Stride/VibeTube`
-/// (`lib/api/innertube_client.dart`), powering API-key-free global & Indian
-/// music discovery and direct audio stream extraction across Android & iOS.
+class _CachedAudioStream {
+  const new({required this.stream, required this.cachedAt});
+
+  final VibeTubeAudioStream stream;
+  final DateTime cachedAt;
+}
+
+/// Direct YouTube Music (`WEB_REMIX`) & YouTube InnerTube HTTP client ported from
+/// `Code-Stride/VibeTube`, powering API-key-free global & Indian music discovery
+/// and direct audio stream extraction.
 class VibeTubeInnerTubeService {
   /// Creates a [VibeTubeInnerTubeService].
   new({http.Client? client}) : _http = client ?? http.Client();
@@ -78,13 +89,26 @@ class VibeTubeInnerTubeService {
   /// Shared singleton instance used by catalog & playback layers.
   static final VibeTubeInnerTubeService instance = VibeTubeInnerTubeService();
 
-  static const String _baseUrl = 'https://www.youtube.com/youtubei/v1';
-  // Optional build-time key override; InnerTube search/next/player endpoints
-  // operate without a committed API key.
+  static const String _ytBaseUrl = 'https://www.youtube.com/youtubei/v1';
+  static const String _ytmBaseUrl = 'https://music.youtube.com/youtubei/v1';
+  // Optional build-time key override; InnerTube search/next/browse/player
+  // endpoints operate cleanly without a committed API key.
   static const String _innerTubeKey = String.fromEnvironment(
     'INNERTUBE_API_KEY',
   );
+
   static const String _filterVideos = 'EgIQAQ==';
+  static const String _ytmFilterSongs = 'EgWKAQIIAWoMEAMQBBAJEAoQBRAV';
+  static const Duration _streamCacheTtl = Duration(hours: 3);
+
+  static const Map<String, dynamic> _ytmClient = {
+    'hl': 'en',
+    'gl': 'IN',
+    'clientName': 'WEB_REMIX',
+    'clientVersion': '1.20250714.01.00',
+    'userAgent':
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+  };
 
   static const Map<String, dynamic> _webClient = {
     'hl': 'en',
@@ -132,31 +156,38 @@ class VibeTubeInnerTubeService {
   ];
 
   final http.Client _http;
-  final Map<String, VibeTubeAudioStream> _streamCache =
-      <String, VibeTubeAudioStream>{};
+  final Map<String, _CachedAudioStream> _streamCache =
+      <String, _CachedAudioStream>{};
 
-  Map<String, String> _headers(String? ua) => {
+  /// Drops any cached stream URL for [videoId] so the next resolution fetches fresh links.
+  void invalidateStreamCache(String videoId) {
+    _streamCache.remove(videoId);
+  }
+
+  Map<String, String> _headers(String? ua, {String origin = 'https://www.youtube.com'}) => {
     'Content-Type': 'application/json',
     'User-Agent':
         ua ??
         'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
     'Accept': '*/*',
     'Accept-Language': 'en-US,en;q=0.9',
-    'Origin': 'https://www.youtube.com',
-    'Referer': 'https://www.youtube.com/',
+    'Origin': origin,
+    'Referer': '$origin/',
   };
 
   Future<Map<String, dynamic>> _post(
     String endpoint,
     Map<String, dynamic> body, {
+    String baseUrl = _ytBaseUrl,
+    String origin = 'https://www.youtube.com',
     String? userAgent,
     String? clientNameId,
     String? clientVersion,
   }) async {
     final keyParam = _innerTubeKey.isNotEmpty ? '&key=$_innerTubeKey' : '';
-    final uri = Uri.parse('$_baseUrl/$endpoint?prettyPrint=false$keyParam');
+    final uri = Uri.parse('$baseUrl/$endpoint?prettyPrint=false$keyParam');
     final headers = {
-      ..._headers(userAgent),
+      ..._headers(userAgent, origin: origin),
       'X-YouTube-Client-Name': clientNameId ?? '1',
       'X-YouTube-Client-Version':
           clientVersion ??
@@ -172,21 +203,43 @@ class VibeTubeInnerTubeService {
     return jsonDecode(res.body) as Map<String, dynamic>;
   }
 
-  /// Searches YouTube via InnerTube (`WEB` client + `ANDROID` fallback).
-  Future<List<VibeTubeTrack>> searchMusic(
+  Future<List<VibeTubeTrack>> _searchYtm(
     String query, {
-    String region = 'IN',
+    required String region,
+    String? params,
   }) async {
-    final trimmed = query.trim();
-    if (trimmed.isEmpty) return const <VibeTubeTrack>[];
+    final client = Map<String, dynamic>.from(_ytmClient)
+      ..['gl'] = region.toUpperCase();
+    final body = <String, dynamic>{
+      'query': query,
+      'context': {'client': client},
+      'params': ?params,
+    };
+    final res = await _post(
+      'search',
+      body,
+      baseUrl: _ytmBaseUrl,
+      origin: 'https://music.youtube.com',
+      userAgent: _ytmClient['userAgent'] as String?,
+      clientNameId: '67',
+      clientVersion: _ytmClient['clientVersion'] as String?,
+    );
+    return _parseYtmTracksDeep(
+      res,
+    ).where((t) => !t.isLive && t.durationSeconds >= 20).toList();
+  }
 
+  Future<List<VibeTubeTrack>> _searchYoutubeWeb(
+    String query, {
+    required String region,
+  }) async {
     final client = Map<String, dynamic>.from(_webClient)
       ..['gl'] = region.toUpperCase();
     try {
       final response = await _post(
         'search',
         {
-          'query': trimmed,
+          'query': query,
           'context': {'client': client},
           'params': _filterVideos,
         },
@@ -194,7 +247,7 @@ class VibeTubeInnerTubeService {
       );
       final parsed = _parseTracksDeep(
         response,
-      ).where((t) => !t.isLive && t.durationSeconds >= 45).toList();
+      ).where((t) => !t.isLive && t.durationSeconds >= 20).toList();
       if (parsed.isNotEmpty) return parsed;
     } on Object {
       // Fall through to ANDROID InnerTube client.
@@ -211,7 +264,7 @@ class VibeTubeInnerTubeService {
       final response = await _post(
         'search',
         {
-          'query': trimmed,
+          'query': query,
           'context': {'client': androidClient},
           'params': _filterVideos,
         },
@@ -222,39 +275,113 @@ class VibeTubeInnerTubeService {
       );
       return _parseTracksDeep(
         response,
-      ).where((t) => !t.isLive && t.durationSeconds >= 45).toList();
+      ).where((t) => !t.isLive && t.durationSeconds >= 20).toList();
     } on Object {
       return const <VibeTubeTrack>[];
     }
   }
 
-  /// Interleaves fresh Indian & global music feeds from InnerTube (`T-Series`,
-  /// `Zee Music`, `Sony Music India`, `Bollywood`, `Punjabi`, `Global Top`).
+  /// Searches YouTube Music (`WEB_REMIX` clean song catalog) with automatic
+  /// fallback to general YouTube Music and YouTube (`WEB` / `ANDROID`) so any
+  /// global or Indian song, album track, or remix loads cleanly.
+  Future<List<VibeTubeTrack>> searchMusic(
+    String query, {
+    String region = 'IN',
+  }) async {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) return const <VibeTubeTrack>[];
+
+    final out = <VibeTubeTrack>[];
+    final seen = <String>{};
+    void addAll(List<VibeTubeTrack> list) {
+      for (final t in list) {
+        if (t.id.isNotEmpty && seen.add(t.id)) {
+          out.add(t);
+        }
+      }
+    }
+
+    try {
+      addAll(await _searchYtm(trimmed, region: region, params: _ytmFilterSongs));
+    } on Object {
+      // Fall through cleanly.
+    }
+
+    if (out.length < 6) {
+      try {
+        addAll(await _searchYtm(trimmed, region: region));
+      } on Object {
+        // Fall through cleanly.
+      }
+    }
+
+    if (out.length < 6) {
+      addAll(await _searchYoutubeWeb(trimmed, region: region));
+    }
+    return out;
+  }
+
+  /// Loads live Spotify-style India & Global songs from YouTube Music
+  /// (`FEmusic_explore` + multi-language/regional song queries).
   Future<List<VibeTubeTrack>> getDiscoverMusicFeed({String region = 'IN'}) async {
     const queries = [
-      'bollywood new songs 2025 2026',
-      't-series latest songs',
-      'sony music india official songs',
-      'zee music company new songs',
-      'global top music hits 2025',
-      'chill synthwave lofi music',
+      'Arijit Singh Kesariya Tum Hi Ho Hindi',
+      'Anirudh Ravichander Tamil hits',
+      'Telugu hit songs',
+      'Diljit Dosanjh Karan Aujla Punjabi',
+      'The Weeknd Dua Lipa global pop hits',
+      'Sabrina Carpenter Bruno Mars global hits',
+      'Kendrick Lamar Drake hip hop hits',
+      'Chill lo-fi indie night songs',
     ];
 
-    final lists = await Future.wait(
-      queries.map((q) async {
-        try {
-          return await searchMusic(q, region: region);
-        } on Object {
-          return const <VibeTubeTrack>[];
-        }
-      }),
-    );
+    final exploreFuture = () async {
+      try {
+        final client = Map<String, dynamic>.from(_ytmClient)
+          ..['gl'] = region.toUpperCase();
+        final res = await _post(
+          'browse',
+          {
+            'browseId': 'FEmusic_explore',
+            'context': {'client': client},
+          },
+          baseUrl: _ytmBaseUrl,
+          origin: 'https://music.youtube.com',
+          userAgent: _ytmClient['userAgent'] as String?,
+          clientNameId: '67',
+          clientVersion: _ytmClient['clientVersion'] as String?,
+        );
+        return _parseYtmTracksDeep(res).where((t) => !t.isLive).toList();
+      } on Object {
+        return const <VibeTubeTrack>[];
+      }
+    }();
+
+    final searchFutures = queries.map((q) async {
+      try {
+        return await _searchYtm(q, region: region, params: _ytmFilterSongs);
+      } on Object {
+        return const <VibeTubeTrack>[];
+      }
+    });
+
+    final allLists = await Future.wait([exploreFuture, ...searchFutures]);
+    final lists = <List<VibeTubeTrack>>[
+      for (final l in allLists)
+        if (l.isNotEmpty) l,
+    ];
+    if (lists.isEmpty) {
+      return await _searchYoutubeWeb(
+        'Bollywood top official songs',
+        region: region,
+      );
+    }
 
     final seen = <String>{};
     final out = <VibeTubeTrack>[];
     var idx = 0;
     var progressed = true;
-    while (progressed && out.length < 48) {
+    while (progressed && out.length < 64) {
       progressed = false;
       for (final list in lists) {
         if (idx < list.length) {
@@ -273,6 +400,27 @@ class VibeTubeInnerTubeService {
   /// Fetches related music tracks for [videoId] from InnerTube `/next`.
   Future<List<VibeTubeTrack>> getRelatedMusic(String videoId) async {
     if (videoId.isEmpty) return const <VibeTubeTrack>[];
+    try {
+      final response = await _post(
+        'next',
+        {
+          'videoId': videoId,
+          'context': {'client': _ytmClient},
+        },
+        baseUrl: _ytmBaseUrl,
+        origin: 'https://music.youtube.com',
+        userAgent: _ytmClient['userAgent'] as String?,
+        clientNameId: '67',
+        clientVersion: _ytmClient['clientVersion'] as String?,
+      );
+      final ytmTracks = _parseYtmTracksDeep(
+        response,
+      ).where((t) => t.id != videoId && !t.isLive).toList();
+      if (ytmTracks.isNotEmpty) return ytmTracks;
+    } on Object {
+      // Fall back to standard YouTube /next.
+    }
+
     try {
       final response = await _post('next', {
         'videoId': videoId,
@@ -294,7 +442,10 @@ class VibeTubeInnerTubeService {
   }) async {
     if (videoId.isEmpty) return null;
     final cached = _streamCache[videoId];
-    if (cached != null) return cached;
+    if (cached != null &&
+        DateTime.now().difference(cached.cachedAt) < _streamCacheTtl) {
+      return cached.stream;
+    }
 
     final candidates = <_ParsedFormat>[];
     String? fallbackHls;
@@ -401,9 +552,197 @@ class VibeTubeInnerTubeService {
     }
 
     if (resolved != null) {
-      _streamCache[videoId] = resolved;
+      _streamCache[videoId] = _CachedAudioStream(
+        stream: resolved,
+        cachedAt: DateTime.now(),
+      );
     }
     return resolved;
+  }
+
+  List<VibeTubeTrack> _parseYtmTracksDeep(Map<String, dynamic> response) {
+    final out = <VibeTubeTrack>[];
+    void walk(dynamic node) {
+      if (node is Map) {
+        final item = node['musicResponsiveListItemRenderer'];
+        if (item is Map) {
+          final parsed = _extractYtmListItem(Map<String, dynamic>.from(item));
+          if (parsed != null) out.add(parsed);
+        }
+        final twoRow = node['musicTwoRowItemRenderer'];
+        if (twoRow is Map) {
+          final parsed = _extractYtmTwoRow(Map<String, dynamic>.from(twoRow));
+          if (parsed != null) out.add(parsed);
+        }
+        node.values.forEach(walk);
+      } else if (node is List) {
+        node.forEach(walk);
+      }
+    }
+
+    walk(response);
+    final seen = <String>{};
+    return out.where((t) => t.id.isNotEmpty && seen.add(t.id)).toList();
+  }
+
+  VibeTubeTrack? _extractYtmListItem(Map<String, dynamic> r) {
+    final overlayContent =
+        ((r['overlay'] as Map?)?['musicItemThumbnailOverlayRenderer']
+                as Map?)?['content']
+            as Map?;
+    final playButton = overlayContent?['musicPlayButtonRenderer'] as Map?;
+    final overlayNav = playButton?['playNavigationEndpoint'] as Map?;
+    final id =
+        (r['playlistItemData'] as Map?)?['videoId']?.toString() ??
+        (overlayNav?['watchEndpoint'] as Map?)?['videoId']?.toString() ??
+        '';
+    if (id.length != 11) return null;
+
+    final flexCols = r['flexColumns'] as List<dynamic>? ?? const [];
+    if (flexCols.isEmpty) return null;
+
+    String colText(int idx) {
+      if (idx >= flexCols.length) return '';
+      final col = flexCols[idx] as Map?;
+      final renderer = col?['musicResponsiveListItemFlexColumnRenderer'] as Map?;
+      return _text(renderer?['text']).trim();
+    }
+
+    final title = colText(0);
+    if (title.isEmpty) return null;
+
+    final metaRaw = colText(1);
+    final segments = metaRaw
+        .split('•')
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
+    if (segments.isNotEmpty &&
+        const {'song', 'video', 'single', 'ep'}.contains(
+          segments.first.toLowerCase(),
+        )) {
+      segments.removeAt(0);
+    }
+
+    var durationSec = 210;
+    if (segments.isNotEmpty) {
+      final parsedLast = _parseDurationText(segments.last);
+      if (parsedLast > Duration.zero) {
+        durationSec = parsedLast.inSeconds;
+        segments.removeLast();
+      }
+    }
+    if (durationSec == 210) {
+      final fixedCols = r['fixedColumns'] as List<dynamic>? ?? const [];
+      if (fixedCols.isNotEmpty) {
+        final fixedRenderer =
+            (fixedCols.first as Map?)?['musicResponsiveListItemFixedColumnRenderer']
+                as Map?;
+        final fixedText = _text(fixedRenderer?['text']).trim();
+        final fixedDur = _parseDurationText(fixedText);
+        if (fixedDur > Duration.zero) {
+          durationSec = fixedDur.inSeconds;
+        }
+      }
+    }
+
+    final filteredSegments = segments
+        .where(
+          (s) =>
+              !s.toLowerCase().contains('views') &&
+              !s.toLowerCase().contains('plays'),
+        )
+        .toList();
+    final artistName = filteredSegments.isNotEmpty
+        ? filteredSegments.first
+        : 'YouTube Music';
+    final albumName = filteredSegments.length >= 2 ? filteredSegments[1] : '';
+
+    var channelId = '';
+    if (flexCols.length > 1) {
+      final colRenderer =
+          (flexCols[1] as Map?)?['musicResponsiveListItemFlexColumnRenderer']
+              as Map?;
+      final textMap = colRenderer?['text'] as Map?;
+      final runs = textMap?['runs'] as List<dynamic>? ?? const [];
+      for (final run in runs) {
+        if (run is! Map) continue;
+        final browseId =
+            ((run['navigationEndpoint'] as Map?)?['browseEndpoint']
+                    as Map?)?['browseId']
+                ?.toString();
+        if (browseId != null && browseId.startsWith('UC')) {
+          channelId = browseId;
+          break;
+        }
+      }
+    }
+
+    final thumbs =
+        (((r['thumbnail'] as Map?)?['musicThumbnailRenderer']
+                    as Map?)?['thumbnail']
+                as Map?)?['thumbnails']
+            as List<dynamic>? ??
+        const [];
+    final rawThumb = thumbs.isNotEmpty
+        ? ((thumbs.last as Map?)?['url']?.toString() ?? '')
+        : '';
+    final thumb = _upgradeArtworkUrl(rawThumb, id);
+
+    return VibeTubeTrack(
+      id: id,
+      title: title,
+      channelName: artistName,
+      albumName: albumName,
+      channelId: channelId,
+      thumbnailUrl: thumb,
+      durationSeconds: durationSec,
+    );
+  }
+
+  VibeTubeTrack? _extractYtmTwoRow(Map<String, dynamic> r) {
+    final nav = r['navigationEndpoint'] as Map?;
+    final id = (nav?['watchEndpoint'] as Map?)?['videoId']?.toString() ?? '';
+    if (id.length != 11) return null;
+
+    final title = _text(r['title']).trim();
+    if (title.isEmpty) return null;
+
+    final subParts = _text(r['subtitle'])
+        .split('•')
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
+    if (subParts.isNotEmpty &&
+        const {'song', 'video'}.contains(subParts.first.toLowerCase())) {
+      subParts.removeAt(0);
+    }
+    final artistName = subParts.isNotEmpty ? subParts.first : 'YouTube Music';
+
+    final thumbs =
+        (((r['thumbnailRenderer'] as Map?)?['musicThumbnailRenderer']
+                    as Map?)?['thumbnail']
+                as Map?)?['thumbnails']
+            as List<dynamic>? ??
+        const [];
+    final rawThumb = thumbs.isNotEmpty
+        ? ((thumbs.last as Map?)?['url']?.toString() ?? '')
+        : '';
+    final thumb = _upgradeArtworkUrl(rawThumb, id);
+
+    return VibeTubeTrack(
+      id: id,
+      title: title,
+      channelName: artistName,
+      thumbnailUrl: thumb,
+    );
+  }
+
+  static String _upgradeArtworkUrl(String raw, String videoId) {
+    var thumb = raw;
+    if (thumb.startsWith('//')) thumb = 'https:$thumb';
+    if (thumb.isEmpty) return 'https://i.ytimg.com/vi/$videoId/hqdefault.jpg';
+    return thumb.replaceAll(RegExp(r'=w\d+-h\d+'), '=w544-h544');
   }
 
   List<VibeTubeTrack> _parseTracksDeep(Map<String, dynamic> response) {
@@ -444,11 +783,10 @@ class VibeTubeInnerTubeService {
 
     final thumbs =
         (r['thumbnail'] as Map?)?['thumbnails'] as List<dynamic>? ?? const [];
-    var thumb = thumbs.isNotEmpty
+    final rawThumb = thumbs.isNotEmpty
         ? ((thumbs.last as Map?)?['url']?.toString() ?? '')
         : '';
-    if (thumb.startsWith('//')) thumb = 'https:$thumb';
-    if (thumb.isEmpty) thumb = 'https://i.ytimg.com/vi/$id/hqdefault.jpg';
+    final thumb = _upgradeArtworkUrl(rawThumb, id);
 
     var channelName = _text(r['ownerText']);
     if (channelName.isEmpty) channelName = _text(r['shortBylineText']);

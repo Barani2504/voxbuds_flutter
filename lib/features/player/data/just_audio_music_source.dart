@@ -61,6 +61,7 @@ class YoutubeMusicSource implements MusicSource {
   bool _platformReady = false;
   bool _platformAttempted = false;
   bool _usingDirectAudio = false;
+  bool _isLoadingDirect = false;
   int _loadGeneration = 0;
   MusicPlaybackSnapshot _snapshot = MusicPlaybackSnapshot.idle;
   Timer? _clockTimer;
@@ -104,7 +105,7 @@ class YoutubeMusicSource implements MusicSource {
         );
       });
       _jaStateSub = player.playerStateStream.listen((state) {
-        if (!_usingDirectAudio) return;
+        if (!_usingDirectAudio || _isLoadingDirect) return;
         final completed = state.processingState == ja.ProcessingState.completed;
         final next = _snapshot.copyWith(
           playing: !completed && state.playing,
@@ -269,22 +270,19 @@ class YoutubeMusicSource implements MusicSource {
         !kIsWeb &&
         directPlayer != null &&
         videoId.isNotEmpty) {
+      _isLoadingDirect = true;
+      _usingDirectAudio = true;
       try {
-        final stream = await VibeTubeInnerTubeService.instance
-            .resolveAudioStream(videoId);
+        final stream = await _setDirectUrlWithRetry(
+          directPlayer,
+          videoId,
+          clampedPos,
+          loadGen,
+        );
         if (loadGen != _loadGeneration) return const Ok(null);
         if (stream != null) {
-          _usingDirectAudio = true;
           _syncClock(false);
           unawaited(_iframeController?.pauseVideo());
-          await directPlayer.setUrl(
-            stream.url,
-            headers: stream.userAgent.isNotEmpty
-                ? {'User-Agent': stream.userAgent}
-                : null,
-            initialPosition: clampedPos,
-          );
-          if (loadGen != _loadGeneration) return const Ok(null);
           if (stream.duration > Duration.zero) {
             _emit(_snapshot.copyWith(duration: stream.duration));
           }
@@ -296,16 +294,20 @@ class YoutubeMusicSource implements MusicSource {
           return const Ok(null);
         }
       } on Object {
-        // Fall through cleanly to iframe or clock playback.
+        // Fall through cleanly to YouTube IFrame controller.
+      } finally {
+        if (loadGen == _loadGeneration) {
+          _isLoadingDirect = false;
+        }
       }
     }
 
     _usingDirectAudio = false;
     unawaited(_audioPlayer?.pause());
-    _syncClock(autoPlay && _iframeController == null);
 
     final ytController = _iframeController;
     if (ytController != null && videoId.isNotEmpty) {
+      _syncClock(false);
       try {
         final startSec = clampedPos.inMilliseconds / 1000.0;
         if (autoPlay) {
@@ -326,8 +328,63 @@ class YoutubeMusicSource implements MusicSource {
           ),
         );
       }
+      return const Ok(null);
     }
+
+    if (!isFlutterTestEnv && !kIsWeb && videoId.isNotEmpty) {
+      _syncClock(false);
+      _emit(_snapshot.copyWith(playing: false));
+      return Err(
+        UnexpectedVoxError(
+          'Could not resolve playable stream for "${song.title}". Check internet connection.',
+        ),
+      );
+    }
+
+    _syncClock(autoPlay && ytController == null);
     return const Ok(null);
+  }
+
+  Future<VibeTubeAudioStream?> _setDirectUrlWithRetry(
+    ja.AudioPlayer player,
+    String videoId,
+    Duration initialPosition,
+    int loadGen,
+  ) async {
+    Future<bool> tryAttach(VibeTubeAudioStream stream) async {
+      // First try direct ExoPlayer/AVPlayer HTTP without custom UA header to avoid
+      // loopback proxy overhead on Android; fall back to matched User-Agent.
+      try {
+        await player.setUrl(stream.url, initialPosition: initialPosition);
+        return true;
+      } on Object {
+        if (loadGen != _loadGeneration) return false;
+        if (stream.userAgent.isEmpty) rethrow;
+        await player.setUrl(
+          stream.url,
+          headers: {'User-Agent': stream.userAgent},
+          initialPosition: initialPosition,
+        );
+        return true;
+      }
+    }
+
+    final stream = await VibeTubeInnerTubeService.instance.resolveAudioStream(
+      videoId,
+    );
+    if (loadGen != _loadGeneration || stream == null) return null;
+    try {
+      if (await tryAttach(stream)) return stream;
+    } on Object {
+      if (loadGen != _loadGeneration) return null;
+      VibeTubeInnerTubeService.instance.invalidateStreamCache(videoId);
+      final fresh = await VibeTubeInnerTubeService.instance.resolveAudioStream(
+        videoId,
+      );
+      if (loadGen != _loadGeneration || fresh == null) return null;
+      if (await tryAttach(fresh)) return fresh;
+    }
+    return null;
   }
 
   @override
@@ -338,6 +395,9 @@ class YoutubeMusicSource implements MusicSource {
 
     if (_usingDirectAudio && _audioPlayer != null) {
       try {
+        if (_audioPlayer!.processingState == ja.ProcessingState.completed) {
+          await _audioPlayer!.seek(Duration.zero);
+        }
         unawaited(_audioPlayer!.play());
       } on Object catch (error) {
         return Err(UnexpectedVoxError('Could not resume playback: $error'));

@@ -197,7 +197,66 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 22),
+            const SizedBox(height: 20),
+
+            if (liveFeed.isNotEmpty) ...[
+              VoxSectionHeader(
+                title: 'Top Charts · Global & India',
+                subtitle: 'Tap any track to stream instantly',
+                actionLabel: 'Search',
+                onAction: () => context.push('/search'),
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                height: 174,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: liveFeed.take(16).length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 12),
+                  itemBuilder: (context, index) {
+                    final song = liveFeed[index];
+                    final artist = catalog.artistById(song.artistId);
+                    return PressSquish(
+                      onTap: () => unawaited(
+                        player.playSong(
+                          song,
+                          contextIds: liveFeed.map((s) => s.id).toList(),
+                          contextName: 'Top Charts · Global & India',
+                        ),
+                      ),
+                      child: SizedBox(
+                        width: 128,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SonicFingerprintArt(
+                              seedId: song.albumId,
+                              imageUrl: song.effectiveThumbnailUrl,
+                              size: 120,
+                              radius: 16,
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              song.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: type.bodyStrong.copyWith(fontSize: 13),
+                            ),
+                            Text(
+                              artist.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: type.caption.copyWith(fontSize: 11.5),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 22),
+            ],
 
             // Describe it card
             Container(
@@ -387,6 +446,8 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                                         children: [
                                           SonicFingerprintArt(
                                             seedId: mix[i].albumId,
+                                            imageUrl:
+                                                mix[i].effectiveThumbnailUrl,
                                             size: 44,
                                             radius: 10,
                                           ),
@@ -494,6 +555,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                     children: [
                       SonicFingerprintArt(
                         seedId: s.albumId,
+                        imageUrl: s.effectiveThumbnailUrl,
                         size: 42,
                         radius: 10,
                       ),
@@ -583,6 +645,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                       const SizedBox(width: 12),
                       SonicFingerprintArt(
                         seedId: bridge[i].albumId,
+                        imageUrl: bridge[i].effectiveThumbnailUrl,
                         size: 38,
                         radius: 10,
                       ),
@@ -647,7 +710,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
             // Browse by genre
             const VoxSectionHeader(
               title: 'Browse by genre',
-              subtitle: 'Twelve doors in',
+              subtitle: 'Global & Indian genres',
               actionLabel: null,
             ),
             const SizedBox(height: 12),

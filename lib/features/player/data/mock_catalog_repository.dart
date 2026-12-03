@@ -262,10 +262,10 @@ class YoutubeCatalogRepository implements CatalogRepository {
       resolvedAlbums.add(
         Album(
           id: albumId,
-          title: t.channelName,
+          title: t.albumName.isNotEmpty ? t.albumName : t.channelName,
           artistId: artistId,
           year: 2026,
-          type: ReleaseType.single,
+          type: t.albumName.isNotEmpty ? ReleaseType.album : ReleaseType.single,
           crewColors: [crew, CrewIdentity.orchid, CrewIdentity.sky],
           shapeIndex: i % 5,
         ),
@@ -1362,49 +1362,79 @@ class YoutubeCatalogRepository implements CatalogRepository {
   ];
 
   static final List<GenreCategory> _genres = [
-    GenreCategory(name: 'Pop', color: CrewIdentity.rose.color, shapeIndex: 0),
-    GenreCategory(
-      name: 'Hip-hop',
-      color: CrewIdentity.moss.color,
-      shapeIndex: 1,
-    ),
-    GenreCategory(name: 'R&B', color: CrewIdentity.sky.color, shapeIndex: 2),
-    GenreCategory(
-      name: 'Electronic',
-      color: CrewIdentity.orchid.color,
-      shapeIndex: 3,
-    ),
-    GenreCategory(
-      name: 'Latin',
-      color: CrewIdentity.persimmon.color,
-      shapeIndex: 4,
-    ),
-    GenreCategory(name: 'Indie', color: CrewIdentity.clay.color, shapeIndex: 5),
-    GenreCategory(
-      name: 'Ambient',
-      color: CrewIdentity.lagoon.color,
-      shapeIndex: 6,
-    ),
-    const GenreCategory(name: 'Jazz', color: Color(0xFF2340F0), shapeIndex: 7),
     GenreCategory(
       name: 'Bollywood',
       color: CrewIdentity.marigold.color,
       shapeIndex: 8,
     ),
     GenreCategory(
+      name: 'Hindi Hits',
+      color: CrewIdentity.rose.color,
+      shapeIndex: 0,
+    ),
+    GenreCategory(
+      name: 'Tamil',
+      color: CrewIdentity.persimmon.color,
+      shapeIndex: 4,
+    ),
+    GenreCategory(
+      name: 'Telugu',
+      color: CrewIdentity.sky.color,
+      shapeIndex: 2,
+    ),
+    GenreCategory(
+      name: 'Punjabi',
+      color: CrewIdentity.moss.color,
+      shapeIndex: 1,
+    ),
+    GenreCategory(name: 'Pop', color: CrewIdentity.orchid.color, shapeIndex: 3),
+    GenreCategory(
+      name: 'Hip-hop',
+      color: CrewIdentity.moss.color,
+      shapeIndex: 5,
+    ),
+    GenreCategory(name: 'R&B', color: CrewIdentity.sky.color, shapeIndex: 6),
+    GenreCategory(
+      name: 'K-Pop',
+      color: CrewIdentity.rose.color,
+      shapeIndex: 7,
+    ),
+    GenreCategory(
+      name: 'Lo-Fi Chill',
+      color: CrewIdentity.lagoon.color,
+      shapeIndex: 9,
+    ),
+    GenreCategory(
+      name: 'Electronic',
+      color: CrewIdentity.orchid.color,
+      shapeIndex: 10,
+    ),
+    GenreCategory(
+      name: 'Latin',
+      color: CrewIdentity.persimmon.color,
+      shapeIndex: 11,
+    ),
+    GenreCategory(name: 'Indie', color: CrewIdentity.clay.color, shapeIndex: 12),
+    GenreCategory(
+      name: 'Ambient',
+      color: CrewIdentity.lagoon.color,
+      shapeIndex: 13,
+    ),
+    const GenreCategory(name: 'Jazz', color: Color(0xFF2340F0), shapeIndex: 14),
+    GenreCategory(
       name: 'T-Series',
       color: CrewIdentity.persimmon.color,
-      shapeIndex: 9,
+      shapeIndex: 15,
     ),
     GenreCategory(
       name: 'Zee Music',
       color: CrewIdentity.sky.color,
-      shapeIndex: 10,
+      shapeIndex: 16,
     ),
     GenreCategory(
       name: 'Sony Music India',
       color: CrewIdentity.orchid.color,
-      shapeIndex: 11,
+      shapeIndex: 17,
     ),
   ];
 

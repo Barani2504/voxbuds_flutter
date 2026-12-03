@@ -52,8 +52,58 @@ void main() {
     expect(shuffled.length, sample.length);
   });
 
-  test('VibeTubeInnerTubeService parses search tracks and resolves mp4a audio', () async {
+  test('VibeTubeInnerTubeService parses YTM + YT search tracks and resolves mp4a audio', () async {
     final mockClient = MockClient((request) async {
+      if (request.url.path.contains('/search') &&
+          request.url.host == 'music.youtube.com') {
+        return http.Response(
+          jsonEncode({
+            'contents': {
+              'musicResponsiveListItemRenderer': {
+                'playlistItemData': {'videoId': 'J7p4bzqLvCw'},
+                'flexColumns': [
+                  {
+                    'musicResponsiveListItemFlexColumnRenderer': {
+                      'text': {
+                        'runs': [
+                          {'text': 'Blinding Lights'},
+                        ],
+                      },
+                    },
+                  },
+                  {
+                    'musicResponsiveListItemFlexColumnRenderer': {
+                      'text': {
+                        'runs': [
+                          {'text': 'The Weeknd'},
+                          {'text': ' • '},
+                          {'text': 'After Hours'},
+                          {'text': ' • '},
+                          {'text': '3:22'},
+                        ],
+                      },
+                    },
+                  },
+                ],
+                'thumbnail': {
+                  'musicThumbnailRenderer': {
+                    'thumbnail': {
+                      'thumbnails': [
+                        {
+                          'url':
+                              'https://lh3.googleusercontent.com/cover=w120-h120-l90-rj',
+                        },
+                      ],
+                    },
+                  },
+                },
+              },
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
       if (request.url.path.contains('/search')) {
         return http.Response(
           jsonEncode({
@@ -81,6 +131,7 @@ void main() {
             },
           }),
           200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
         );
       }
       return http.Response(
@@ -104,11 +155,16 @@ void main() {
 
     final vt = VibeTubeInnerTubeService(client: mockClient);
     final tracks = await vt.searchMusic('Tum Hi Ho');
-    expect(tracks, hasLength(1));
-    expect(tracks.first.id, 'Umqb9KENgmk');
-    expect(tracks.first.channelName, 'T-Series');
-    expect(tracks.first.durationSeconds, 262);
-    expect(tracks.first.viewCount, 315000000);
+    expect(tracks, hasLength(2));
+    expect(tracks.first.id, 'J7p4bzqLvCw');
+    expect(tracks.first.channelName, 'The Weeknd');
+    expect(tracks.first.albumName, 'After Hours');
+    expect(tracks.first.durationSeconds, 202);
+    expect(tracks.first.thumbnailUrl, contains('w544-h544'));
+    expect(tracks.last.id, 'Umqb9KENgmk');
+    expect(tracks.last.channelName, 'T-Series');
+    expect(tracks.last.durationSeconds, 262);
+    expect(tracks.last.viewCount, 315000000);
 
     final audio = await vt.resolveAudioStream('Umqb9KENgmk');
     expect(audio, isNotNull);

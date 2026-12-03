@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:vox_motion/vox_motion.dart';
+import 'package:voxbuds/core/error/vox_error.dart';
 import 'package:voxbuds/core/theme/crew_identity.dart';
 import 'package:voxbuds/features/home/data/vox_home_widget_bridge.dart';
 import 'package:voxbuds/features/player/data/dominant_color_extractor.dart';
@@ -437,7 +438,17 @@ class PlayerController extends Notifier<PlayerState> {
     );
     _syncBeatSource();
     _syncHomeWidgetIfNeeded();
-    await ref.read(musicSourceProvider).loadTrack(song);
+    final result = await ref.read(musicSourceProvider).loadTrack(song);
+    if (result case Err(:final error)) {
+      if (state.currentSong.id == song.id) {
+        state = state.copyWith(
+          playing: false,
+          notice: error.message,
+        );
+        _syncBeatSource();
+        _syncHomeWidgetIfNeeded();
+      }
+    }
   }
 
   /// Seeks to normalized progress (`0.0..1.0`).

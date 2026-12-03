@@ -113,10 +113,22 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   void _onQueryChanged(String value) {
     setState(() {});
     _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 160), () {
+    final trimmedNow = value.trim();
+    if (trimmedNow.isEmpty) {
+      setState(() {
+        _debouncedTerm = '';
+        _remoteSongs = const [];
+        _searchingRemote = false;
+      });
+      return;
+    }
+    _debounce = Timer(const Duration(milliseconds: 220), () {
       if (!mounted) return;
       final trimmed = value.trim();
-      setState(() => _debouncedTerm = trimmed.toLowerCase());
+      setState(() {
+        _debouncedTerm = trimmed.toLowerCase();
+        _remoteSongs = const [];
+      });
       unawaited(_runRemoteSearch(trimmed));
     });
   }
@@ -128,7 +140,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       TextPosition(offset: value.length),
     );
     final trimmed = value.trim();
-    setState(() => _debouncedTerm = trimmed.toLowerCase());
+    setState(() {
+      _debouncedTerm = trimmed.toLowerCase();
+      _remoteSongs = const [];
+    });
     unawaited(_runRemoteSearch(trimmed));
   }
 
@@ -159,7 +174,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               .toList();
     final seenSongIds = <String>{};
     final matchedSongs = <Song>[
-      for (final s in [...localSongs, ..._remoteSongs])
+      for (final s in [..._remoteSongs, ...localSongs])
         if (seenSongIds.add(s.id)) s,
     ];
     final matchedArtists = _debouncedTerm.isEmpty
@@ -221,7 +236,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         children: [
           SafeArea(
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 108),
               children: [
                 Row(
                   children: [
@@ -248,7 +263,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                         Expanded(
                           child: TextField(
                             controller: _queryController,
+                            textInputAction: TextInputAction.search,
                             onChanged: _onQueryChanged,
+                            onSubmitted: _applyQuery,
                             style: type.body,
                             decoration: InputDecoration(
                               hintText: 'Songs, artists, podcasts, friends',
@@ -475,7 +492,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                     onChanged: (pill) => setState(() => _filter = pill),
                   ),
                   const SizedBox(height: 16),
-                  if (matchedSongs.isEmpty &&
+                  if (!_searchingRemote &&
+                      matchedSongs.isEmpty &&
                       matchedArtists.isEmpty &&
                       matchedAlbums.isEmpty &&
                       matchedPlaylists.isEmpty &&
@@ -637,6 +655,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               ],
             ),
           ),
+          const _SearchMiniPlayer(),
           if (_listenMode != null)
             _ListenOverlay(
               mode: _listenMode!,
@@ -647,6 +666,80 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               },
             ),
         ],
+      ),
+    );
+  }
+}
+
+class _SearchMiniPlayer extends ConsumerWidget {
+  const new();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = context.voxColors;
+    final type = context.voxType;
+    final catalog = ref.watch(catalogRepositoryProvider);
+    final playerState = ref.watch(playerControllerProvider);
+    final controller = ref.read(playerControllerProvider.notifier);
+    final song = playerState.currentSong;
+    final artist = catalog.artistById(song.artistId);
+
+    return Positioned(
+      left: 14,
+      right: 14,
+      bottom: 14,
+      child: SafeArea(
+        top: false,
+        child: PressSquish(
+          onTap: () => context.push('/now-playing'),
+          child: VoxGlass.surface(
+            borderRadius: 20,
+            scrimOpacity: 0.92,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(
+              children: [
+                SonicFingerprintArt(
+                  seedId: song.albumId,
+                  imageUrl: song.effectiveThumbnailUrl,
+                  size: 44,
+                  radius: 10,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        song.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: type.bodyStrong.copyWith(fontSize: 13.5),
+                      ),
+                      Text(
+                        artist.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: type.caption.copyWith(color: colors.muted),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: playerState.playing ? 'Pause' : 'Play',
+                  onPressed: () => unawaited(controller.togglePlay()),
+                  icon: Icon(
+                    playerState.playing
+                        ? Icons.pause_rounded
+                        : Icons.play_arrow_rounded,
+                    color: colors.ink,
+                    size: 28,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
