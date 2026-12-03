@@ -507,7 +507,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                       Text('Songs', style: type.title),
                       const SizedBox(height: 8),
                       for (final song in matchedSongs.take(
-                        _filter == SearchFilter.songs ? 30 : 6,
+                        _filter == SearchFilter.songs ? 40 : 12,
                       ))
                         SongRow(
                           song: song,
@@ -523,20 +523,23 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                         matchedArtists.isNotEmpty) ...[
                       Text('Artists', style: type.title),
                       const SizedBox(height: 8),
-                      for (final artist in matchedArtists)
+                      for (final artist in matchedArtists.take(12))
                         ListTile(
                           contentPadding: EdgeInsets.zero,
                           minTileHeight: 60,
-                          leading: PresenceOrb(
+                          onTap: () => _applyQuery(artist.name),
+                          leading: VoxAvatar(
                             name: artist.name,
-                            crewColor: artist.crew.color,
-                            labelColor: artist.crew.contrastLabel,
-                            glyph: artist.crew.glyph,
+                            color: artist.crew.color,
                             size: 44,
-                            liveAmbientEnabled: false,
                           ),
                           title: Text(artist.name, style: type.body),
                           subtitle: Text(artist.genre, style: type.caption),
+                          trailing: Icon(
+                            Icons.arrow_forward_ios,
+                            size: 14,
+                            color: colors.faint,
+                          ),
                         ),
                       const SizedBox(height: 16),
                     ],

@@ -1,13 +1,17 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:voxbuds/app.dart';
 import 'package:voxbuds/core/theme/crew_identity.dart';
 import 'package:voxbuds/features/library/presentation/playlist_screen.dart';
 import 'package:voxbuds/features/player/data/dominant_color_extractor.dart';
 import 'package:voxbuds/features/player/data/mock_catalog_repository.dart';
+import 'package:voxbuds/features/player/data/vibetube_innertube_service.dart';
 import 'package:voxbuds/features/player/domain/catalog_models.dart';
 import 'package:voxbuds/features/player/domain/echo_marker.dart';
 import 'package:voxbuds/features/player/presentation/controllers/player_controller.dart';
@@ -46,6 +50,70 @@ void main() {
     ];
     final shuffled = smartShuffleSongs(sample);
     expect(shuffled.length, sample.length);
+  });
+
+  test('VibeTubeInnerTubeService parses search tracks and resolves mp4a audio', () async {
+    final mockClient = MockClient((request) async {
+      if (request.url.path.contains('/search')) {
+        return http.Response(
+          jsonEncode({
+            'contents': {
+              'videoRenderer': {
+                'videoId': 'Umqb9KENgmk',
+                'title': {
+                  'runs': [
+                    {'text': 'Tum Hi Ho'},
+                  ],
+                },
+                'ownerText': {
+                  'runs': [
+                    {
+                      'text': 'T-Series',
+                      'navigationEndpoint': {
+                        'browseEndpoint': {'browseId': 'UCq-Fj5jknLsUf-MWSy4_brA'},
+                      },
+                    },
+                  ],
+                },
+                'lengthText': {'simpleText': '4:22'},
+                'viewCountText': {'simpleText': '315M views'},
+              },
+            },
+          }),
+          200,
+        );
+      }
+      return http.Response(
+        jsonEncode({
+          'playabilityStatus': {'status': 'OK'},
+          'videoDetails': {'lengthSeconds': '262'},
+          'streamingData': {
+            'adaptiveFormats': [
+              {
+                'itag': 140,
+                'url': 'https://example.googlevideo.com/audio140',
+                'mimeType': 'audio/mp4; codecs="mp4a.40.2"',
+                'bitrate': 130675,
+              },
+            ],
+          },
+        }),
+        200,
+      );
+    });
+
+    final vt = VibeTubeInnerTubeService(client: mockClient);
+    final tracks = await vt.searchMusic('Tum Hi Ho');
+    expect(tracks, hasLength(1));
+    expect(tracks.first.id, 'Umqb9KENgmk');
+    expect(tracks.first.channelName, 'T-Series');
+    expect(tracks.first.durationSeconds, 262);
+    expect(tracks.first.viewCount, 315000000);
+
+    final audio = await vt.resolveAudioStream('Umqb9KENgmk');
+    expect(audio, isNotNull);
+    expect(audio!.url, 'https://example.googlevideo.com/audio140');
+    expect(audio.duration.inSeconds, 262);
   });
 
   test(

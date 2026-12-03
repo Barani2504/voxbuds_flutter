@@ -3,21 +3,20 @@ import 'dart:async';
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:just_audio/just_audio.dart' as ja;
 import 'package:vox_motion/vox_motion.dart';
 import 'package:voxbuds/core/error/vox_error.dart';
+import 'package:voxbuds/features/player/data/vibetube_innertube_service.dart';
 import 'package:voxbuds/features/player/data/vox_audio_handler.dart';
 import 'package:voxbuds/features/player/domain/catalog_models.dart';
 import 'package:voxbuds/features/player/domain/catalog_repository.dart';
 import 'package:voxbuds/features/player/domain/music_source.dart';
 import 'package:youtube_player_iframe/youtube_player_iframe.dart' as yt;
 
-/// Production [MusicSource] backed by `youtube_player_iframe` + OS `audio_service`
-/// foreground media notifications across Android, iOS, and Web.
-///
-/// A minimal 1x1 hidden `YoutubePlayer` backed by [iframeController] is mounted
-/// at the root of `VoxBudsApp` inside `VoxMotionObserver` so the WebView/iframe
-/// pipeline stays alive across route transitions, while [VoxAudioHandler]
-/// maintains the Android foreground service and iOS/Android audio session.
+/// Production [MusicSource] combining `Code-Stride/VibeTube` InnerTube direct
+/// audio stream extraction (`just_audio`) for reliable background & unblocked
+/// playback on Android/iOS with `youtube_player_iframe` Web/fallback playback
+/// and OS `audio_service` foreground media notifications.
 class YoutubeMusicSource implements MusicSource {
   /// Creates a [YoutubeMusicSource].
   new({
@@ -28,13 +27,16 @@ class YoutubeMusicSource implements MusicSource {
   }) {
     if (enablePlatformAudio && !isFlutterTestEnv) {
       _initIframeController();
+      if (!kIsWeb) {
+        _initDirectAudioPlayer();
+      }
     }
   }
 
   /// Catalog repository providing artist & album metadata for MediaSession cards.
   final CatalogRepository catalog;
 
-  /// Whether to initialize native `youtube_player_iframe` & `audio_service`.
+  /// Whether to initialize native `just_audio`, `youtube_player_iframe`, and `audio_service`.
   final bool enablePlatformAudio;
 
   /// Optional callback fired from lock-screen / MediaSession Skip Next.
@@ -46,12 +48,20 @@ class YoutubeMusicSource implements MusicSource {
   final StreamController<MusicPlaybackSnapshot> _controller =
       StreamController<MusicPlaybackSnapshot>.broadcast();
 
+  ja.AudioPlayer? _audioPlayer;
+  StreamSubscription<Duration>? _jaPosSub;
+  StreamSubscription<Duration?>? _jaDurSub;
+  StreamSubscription<ja.PlayerState>? _jaStateSub;
+
   yt.YoutubePlayerController? _iframeController;
   StreamSubscription<yt.YoutubePlayerValue>? _ytValueSub;
   StreamSubscription<yt.YoutubeVideoState>? _ytVideoStateSub;
+
   VoxAudioHandler? _handler;
   bool _platformReady = false;
   bool _platformAttempted = false;
+  bool _usingDirectAudio = false;
+  int _loadGeneration = 0;
   MusicPlaybackSnapshot _snapshot = MusicPlaybackSnapshot.idle;
   Timer? _clockTimer;
   DateTime? _lastTickAt;
@@ -65,6 +75,52 @@ class YoutubeMusicSource implements MusicSource {
 
   @override
   MusicPlaybackSnapshot get currentState => _snapshot;
+
+  void _initDirectAudioPlayer() {
+    try {
+      final player = ja.AudioPlayer();
+      _audioPlayer = player;
+      _jaPosSub = player.positionStream.listen((pos) {
+        if (!_usingDirectAudio) return;
+        final total = _snapshot.duration;
+        final clamped = total > Duration.zero && pos > total ? total : pos;
+        final next = _snapshot.copyWith(position: clamped, completed: false);
+        _emit(next);
+        _handler?.publishLogicalState(
+          position: clamped,
+          playing: next.playing,
+          speed: next.speed,
+        );
+      });
+      _jaDurSub = player.durationStream.listen((dur) {
+        if (!_usingDirectAudio || dur == null || dur <= Duration.zero) return;
+        final next = _snapshot.copyWith(duration: dur);
+        _emit(next);
+        _handler?.publishLogicalState(
+          position: next.position,
+          playing: next.playing,
+          speed: next.speed,
+          duration: dur,
+        );
+      });
+      _jaStateSub = player.playerStateStream.listen((state) {
+        if (!_usingDirectAudio) return;
+        final completed = state.processingState == ja.ProcessingState.completed;
+        final next = _snapshot.copyWith(
+          playing: !completed && state.playing,
+          completed: completed,
+        );
+        _emit(next);
+        _handler?.publishLogicalState(
+          position: next.position,
+          playing: next.playing,
+          speed: next.speed,
+        );
+      });
+    } on Object {
+      _audioPlayer = null;
+    }
+  }
 
   void _initIframeController() {
     try {
@@ -83,9 +139,11 @@ class YoutubeMusicSource implements MusicSource {
   }
 
   void _onYoutubeValue(yt.YoutubePlayerValue value) {
+    if (_usingDirectAudio) return;
     final ytDuration = value.metaData.duration;
-    final resolvedDuration =
-        ytDuration > Duration.zero ? ytDuration : _snapshot.duration;
+    final resolvedDuration = ytDuration > Duration.zero
+        ? ytDuration
+        : _snapshot.duration;
     final completed = value.playerState == yt.PlayerState.ended;
     final playing = switch (value.playerState) {
       yt.PlayerState.playing => true,
@@ -97,7 +155,6 @@ class YoutubeMusicSource implements MusicSource {
     };
 
     if (value.playerState == yt.PlayerState.playing) {
-      // Native iframe timer is driving position; disable fallback ticker.
       _syncClock(false);
     }
 
@@ -117,6 +174,7 @@ class YoutubeMusicSource implements MusicSource {
   }
 
   void _onYoutubeVideoState(yt.YoutubeVideoState state) {
+    if (_usingDirectAudio) return;
     final nextPos = state.position;
     final total = _snapshot.duration;
     final clampedPos = total > Duration.zero && nextPos > total ? total : nextPos;
@@ -168,7 +226,10 @@ class YoutubeMusicSource implements MusicSource {
     Duration initialPosition = Duration.zero,
     bool autoPlay = true,
   }) async {
+    final loadGen = ++_loadGeneration;
     await _ensurePlatformInitialized();
+    if (loadGen != _loadGeneration) return const Ok(null);
+
     final duration = Duration(seconds: song.durationSeconds);
     final clampedPos = initialPosition > duration
         ? duration
@@ -185,7 +246,6 @@ class YoutubeMusicSource implements MusicSource {
         completed: false,
       ),
     );
-    _syncClock(autoPlay && _iframeController == null);
 
     if (_platformReady && _handler != null) {
       try {
@@ -199,12 +259,52 @@ class YoutubeMusicSource implements MusicSource {
           autoPlay: autoPlay,
         );
       } on Object {
-        // Non-fatal: UI & YouTube playback keep working without notification card.
+        // Non-fatal: UI & stream playback continue without OS notification card.
       }
     }
 
-    final ytController = _iframeController;
     final videoId = song.youtubeVideoId;
+    final directPlayer = _audioPlayer;
+    if (!isFlutterTestEnv &&
+        !kIsWeb &&
+        directPlayer != null &&
+        videoId.isNotEmpty) {
+      try {
+        final stream = await VibeTubeInnerTubeService.instance
+            .resolveAudioStream(videoId);
+        if (loadGen != _loadGeneration) return const Ok(null);
+        if (stream != null) {
+          _usingDirectAudio = true;
+          _syncClock(false);
+          unawaited(_iframeController?.pauseVideo());
+          await directPlayer.setUrl(
+            stream.url,
+            headers: stream.userAgent.isNotEmpty
+                ? {'User-Agent': stream.userAgent}
+                : null,
+            initialPosition: clampedPos,
+          );
+          if (loadGen != _loadGeneration) return const Ok(null);
+          if (stream.duration > Duration.zero) {
+            _emit(_snapshot.copyWith(duration: stream.duration));
+          }
+          if (autoPlay) {
+            unawaited(directPlayer.play());
+          } else {
+            await directPlayer.pause();
+          }
+          return const Ok(null);
+        }
+      } on Object {
+        // Fall through cleanly to iframe or clock playback.
+      }
+    }
+
+    _usingDirectAudio = false;
+    unawaited(_audioPlayer?.pause());
+    _syncClock(autoPlay && _iframeController == null);
+
+    final ytController = _iframeController;
     if (ytController != null && videoId.isNotEmpty) {
       try {
         final startSec = clampedPos.inMilliseconds / 1000.0;
@@ -221,7 +321,9 @@ class YoutubeMusicSource implements MusicSource {
         }
       } on Object catch (error) {
         return Err(
-          UnexpectedVoxError('Could not load YouTube stream for ${song.title}: $error'),
+          UnexpectedVoxError(
+            'Could not load YouTube stream for ${song.title}: $error',
+          ),
         );
       }
     }
@@ -232,9 +334,18 @@ class YoutubeMusicSource implements MusicSource {
   Future<Result<void>> play() async {
     await _ensurePlatformInitialized();
     _emit(_snapshot.copyWith(playing: true, completed: false));
-    _syncClock(_iframeController == null);
     _handler?.publishLogicalState(position: _snapshot.position, playing: true);
 
+    if (_usingDirectAudio && _audioPlayer != null) {
+      try {
+        unawaited(_audioPlayer!.play());
+      } on Object catch (error) {
+        return Err(UnexpectedVoxError('Could not resume playback: $error'));
+      }
+      return const Ok(null);
+    }
+
+    _syncClock(_iframeController == null);
     final ytController = _iframeController;
     if (ytController != null) {
       try {
@@ -251,6 +362,15 @@ class YoutubeMusicSource implements MusicSource {
     _emit(_snapshot.copyWith(playing: false));
     _syncClock(false);
     _handler?.publishLogicalState(position: _snapshot.position, playing: false);
+
+    if (_usingDirectAudio && _audioPlayer != null) {
+      try {
+        await _audioPlayer!.pause();
+      } on Object catch (error) {
+        return Err(UnexpectedVoxError('Could not pause playback: $error'));
+      }
+      return const Ok(null);
+    }
 
     final ytController = _iframeController;
     if (ytController != null) {
@@ -270,6 +390,15 @@ class YoutubeMusicSource implements MusicSource {
     final clamped = Duration(milliseconds: clampedMs);
     _emit(_snapshot.copyWith(position: clamped, completed: false));
     _handler?.publishLogicalState(position: clamped, playing: _snapshot.playing);
+
+    if (_usingDirectAudio && _audioPlayer != null) {
+      try {
+        await _audioPlayer!.seek(clamped);
+      } on Object catch (error) {
+        return Err(UnexpectedVoxError('Could not seek playback: $error'));
+      }
+      return const Ok(null);
+    }
 
     final ytController = _iframeController;
     if (ytController != null) {
@@ -294,6 +423,17 @@ class YoutubeMusicSource implements MusicSource {
       playing: _snapshot.playing,
       speed: clamped,
     );
+
+    if (_usingDirectAudio && _audioPlayer != null) {
+      try {
+        await _audioPlayer!.setSpeed(clamped);
+      } on Object catch (error) {
+        return Err(
+          UnexpectedVoxError('Could not update playback speed: $error'),
+        );
+      }
+      return const Ok(null);
+    }
 
     final ytController = _iframeController;
     if (ytController != null) {
@@ -349,6 +489,10 @@ class YoutubeMusicSource implements MusicSource {
   @override
   Future<void> dispose() async {
     _clockTimer?.cancel();
+    await _jaPosSub?.cancel();
+    await _jaDurSub?.cancel();
+    await _jaStateSub?.cancel();
+    await _audioPlayer?.dispose();
     await _ytValueSub?.cancel();
     await _ytVideoStateSub?.cancel();
     await _iframeController?.close();

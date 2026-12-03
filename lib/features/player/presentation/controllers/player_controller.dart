@@ -28,6 +28,11 @@ final catalogRepositoryProvider = Provider<CatalogRepository>(
   (ref) => const YoutubeCatalogRepository(),
 );
 
+/// Live VibeTube global & Indian music feed loaded via InnerTube.
+final liveCatalogProvider = FutureProvider<List<Song>>(
+  (ref) => ref.watch(catalogRepositoryProvider).fetchGlobalMusicCatalog(),
+);
+
 /// Cached `compute()` isolate dominant backdrop color extractor.
 final dominantColorCacheProvider = Provider<DominantColorCache>(
   (ref) => DominantColorCache(),
@@ -479,6 +484,22 @@ class PlayerController extends Notifier<PlayerState> {
       return;
     }
     if (state.autoplay) {
+      if (!isFlutterTestEnv && state.currentSong.youtubeVideoId.isNotEmpty) {
+        final related = await catalog.fetchRelatedSongs(
+          state.currentSong.youtubeVideoId,
+        );
+        final fresh = related
+            .where((s) => s.id != state.currentSong.id && !state.hiddenIds.contains(s.id))
+            .toList();
+        if (fresh.isNotEmpty) {
+          await playSong(
+            fresh.first,
+            contextIds: fresh.map((s) => s.id).toList(),
+            contextName: 'VibeTube Radio',
+          );
+          return;
+        }
+      }
       final suggestions = state.autoplaySuggestions(catalog.songs);
       final upcoming = suggestions.isNotEmpty
           ? suggestions.first

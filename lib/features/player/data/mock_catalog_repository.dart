@@ -1,28 +1,32 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:vox_motion/vox_motion.dart';
 import 'package:voxbuds/core/theme/crew_identity.dart';
+import 'package:voxbuds/features/player/data/vibetube_innertube_service.dart';
 import 'package:voxbuds/features/player/domain/catalog_models.dart';
 import 'package:voxbuds/features/player/domain/catalog_repository.dart';
 import 'package:voxbuds/features/player/domain/echo_marker.dart';
 
-/// YouTube-backed [CatalogRepository] supporting global & Indian catalogs
-/// (T-Series, Zee Music Company, Sony Music India, and global releases), live
-/// YouTube Data API v3 search (`YOUTUBE_API_KEY` dart-define), and a
-/// lightweight public Invidious search wrapper fallback.
+/// YouTube-backed [CatalogRepository] powered by `Code-Stride/VibeTube`
+/// InnerTube endpoints (API-key-free global & Indian music discovery across
+/// T-Series, Zee Music Company, Sony Music India, and global catalogs) with
+/// optional YouTube Data API v3 and CORS Web fallbacks.
 class YoutubeCatalogRepository implements CatalogRepository {
   /// Creates a [YoutubeCatalogRepository].
   const new();
 
   static const String _ytApiKey = String.fromEnvironment('YOUTUBE_API_KEY');
-  static const String _sourceLabel = 'YouTube Music';
+  static const String _sourceLabel = 'VibeTube · YouTube Music';
 
   static final Map<String, Song> _dynamicSongs = <String, Song>{};
   static final Map<String, Artist> _dynamicArtists = <String, Artist>{};
   static final Map<String, Album> _dynamicAlbums = <String, Album>{};
+  static List<Song>? _discoverCache;
+  static Future<List<Song>>? _discoverInFlight;
 
   @override
   List<Artist> get artists => [..._artists, ..._dynamicArtists.values];
@@ -146,6 +150,16 @@ class YoutubeCatalogRepository implements CatalogRepository {
     }
 
     try {
+      // Primary: VibeTube direct YouTube InnerTube search (Android & iOS, zero API key).
+      if (!kIsWeb) {
+        final innerTubeTracks = await VibeTubeInnerTubeService.instance
+            .searchMusic(trimmed);
+        if (innerTubeTracks.isNotEmpty) {
+          return _registerVibeTubeTracks(innerTubeTracks, genreHint: trimmed);
+        }
+      }
+
+      // Secondary: YouTube Data API v3 (when key defined) or CORS Web wrapper.
       final remote = _ytApiKey.isNotEmpty
           ? await _queryYoutubeDataApiV3(trimmed)
           : await _queryPublicSearchWrapper(trimmed);
@@ -153,9 +167,132 @@ class YoutubeCatalogRepository implements CatalogRepository {
         return remote;
       }
     } on Object {
-      // Fall back cleanly to matching curated catalog tracks when offline.
+      // Fall back cleanly to curated + cached matches when offline.
     }
     return localMatches;
+  }
+
+  @override
+  Future<List<Song>> fetchGlobalMusicCatalog({String region = 'IN'}) async {
+    if (_discoverCache != null && _discoverCache!.isNotEmpty) {
+      return _discoverCache!;
+    }
+    if (isFlutterTestEnv) {
+      return _songs;
+    }
+    final existing = _discoverInFlight;
+    if (existing != null) return await existing;
+
+    final future = () async {
+      try {
+        if (!kIsWeb) {
+          final tracks = await VibeTubeInnerTubeService.instance
+              .getDiscoverMusicFeed(region: region);
+          if (tracks.isNotEmpty) {
+            final mapped = _registerVibeTubeTracks(
+              tracks,
+              genreHint: 'VibeTube Global',
+            );
+            _discoverCache = mapped;
+            return mapped;
+          }
+        } else {
+          final webTracks = await searchYouTube(
+            'Bollywood T-Series global hits',
+          );
+          if (webTracks.isNotEmpty) {
+            _discoverCache = webTracks;
+            return webTracks;
+          }
+        }
+      } on Object {
+        // Return static seeded tracks cleanly if offline.
+      } finally {
+        _discoverInFlight = null;
+      }
+      return _songs;
+    }();
+
+    _discoverInFlight = future;
+    return await future;
+  }
+
+  @override
+  Future<List<Song>> fetchRelatedSongs(String videoId) async {
+    if (isFlutterTestEnv || kIsWeb || videoId.isEmpty) {
+      return const <Song>[];
+    }
+    try {
+      final tracks = await VibeTubeInnerTubeService.instance.getRelatedMusic(
+        videoId,
+      );
+      if (tracks.isEmpty) return const <Song>[];
+      return _registerVibeTubeTracks(tracks, genreHint: 'Up Next');
+    } on Object {
+      return const <Song>[];
+    }
+  }
+
+  List<Song> _registerVibeTubeTracks(
+    List<VibeTubeTrack> tracks, {
+    required String genreHint,
+  }) {
+    final resolvedSongs = <Song>[];
+    final resolvedArtists = <Artist>[];
+    final resolvedAlbums = <Album>[];
+
+    for (var i = 0; i < tracks.length; i++) {
+      final t = tracks[i];
+      if (t.id.isEmpty) continue;
+      final channelKey = t.channelId.isNotEmpty ? t.channelId : t.channelName;
+      final crew = CrewIdentity.forUserId(channelKey);
+      final artistId = 'vt_a_${channelKey.hashCode.abs()}';
+      final albumId = 'vt_al_${t.id.hashCode.abs()}';
+
+      resolvedArtists.add(
+        Artist(
+          id: artistId,
+          name: t.channelName,
+          genre: genreHint,
+          listeners: t.viewCount > 0 ? t.viewCount : 1500000,
+          crew: crew,
+          bio: 'VibeTube · YouTube channel (${t.channelName}).',
+        ),
+      );
+      resolvedAlbums.add(
+        Album(
+          id: albumId,
+          title: t.channelName,
+          artistId: artistId,
+          year: 2026,
+          type: ReleaseType.single,
+          crewColors: [crew, CrewIdentity.orchid, CrewIdentity.sky],
+          shapeIndex: i % 5,
+        ),
+      );
+      resolvedSongs.add(
+        Song(
+          id: 'vt_${t.id}',
+          title: t.title,
+          artistId: artistId,
+          albumId: albumId,
+          durationSeconds: t.durationSeconds > 0 ? t.durationSeconds : 210,
+          plays: t.viewCount > 0 ? t.viewCount : 2400000,
+          quality: AudioQualityTier.lossless,
+          bpm: 94 + (t.id.hashCode.abs() % 44),
+          youtubeVideoId: t.id,
+          thumbnailUrl: t.thumbnailUrl,
+          license: _sourceLabel,
+        ),
+      );
+    }
+
+    registerDynamicTracks(
+      songs: resolvedSongs,
+      artists: resolvedArtists,
+      albums: resolvedAlbums,
+    );
+    return resolvedSongs;
   }
 
   Future<List<Song>> _queryYoutubeDataApiV3(String query) async {

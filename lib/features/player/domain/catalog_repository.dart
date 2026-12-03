@@ -54,9 +54,15 @@ abstract interface class CatalogRepository {
   /// Trending Search queries.
   List<String> get trendingSearches;
 
-  /// Searches YouTube Data API v3 / global + Indian catalog for [query],
-  /// registering resolved [Song], [Artist], and [Album] models in memory.
+  /// Searches YouTube via VibeTube InnerTube / Data API v3 / global catalog
+  /// for [query], registering resolved [Song], [Artist], and [Album] models.
   Future<List<Song>> searchYouTube(String query);
+
+  /// Fetches live trending & curated global/Indian music from VibeTube InnerTube.
+  Future<List<Song>> fetchGlobalMusicCatalog({String region = 'IN'});
+
+  /// Fetches YouTube-related music recommendations for [videoId].
+  Future<List<Song>> fetchRelatedSongs(String videoId);
 
   /// Registers dynamically discovered YouTube metadata into ID lookup caches.
   void registerDynamicTracks({

@@ -110,10 +110,16 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     final type = context.voxType;
     final catalog = ref.watch(catalogRepositoryProvider);
     final player = ref.read(playerControllerProvider.notifier);
+    final liveFeed = ref.watch(liveCatalogProvider).value ?? const <Song>[];
+    final seenIds = <String>{};
+    final combinedSongs = <Song>[
+      for (final s in [...liveFeed, ...catalog.songs])
+        if (seenIds.add(s.id)) s,
+    ];
 
     final pool = _humanOnly
-        ? catalog.songs.where((s) => !s.id.endsWith('9')).toList()
-        : catalog.songs;
+        ? combinedSongs.where((s) => !s.id.endsWith('9')).toList()
+        : combinedSongs;
     final localMix = _builtPrompt == null
         ? const <Song>[]
         : _describeMix(_builtPrompt!, pool);

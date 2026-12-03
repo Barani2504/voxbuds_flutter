@@ -237,6 +237,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     final dropState = ref.watch(dailyDropControllerProvider);
     final dropController = ref.read(dailyDropControllerProvider.notifier);
     final profile = ref.watch(userProfileControllerProvider);
+    final liveSongs = ref.watch(liveCatalogProvider).value ?? catalog.songs;
 
     final currentSong = playerState.currentSong;
     final currentArtist = catalog.artistById(currentSong.artistId);
@@ -933,6 +934,64 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                   unawaited(playerController.playSong(song));
                   unawaited(context.push('/now-playing'));
                 },
+              ),
+              const SizedBox(height: 24),
+
+              // Trending on VibeTube (Live InnerTube global & Indian music)
+              VoxSectionHeader(
+                title: 'Trending · Global & India',
+                subtitle: 'Live tracks via VibeTube InnerTube',
+                actionLabel: 'Explore all',
+                onAction: () => context.go('/explore'),
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                height: 176,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: liveSongs.take(12).length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 12),
+                  itemBuilder: (context, index) {
+                    final song = liveSongs[index];
+                    final artist = catalog.artistById(song.artistId);
+                    return PressSquish(
+                      onTap: () => unawaited(
+                        playerController.playSong(
+                          song,
+                          contextIds: liveSongs.map((s) => s.id).toList(),
+                          contextName: 'Trending · Global & India',
+                        ),
+                      ),
+                      child: SizedBox(
+                        width: 132,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SonicFingerprintArt(
+                              seedId: song.albumId,
+                              imageUrl: song.effectiveThumbnailUrl,
+                              size: 124,
+                              radius: 16,
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              song.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: type.bodyStrong.copyWith(fontSize: 13),
+                            ),
+                            Text(
+                              artist.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: type.caption.copyWith(fontSize: 11.5),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
               ),
               const SizedBox(height: 26),
 

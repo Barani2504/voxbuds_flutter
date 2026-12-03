@@ -489,6 +489,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
                               else
                                 SonicFingerprintArt(
                                   seedId: album.id,
+                                  imageUrl: song.effectiveThumbnailUrl,
                                   size: artSize,
                                   radius: 28,
                                   showShadow: true,
