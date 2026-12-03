@@ -236,7 +236,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         children: [
           SafeArea(
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 108),
+              padding: EdgeInsets.fromLTRB(
+                voxHorizontalInset(context, minPadding: 16, maxWidth: 780),
+                12,
+                voxHorizontalInset(context, minPadding: 16, maxWidth: 780),
+                108,
+              ),
               children: [
                 Row(
                   children: [

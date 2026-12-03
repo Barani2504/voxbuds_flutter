@@ -1193,13 +1193,13 @@ class ImpellerMeshShader extends StatefulWidget {
 }
 
 class _ImpellerMeshShaderState extends State<ImpellerMeshShader> {
-  static Future<ui.FragmentProgram>? _programFuture;
+  static Future<ui.FragmentProgram?>? _programFuture;
 
-  Future<ui.FragmentProgram>? _resolveProgram() {
+  Future<ui.FragmentProgram?>? _resolveProgram() {
     if (isFlutterTestEnv) return null;
     return _programFuture ??= ui.FragmentProgram.fromAsset(
       'shaders/mesh_wash.frag',
-    );
+    ).then<ui.FragmentProgram?>((p) => p).catchError((_) => null);
   }
 
   @override
@@ -1214,7 +1214,7 @@ class _ImpellerMeshShaderState extends State<ImpellerMeshShader> {
     final future = _resolveProgram();
     if (future == null) return fallback;
 
-    return FutureBuilder<ui.FragmentProgram>(
+    return FutureBuilder<ui.FragmentProgram?>(
       future: future,
       builder: (context, snapshot) {
         final program = snapshot.data;
@@ -1402,7 +1402,7 @@ class VoxSectionHeader extends StatelessWidget {
                 minimumSize: const Size(44, 36),
                 padding: const EdgeInsets.symmetric(horizontal: 8),
               ),
-              child: Text(
+                child: Text(
                 actionLabel!,
                 style: type.bodyStrong.copyWith(
                   fontSize: 13.5,
@@ -1414,4 +1414,43 @@ class VoxSectionHeader extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Centers full-screen or desktop-web route content inside a comfortable
+/// reading width ([maxWidth]) while letting edge-to-edge backdrops bleed
+/// behind it.
+class VoxCenteredStage extends StatelessWidget {
+  /// Creates a [VoxCenteredStage].
+  const new({
+    required this.child,
+    super.key,
+    this.maxWidth = 760,
+  });
+
+  /// Inner screen content.
+  final Widget child;
+
+  /// Maximum width before centering on wide tablets and Web desktops.
+  final double maxWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: maxWidth),
+        child: child,
+      ),
+    );
+  }
+}
+
+/// Computes symmetrical horizontal inset so scrollable pages stay within
+/// [maxWidth] on desktop Web & iPad while keeping exact [minPadding] on phones.
+double voxHorizontalInset(
+  BuildContext context, {
+  double minPadding = 18,
+  double maxWidth = 760,
+}) {
+  final width = MediaQuery.sizeOf(context).width;
+  return math.max(minPadding, (width - maxWidth) / 2);
 }

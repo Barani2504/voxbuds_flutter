@@ -1,3 +1,8 @@
+import 'dart:ui' show PointerDeviceKind;
+
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vox_motion/vox_motion.dart';
@@ -57,6 +62,7 @@ class VoxBudsApp extends ConsumerWidget {
               child: MaterialApp.router(
                 routerConfig: router,
                 locale: locale ?? localeOverride,
+                scrollBehavior: const _VoxScrollBehavior(),
                 onGenerateTitle: (context) =>
                     AppLocalizations.of(context).appTitle,
                 debugShowCheckedModeBanner: false,
@@ -75,7 +81,27 @@ class VoxBudsApp extends ConsumerWidget {
                   mood: motion.mood,
                 ),
                 builder: (context, child) {
-                  return DropLayer(child: child ?? const SizedBox.shrink());
+                  final brightness = Theme.of(context).brightness;
+                  final isDark = brightness == Brightness.dark;
+                  final overlayStyle = isDark
+                      ? const SystemUiOverlayStyle(
+                          statusBarColor: Colors.transparent,
+                          statusBarIconBrightness: Brightness.light,
+                          statusBarBrightness: Brightness.dark,
+                          systemNavigationBarColor: Colors.transparent,
+                          systemNavigationBarIconBrightness: Brightness.light,
+                        )
+                      : const SystemUiOverlayStyle(
+                          statusBarColor: Colors.transparent,
+                          statusBarIconBrightness: Brightness.dark,
+                          statusBarBrightness: Brightness.light,
+                          systemNavigationBarColor: Colors.transparent,
+                          systemNavigationBarIconBrightness: Brightness.dark,
+                        );
+                  return AnnotatedRegion<SystemUiOverlayStyle>(
+                    value: overlayStyle,
+                    child: DropLayer(child: child ?? const SizedBox.shrink()),
+                  );
                 },
               ),
             ),
@@ -83,5 +109,43 @@ class VoxBudsApp extends ConsumerWidget {
         ),
       ),
     );
+  }
+}
+
+/// Cross-platform scroll behavior supporting mouse/trackpad drag on Web,
+/// native Cupertino bouncing overscroll on iOS/macOS, and `.no-scrollbar`
+/// clean edge visuals across viewports.
+class _VoxScrollBehavior extends MaterialScrollBehavior {
+  const new();
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => const {
+    PointerDeviceKind.touch,
+    PointerDeviceKind.mouse,
+    PointerDeviceKind.trackpad,
+    PointerDeviceKind.stylus,
+    PointerDeviceKind.invertedStylus,
+    PointerDeviceKind.unknown,
+  };
+
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) {
+    if (!kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.iOS ||
+            defaultTargetPlatform == TargetPlatform.macOS)) {
+      return const BouncingScrollPhysics(
+        parent: AlwaysScrollableScrollPhysics(),
+      );
+    }
+    return super.getScrollPhysics(context);
+  }
+
+  @override
+  Widget buildScrollbar(
+    BuildContext context,
+    Widget child,
+    ScrollableDetails details,
+  ) {
+    return child;
   }
 }

@@ -150,8 +150,10 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
         tintColor: headerBg,
         calmLevel: motion.effectiveLevel,
         isDark: isDark,
-        child: Stack(
-          children: [
+        child: VoxCenteredStage(
+          maxWidth: 820,
+          child: Stack(
+            children: [
             CustomScrollView(
               slivers: [
                 SliverAppBar(
@@ -627,7 +629,8 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                   ),
                 ),
               ),
-          ],
+            ],
+          ),
         ),
       ),
     );

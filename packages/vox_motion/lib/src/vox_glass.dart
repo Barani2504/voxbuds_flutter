@@ -1,5 +1,7 @@
+import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 /// Frosted Midnight Violet Glass panel matching Tailwind `.glass`
@@ -134,10 +136,16 @@ class VoxGlass extends StatelessWidget {
         ? Colors.white.withValues(alpha: 0.09)
         : const Color(0xFF141028).withValues(alpha: 0.09);
 
+    // Web CanvasKit / Safari suffer frame drops when stacking large sigma blurs.
+    final effectiveSigma = kIsWeb ? math.min<double>(blurSigma, 16) : blurSigma;
+
     Widget inner = ClipRRect(
       borderRadius: radius,
       child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
+        filter: ImageFilter.blur(
+          sigmaX: effectiveSigma,
+          sigmaY: effectiveSigma,
+        ),
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: effectiveFill,

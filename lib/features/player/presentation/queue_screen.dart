@@ -63,8 +63,10 @@ class QueueScreen extends ConsumerWidget {
       body: AuroraBackdrop(
         calmLevel: motion.effectiveLevel,
         isDark: isDark,
-        child: CustomScrollView(
-          slivers: [
+        child: VoxCenteredStage(
+          maxWidth: 740,
+          child: CustomScrollView(
+            slivers: [
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(18, 12, 18, 8),
@@ -396,6 +398,7 @@ class QueueScreen extends ConsumerWidget {
               ),
             const SliverToBoxAdapter(child: SizedBox(height: 36)),
           ],
+          ),
         ),
       ),
     );

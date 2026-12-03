@@ -99,8 +99,10 @@ class _LyricsScreenState extends ConsumerState<LyricsScreen> {
       body: VoxMeshBackground(
         palette: album.crewColors.map((c) => c.color).toList(),
         child: SafeArea(
-          child: Column(
-            children: [
+          child: VoxCenteredStage(
+            maxWidth: 720,
+            child: Column(
+              children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(10, 8, 12, 8),
                 child: Row(
@@ -386,6 +388,7 @@ class _LyricsScreenState extends ConsumerState<LyricsScreen> {
                 ),
               ),
             ],
+            ),
           ),
         ),
       ),

@@ -517,8 +517,10 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
       body: _ChatWallpaperLayer(
         wallpaper: _wallpaper,
         colors: colors,
-        child: Column(
-          children: [
+        child: VoxCenteredStage(
+          maxWidth: 740,
+          child: Column(
+            children: [
             // Floating Now Playing capsule matching React Conversation
             if (friendListening != null)
               Padding(
@@ -828,6 +830,7 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
               ),
             ),
           ],
+          ),
         ),
       ),
     );

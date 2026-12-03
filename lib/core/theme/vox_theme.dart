@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:vox_motion/vox_motion.dart';
 import 'package:voxbuds/core/theme/vox_colors.dart';
@@ -78,6 +79,21 @@ abstract final class VoxTheme {
       dividerColor: colors.line,
       shadowColor: Colors.transparent,
       fontFamily: VoxType.bodyFamily,
+      splashFactory: kIsWeb ? NoSplash.splashFactory : InkSparkle.splashFactory,
+      hoverColor: colors.glassFill,
+      highlightColor: colors.glassFill,
+      pageTransitionsTheme: kIsWeb
+          ? const PageTransitionsTheme(
+              builders: <TargetPlatform, PageTransitionsBuilder>{
+                TargetPlatform.android: FadeUpwardsPageTransitionsBuilder(),
+                TargetPlatform.iOS: FadeUpwardsPageTransitionsBuilder(),
+                TargetPlatform.macOS: FadeUpwardsPageTransitionsBuilder(),
+                TargetPlatform.windows: FadeUpwardsPageTransitionsBuilder(),
+                TargetPlatform.linux: FadeUpwardsPageTransitionsBuilder(),
+                TargetPlatform.fuchsia: FadeUpwardsPageTransitionsBuilder(),
+              },
+            )
+          : null,
       textTheme: TextTheme(
         displaySmall: type.display,
         headlineSmall: type.title,

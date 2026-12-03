@@ -107,7 +107,14 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
         calmLevel: motion.effectiveLevel,
         isDark: isDark,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: EdgeInsets.symmetric(
+            horizontal: voxHorizontalInset(
+              context,
+              minPadding: 16,
+              maxWidth: 720,
+            ),
+            vertical: 16,
+          ),
           children: [
             Row(
               children: [

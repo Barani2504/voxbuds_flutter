@@ -108,7 +108,20 @@ class _ArtistScreenState extends ConsumerState<ArtistScreen> {
                 child: SafeArea(
                   bottom: false,
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+                    padding: EdgeInsets.fromLTRB(
+                      voxHorizontalInset(
+                        context,
+                        minPadding: 16,
+                        maxWidth: 820,
+                      ),
+                      8,
+                      voxHorizontalInset(
+                        context,
+                        minPadding: 16,
+                        maxWidth: 820,
+                      ),
+                      20,
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -165,7 +178,12 @@ class _ArtistScreenState extends ConsumerState<ArtistScreen> {
             ),
           ),
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(18, 16, 18, 40),
+            padding: EdgeInsets.fromLTRB(
+              voxHorizontalInset(context, minPadding: 18, maxWidth: 820),
+              16,
+              voxHorizontalInset(context, minPadding: 18, maxWidth: 820),
+              40,
+            ),
             sliver: SliverList.list(
               children: [
                 Row(

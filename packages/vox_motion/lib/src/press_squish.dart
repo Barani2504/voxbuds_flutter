@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vox_motion/src/tokens.dart';
@@ -37,39 +38,54 @@ class PressSquish extends StatefulWidget {
 
 class _PressSquishState extends State<PressSquish> {
   bool _pressed = false;
+  bool _hovered = false;
 
   @override
   Widget build(BuildContext context) {
     final calm =
         Theme.of(context).extension<VoxMotionTheme>()?.calmLevel ??
         CalmLevel.full;
-    final targetScale = (!_pressed || calm == CalmLevel.still)
+    final interactive = widget.onTap != null || widget.onLongPress != null;
+    final targetScale = calm == CalmLevel.still || !interactive
         ? 1.0
-        : widget.scaleDown;
+        : _pressed
+        ? widget.scaleDown
+        : _hovered
+        ? 1.012
+        : 1.0;
 
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapDown: widget.onTap == null && widget.onLongPress == null
-          ? null
-          : (_) {
-              setState(() => _pressed = true);
-              if (widget.enableHaptic) {
-                unawaited(HapticFeedback.selectionClick());
-              }
-            },
-      onTapCancel: () {
-        if (_pressed) setState(() => _pressed = false);
-      },
-      onTapUp: (_) {
-        if (_pressed) setState(() => _pressed = false);
-      },
-      onTap: widget.onTap,
-      onLongPress: widget.onLongPress,
-      child: AnimatedScale(
-        scale: targetScale,
-        duration: const Duration(milliseconds: 110),
-        curve: Curves.easeOutCubic,
-        child: widget.child,
+    return MouseRegion(
+      cursor: interactive ? SystemMouseCursors.click : MouseCursor.defer,
+      onEnter: interactive ? (_) => setState(() => _hovered = true) : null,
+      onExit: interactive
+          ? (_) {
+              if (_hovered) setState(() => _hovered = false);
+            }
+          : null,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: !interactive
+            ? null
+            : (_) {
+                setState(() => _pressed = true);
+                if (widget.enableHaptic && !kIsWeb) {
+                  unawaited(HapticFeedback.selectionClick());
+                }
+              },
+        onTapCancel: () {
+          if (_pressed) setState(() => _pressed = false);
+        },
+        onTapUp: (_) {
+          if (_pressed) setState(() => _pressed = false);
+        },
+        onTap: widget.onTap,
+        onLongPress: widget.onLongPress,
+        child: AnimatedScale(
+          scale: targetScale,
+          duration: const Duration(milliseconds: 110),
+          curve: Curves.easeOutCubic,
+          child: widget.child,
+        ),
       ),
     );
   }

@@ -392,9 +392,10 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
         .where((f) => f.online)
         .take(3)
         .toList();
+    final screenSize = MediaQuery.sizeOf(context);
     final artSize = math.min<double>(
       316,
-      MediaQuery.sizeOf(context).width - 64,
+      math.min(screenSize.width - 64, screenSize.height * 0.39),
     );
     final easeBack = state.scrubbing && !motion.isStill;
     final meshPalette = album.crewColors.map((c) => c.color).toList();

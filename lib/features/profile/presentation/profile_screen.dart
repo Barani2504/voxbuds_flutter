@@ -131,7 +131,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         calmLevel: motion.effectiveLevel,
         isDark: isDark,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 40),
+          padding: EdgeInsets.fromLTRB(
+            voxHorizontalInset(context, minPadding: 20, maxWidth: 720),
+            4,
+            voxHorizontalInset(context, minPadding: 20, maxWidth: 720),
+            40,
+          ),
           children: [
             RepaintBoundary(
               key: _stickerBoundaryKey,

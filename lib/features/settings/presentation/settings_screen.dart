@@ -168,7 +168,12 @@ class SettingsScreen extends ConsumerWidget {
         calmLevel: motion.effectiveLevel,
         isDark: isDark,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(18, 8, 18, 40),
+          padding: EdgeInsets.fromLTRB(
+            voxHorizontalInset(context, minPadding: 18, maxWidth: 680),
+            8,
+            voxHorizontalInset(context, minPadding: 18, maxWidth: 680),
+            40,
+          ),
           children: [
             // Raised Profile card matching React Settings
             PressSquish(

@@ -63,7 +63,12 @@ class _CreatePlaylistScreenState extends ConsumerState<CreatePlaylistScreen> {
         title: Text('New playlist', style: type.title),
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 36),
+        padding: EdgeInsets.fromLTRB(
+          voxHorizontalInset(context, minPadding: 20, maxWidth: 620),
+          12,
+          voxHorizontalInset(context, minPadding: 20, maxWidth: 620),
+          36,
+        ),
         children: [
           Center(
             child: Column(
@@ -154,7 +159,7 @@ class _CreatePlaylistScreenState extends ConsumerState<CreatePlaylistScreen> {
             crossAxisCount: 2,
             crossAxisSpacing: 10,
             mainAxisSpacing: 10,
-            childAspectRatio: 1.8,
+            childAspectRatio: 1.55,
             children: [
               for (final option in const [
                 (

@@ -374,8 +374,12 @@ void main() {
   testWidgets('ArtistScreen and CreatePlaylistScreen render React-matched controls', (
     tester,
   ) async {
-    await tester.binding.setSurfaceSize(const Size(412, 892));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
+    tester.view.devicePixelRatio = 1.0;
+    tester.view.physicalSize = const Size(412, 892);
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
 
     await tester.pumpWidget(
       const ProviderScope(
@@ -396,5 +400,25 @@ void main() {
     expect(find.text('New playlist'), findsOneWidget);
     expect(find.text('Who can listen'), findsOneWidget);
     expect(find.text('Create playlist'), findsOneWidget);
+  });
+
+  testWidgets('Wide Web/iPad VoxShell renders React 3-column layout and dock', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1.0;
+    tester.view.physicalSize = const Size(1360, 860);
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    await tester.pumpWidget(const ProviderScope(child: VoxBudsApp()));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Your playlists'), findsOneWidget);
+    expect(find.text('Buds are listening'), findsOneWidget);
+    expect(find.text('Next in queue'), findsOneWidget);
+    expect(find.byTooltip('Lyrics'), findsOneWidget);
+    expect(find.byTooltip('Queue'), findsOneWidget);
   });
 }

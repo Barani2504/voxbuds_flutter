@@ -184,7 +184,20 @@ class _VoxRoomScreenState extends ConsumerState<VoxRoomScreen> {
                 ),
               Expanded(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(18, 6, 18, 20),
+                  padding: EdgeInsets.fromLTRB(
+                    voxHorizontalInset(
+                      context,
+                      minPadding: 18,
+                      maxWidth: 680,
+                    ),
+                    6,
+                    voxHorizontalInset(
+                      context,
+                      minPadding: 18,
+                      maxWidth: 680,
+                    ),
+                    20,
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [

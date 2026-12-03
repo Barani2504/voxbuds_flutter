@@ -91,6 +91,15 @@ class SonicFingerprintArt extends StatelessWidget {
                   Image.network(
                     imageUrl!,
                     fit: BoxFit.cover,
+                    frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+                      if (wasSynchronouslyLoaded) return child;
+                      return AnimatedOpacity(
+                        opacity: frame == null ? 0.0 : 1.0,
+                        duration: const Duration(milliseconds: 220),
+                        curve: Curves.easeOut,
+                        child: child,
+                      );
+                    },
                     errorBuilder: (_, _, _) => const SizedBox.shrink(),
                   ),
                 DecoratedBox(
@@ -163,13 +172,13 @@ class ImpellerCoverShader extends StatefulWidget {
 }
 
 class _ImpellerCoverShaderState extends State<ImpellerCoverShader> {
-  static Future<ui.FragmentProgram>? _programFuture;
+  static Future<ui.FragmentProgram?>? _programFuture;
 
-  Future<ui.FragmentProgram>? _resolveProgram() {
+  Future<ui.FragmentProgram?>? _resolveProgram() {
     if (isFlutterTestEnv) return null;
     return _programFuture ??= ui.FragmentProgram.fromAsset(
       'shaders/cover_glow.frag',
-    );
+    ).then<ui.FragmentProgram?>((p) => p).catchError((_) => null);
   }
 
   @override
@@ -186,7 +195,7 @@ class _ImpellerCoverShaderState extends State<ImpellerCoverShader> {
     final future = _resolveProgram();
     if (future == null) return fallback;
 
-    return FutureBuilder<ui.FragmentProgram>(
+    return FutureBuilder<ui.FragmentProgram?>(
       future: future,
       builder: (context, snapshot) {
         final program = snapshot.data;
