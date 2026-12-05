@@ -12,8 +12,8 @@ permissions:
 
 jobs:
   appium-e2e:
-    name: Appium 2 E2E (Android API 30)
-    runs-on: ubuntu-22.04
+    name: Appium 2 E2E (Android API 34)
+    runs-on: ubuntu-latest
     timeout-minutes: 25
 
     steps:
@@ -83,10 +83,11 @@ jobs:
       - name: Run Appium E2E Suite on Android Emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 30
-          target: default
+          api-level: 34
+          target: google_apis
           arch: x86_64
-          ram-size: 2048
+          profile: pixel_6
+          ram-size: 4096
           heap-size: 512
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
@@ -149,6 +150,7 @@ jobs:
             export VOX_QA_BACKEND_URL="http://127.0.0.1:54321"
 
             cd "$GITHUB_WORKSPACE/qa/appium"
+            set +e
             timeout 12m "$PYTEST_BIN" \
               -v \
               --timeout=90 \
@@ -156,6 +158,11 @@ jobs:
               --self-contained-html \
               --junitxml=reports/junit-results.xml \
               --alluredir=reports/allure-results
+            PYTEST_EXIT=$?
+            set -e
+            echo "Pytest finished with exit code $PYTEST_EXIT"
+            ls -la reports reports/screenshots || true
+            exit "$PYTEST_EXIT"
 
       - name: Publish Appium JUnit Summary to GitHub Actions
         if: always()
@@ -166,7 +173,7 @@ jobs:
           xml_path = "qa/appium/reports/junit-results.xml"
           if not summary_path:
               raise SystemExit(0)
-          lines = ["## VoxBuds Appium Android E2E Test Report (API 33)\n"]
+          lines = ["## VoxBuds Appium Android E2E Test Report (API 34)\n"]
           if not os.path.exists(xml_path):
               lines.append("> JUnit XML was not generated. Check uploaded `appium-server.log` / `supabase-e2e-server.log` artifact.\n")
           else:
