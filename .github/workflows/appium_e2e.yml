@@ -12,8 +12,8 @@ permissions:
 
 jobs:
   appium-e2e:
-    name: Appium 2 E2E (Android API 33)
-    runs-on: ubuntu-latest
+    name: Appium 2 E2E (Android API 30)
+    runs-on: ubuntu-22.04
     timeout-minutes: 25
 
     steps:
@@ -77,11 +77,13 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+          sudo chmod 666 /dev/kvm || true
+          ls -la /dev/kvm || true
 
       - name: Run Appium E2E Suite on Android Emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 33
+          api-level: 30
           target: default
           arch: x86_64
           ram-size: 2048
