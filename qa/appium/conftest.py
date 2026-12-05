@@ -75,6 +75,9 @@ def driver(qa_config: dict[str, str]) -> Generator[webdriver.Remote, None, None]
     options.disable_window_animation = True
     options.set_capability("appium:ignoreHiddenApiPolicyError", True)
     options.set_capability("appium:enableMultiWindows", True)
+    options.set_capability("appium:adbExecTimeout", 60000)
+    options.set_capability("appium:uiautomator2ServerInstallTimeout", 60000)
+    options.set_capability("appium:uiautomator2ServerLaunchTimeout", 60000)
 
     drv = webdriver.Remote(qa_config["appium_url"], options=options)
     drv.implicitly_wait(2)

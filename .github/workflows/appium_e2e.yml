@@ -12,9 +12,9 @@ permissions:
 
 jobs:
   appium-e2e:
-    name: Appium 2 E2E (Android API 34)
+    name: Appium 2 E2E (Android API 33)
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 25
 
     steps:
       - name: Checkout repository
@@ -81,13 +81,11 @@ jobs:
       - name: Run Appium E2E Suite on Android Emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
-          target: google_apis
+          api-level: 33
+          target: default
           arch: x86_64
-          profile: pixel_6
-          ram-size: 4096
+          ram-size: 2048
           heap-size: 512
-          disk-size: 6144M
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: |
@@ -96,12 +94,12 @@ jobs:
 
             echo "Starting CI Supabase E2E backend server..."
             "$GITHUB_WORKSPACE/.qa_venv/bin/python" "$GITHUB_WORKSPACE/qa/appium/mock_server/supabase_e2e_server.py" \
-              > "$GITHUB_WORKSPACE/qa/appium/reports/supabase-e2e-server.log" 2>&1 &
+              </dev/null >"$GITHUB_WORKSPACE/qa/appium/reports/supabase-e2e-server.log" 2>&1 &
             SERVER_PID=$!
 
             cleanup() {
-              kill "${APPIUM_PID:-}" 2>/dev/null || true
-              kill "${SERVER_PID:-}" 2>/dev/null || true
+              kill -9 "${APPIUM_PID:-}" 2>/dev/null || true
+              kill -9 "${SERVER_PID:-}" 2>/dev/null || true
             }
             trap cleanup EXIT
 
@@ -122,7 +120,7 @@ jobs:
 
             echo "Starting Appium server ($APPIUM_BIN)..."
             "$APPIUM_BIN" --relaxed-security --port 4723 \
-              > "$GITHUB_WORKSPACE/qa/appium/reports/appium-server.log" 2>&1 &
+              </dev/null >"$GITHUB_WORKSPACE/qa/appium/reports/appium-server.log" 2>&1 &
             APPIUM_PID=$!
 
             APPIUM_READY=0
@@ -149,8 +147,9 @@ jobs:
             export VOX_QA_BACKEND_URL="http://127.0.0.1:54321"
 
             cd "$GITHUB_WORKSPACE/qa/appium"
-            "$PYTEST_BIN" \
+            timeout 12m "$PYTEST_BIN" \
               -v \
+              --timeout=90 \
               --html=reports/appium-report.html \
               --self-contained-html \
               --junitxml=reports/junit-results.xml \
@@ -165,7 +164,7 @@ jobs:
           xml_path = "qa/appium/reports/junit-results.xml"
           if not summary_path:
               raise SystemExit(0)
-          lines = ["## VoxBuds Appium Android E2E Test Report (API 34)\n"]
+          lines = ["## VoxBuds Appium Android E2E Test Report (API 33)\n"]
           if not os.path.exists(xml_path):
               lines.append("> JUnit XML was not generated. Check uploaded `appium-server.log` / `supabase-e2e-server.log` artifact.\n")
           else:

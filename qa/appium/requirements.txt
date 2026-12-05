@@ -2,5 +2,6 @@ Appium-Python-Client>=4.2.1,<7.0
 selenium>=4.26.1,<5.0
 pytest>=8.3.4
 pytest-html>=4.1.1
+pytest-timeout>=2.3.1
 allure-pytest>=2.13.5
 requests>=2.32.3
