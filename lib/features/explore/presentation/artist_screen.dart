@@ -292,7 +292,9 @@ class _ArtistScreenState extends ConsumerState<ArtistScreen> {
                             unawaited(
                               controller.playSong(
                                 albumSongs.first,
-                                contextIds: albumSongs.map((s) => s.id).toList(),
+                                contextIds: albumSongs
+                                    .map((s) => s.id)
+                                    .toList(),
                                 contextName: album.title,
                               ),
                             );

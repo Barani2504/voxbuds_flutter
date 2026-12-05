@@ -15,11 +15,7 @@ import 'package:voxbuds/features/social/domain/social_models.dart';
 @immutable
 class VoxAuthResult {
   /// Creates a [VoxAuthResult].
-  const new({
-    required this.ok,
-    this.profile,
-    this.errorMessage,
-  });
+  const new({required this.ok, this.profile, this.errorMessage});
 
   final bool ok;
   final RemoteProfileRecord? profile;
@@ -96,11 +92,7 @@ class RemoteUserStateRecord {
 @immutable
 class RemoteTracksBundle {
   /// Creates a [RemoteTracksBundle].
-  const new({
-    required this.songs,
-    required this.artists,
-    required this.albums,
-  });
+  const new({required this.songs, required this.artists, required this.albums});
 
   final List<Song> songs;
   final List<Artist> artists;
@@ -196,8 +188,7 @@ class SupabaseBackendService {
     if (sb == null) {
       return const VoxAuthResult(
         ok: false,
-        errorMessage:
-            'Backend not connected. Configure SUPABASE_ANON_KEY in .env or Settings.',
+        errorMessage: 'Backend not connected. Configure SUPABASE_ANON_KEY in .env or Settings.',
       );
     }
     final normalizedEmail = email.trim().toLowerCase();
@@ -252,8 +243,7 @@ class SupabaseBackendService {
     if (sb == null) {
       return const VoxAuthResult(
         ok: false,
-        errorMessage:
-            'Backend not connected. Configure SUPABASE_ANON_KEY in .env or Settings.',
+        errorMessage: 'Backend not connected. Configure SUPABASE_ANON_KEY in .env or Settings.',
       );
     }
     final normalizedEmail = email.trim().toLowerCase();
@@ -262,10 +252,7 @@ class SupabaseBackendService {
       final response = await sb.auth.signUp(
         email: normalizedEmail,
         password: password,
-        data: {
-          'display_name': displayName.trim(),
-          'username': cleanUsername,
-        },
+        data: {'display_name': displayName.trim(), 'username': cleanUsername},
       );
       final user = response.user;
       if (user == null) {
@@ -860,9 +847,7 @@ class SupabaseBackendService {
       archived: row['archived'] as bool? ?? false,
       favorite: row['favorite'] as bool? ?? false,
       isLive: row['is_live'] as bool? ?? false,
-      disappearing: _disappearingFromLabel(
-        row['disappearing']?.toString(),
-      ),
+      disappearing: _disappearingFromLabel(row['disappearing']?.toString()),
     );
   }
 
@@ -994,9 +979,7 @@ class SupabaseBackendService {
   }
 
   /// Subscribes to live Supabase Realtime updates for `vox_friendships`.
-  RealtimeChannel? subscribeToFriendships(
-    void Function() onFriendshipChanged,
-  ) {
+  RealtimeChannel? subscribeToFriendships(void Function() onFriendshipChanged) {
     final sb = client;
     if (sb == null) return null;
     final channel = sb.channel('vox_friendships_stream')
@@ -1273,8 +1256,8 @@ class SupabaseBackendService {
           circleId: row['circle_id']?.toString() ?? '',
           text: row['body']?.toString(),
           emoji: row['emoji']?.toString(),
-          voiceDurationSeconds:
-              (row['voice_duration_seconds'] as num?)?.toInt(),
+          voiceDurationSeconds: (row['voice_duration_seconds'] as num?)
+              ?.toInt(),
         );
       }).toList();
     } on Object {

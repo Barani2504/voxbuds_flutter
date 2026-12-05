@@ -230,15 +230,21 @@ class YoutubeCatalogRepository implements CatalogRepository {
           Future<List<Song>>.syncValue(const <Song>[]),
         open
             .searchAudius(trimmed)
-            .then((tracks) => _registerOpenMusicTracks(tracks, genreHint: trimmed))
+            .then(
+              (tracks) => _registerOpenMusicTracks(tracks, genreHint: trimmed),
+            )
             .catchError((_) => const <Song>[]),
         open
             .searchJamendo(trimmed)
-            .then((tracks) => _registerOpenMusicTracks(tracks, genreHint: trimmed))
+            .then(
+              (tracks) => _registerOpenMusicTracks(tracks, genreHint: trimmed),
+            )
             .catchError((_) => const <Song>[]),
         open
             .searchItunesTracks(trimmed)
-            .then((tracks) => _registerOpenMusicTracks(tracks, genreHint: trimmed))
+            .then(
+              (tracks) => _registerOpenMusicTracks(tracks, genreHint: trimmed),
+            )
             .catchError((_) => const <Song>[]),
       ]);
 
@@ -299,10 +305,8 @@ class YoutubeCatalogRepository implements CatalogRepository {
           open
               .fetchJamendoTrending()
               .then(
-                (tracks) => _registerOpenMusicTracks(
-                  tracks,
-                  genreHint: 'Jamendo',
-                ),
+                (tracks) =>
+                    _registerOpenMusicTracks(tracks, genreHint: 'Jamendo'),
               )
               .catchError((_) => const <Song>[]),
           open
@@ -373,7 +377,8 @@ class YoutubeCatalogRepository implements CatalogRepository {
       final t = tracks[i];
       if (t.id.isEmpty || t.streamUrl.isEmpty) continue;
       final crew = CrewIdentity.forUserId('${t.source}_${t.artistName}');
-      final artistId = '${t.source.toLowerCase()}_a_${t.artistName.hashCode.abs()}';
+      final artistId =
+          '${t.source.toLowerCase()}_a_${t.artistName.hashCode.abs()}';
       final albumId = '${t.source.toLowerCase()}_al_${t.id.hashCode.abs()}';
 
       resolvedArtists.add(
@@ -392,7 +397,9 @@ class YoutubeCatalogRepository implements CatalogRepository {
           title: t.albumTitle.isNotEmpty ? t.albumTitle : t.artistName,
           artistId: artistId,
           year: 2026,
-          type: t.albumTitle.isNotEmpty ? ReleaseType.album : ReleaseType.single,
+          type: t.albumTitle.isNotEmpty
+              ? ReleaseType.album
+              : ReleaseType.single,
           crewColors: [crew, CrewIdentity.orchid, CrewIdentity.sky],
           shapeIndex: i % 5,
         ),
@@ -641,10 +648,14 @@ class YoutubeCatalogRepository implements CatalogRepository {
         if (res.statusCode != 200) continue;
 
         final decoded = jsonDecode(res.body);
-        final list = (decoded is Map ? decoded['items'] as List<dynamic>? : decoded as List<dynamic>?)
-            ?.whereType<Map<String, dynamic>>()
-            .take(10)
-            .toList() ?? const [];
+        final list =
+            (decoded is Map
+                    ? decoded['items'] as List<dynamic>?
+                    : decoded as List<dynamic>?)
+                ?.whereType<Map<String, dynamic>>()
+                .take(10)
+                .toList() ??
+            const [];
         if (list.isEmpty) continue;
 
         final resolvedSongs = <Song>[];
@@ -668,7 +679,8 @@ class YoutubeCatalogRepository implements CatalogRepository {
               ((item['duration'] ?? item['lengthSeconds']) as num?)?.toInt() ??
               210;
           final views =
-              ((item['views'] ?? item['viewCount']) as num?)?.toInt() ?? 1000000;
+              ((item['views'] ?? item['viewCount']) as num?)?.toInt() ??
+              1000000;
           final thumbUrl = item['thumbnail'] as String?;
           final crew = CrewIdentity.forUserId(author);
           final artistId = 'yt_a_${author.hashCode.abs()}';
@@ -730,7 +742,8 @@ class YoutubeCatalogRepository implements CatalogRepository {
   }
 
   static int _parseIso8601Duration(String iso) {
-    final match = RegExp(r'PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?').firstMatch(iso);
+    final match = RegExp(r'PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?')
+        .firstMatch(iso);
     if (match == null) return 210;
     final h = int.tryParse(match.group(1) ?? '') ?? 0;
     final m = int.tryParse(match.group(2) ?? '') ?? 0;
@@ -745,7 +758,6 @@ class YoutubeCatalogRepository implements CatalogRepository {
       .replaceAll('&quot;', '"')
       .replaceAll('&lt;', '<')
       .replaceAll('&gt;', '>');
-
 
   static final List<GenreCategory> _genres = [
     GenreCategory(
@@ -763,11 +775,7 @@ class YoutubeCatalogRepository implements CatalogRepository {
       color: CrewIdentity.persimmon.color,
       shapeIndex: 4,
     ),
-    GenreCategory(
-      name: 'Telugu',
-      color: CrewIdentity.sky.color,
-      shapeIndex: 2,
-    ),
+    GenreCategory(name: 'Telugu', color: CrewIdentity.sky.color, shapeIndex: 2),
     GenreCategory(
       name: 'Punjabi',
       color: CrewIdentity.moss.color,
@@ -780,11 +788,7 @@ class YoutubeCatalogRepository implements CatalogRepository {
       shapeIndex: 5,
     ),
     GenreCategory(name: 'R&B', color: CrewIdentity.sky.color, shapeIndex: 6),
-    GenreCategory(
-      name: 'K-Pop',
-      color: CrewIdentity.rose.color,
-      shapeIndex: 7,
-    ),
+    GenreCategory(name: 'K-Pop', color: CrewIdentity.rose.color, shapeIndex: 7),
     GenreCategory(
       name: 'Lo-Fi Chill',
       color: CrewIdentity.lagoon.color,
@@ -800,7 +804,11 @@ class YoutubeCatalogRepository implements CatalogRepository {
       color: CrewIdentity.persimmon.color,
       shapeIndex: 11,
     ),
-    GenreCategory(name: 'Indie', color: CrewIdentity.clay.color, shapeIndex: 12),
+    GenreCategory(
+      name: 'Indie',
+      color: CrewIdentity.clay.color,
+      shapeIndex: 12,
+    ),
     GenreCategory(
       name: 'Ambient',
       color: CrewIdentity.lagoon.color,

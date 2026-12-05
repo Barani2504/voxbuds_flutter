@@ -106,8 +106,7 @@ class VibeTubeInnerTubeService {
     'gl': 'IN',
     'clientName': 'WEB_REMIX',
     'clientVersion': '1.20250714.01.00',
-    'userAgent':
-        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+    'userAgent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
   };
 
   static const Map<String, dynamic> _webClient = {
@@ -115,8 +114,7 @@ class VibeTubeInnerTubeService {
     'gl': 'IN',
     'clientName': 'WEB',
     'clientVersion': '2.20250713.00.00',
-    'userAgent':
-        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+    'userAgent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
   };
 
   static const List<Map<String, dynamic>> _playerClients = [
@@ -130,8 +128,7 @@ class VibeTubeInnerTubeService {
       'osVersion': '12L',
       'hl': 'en',
       'gl': 'IN',
-      '_ua':
-          'com.google.android.apps.youtube.vr.oculus/1.62.27 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip',
+      '_ua': 'com.google.android.apps.youtube.vr.oculus/1.62.27 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip',
       '_clientNameId': '28',
     },
     {
@@ -143,8 +140,7 @@ class VibeTubeInnerTubeService {
       'osVersion': '18.3.2.22D82',
       'hl': 'en',
       'gl': 'IN',
-      '_ua':
-          'com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)',
+      '_ua': 'com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)',
       '_clientNameId': '5',
     },
     {
@@ -153,8 +149,7 @@ class VibeTubeInnerTubeService {
       'hl': 'en',
       'gl': 'IN',
       '_thirdPartyEmbedUrl': 'https://www.youtube.com/',
-      '_ua':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+      '_ua': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
       '_clientNameId': '85',
     },
     {
@@ -179,11 +174,12 @@ class VibeTubeInnerTubeService {
     _streamCache.remove(videoId);
   }
 
-  Map<String, String> _headers(String? ua, {String origin = 'https://www.youtube.com'}) => {
+  Map<String, String> _headers(
+    String? ua, {
+    String origin = 'https://www.youtube.com',
+  }) => {
     'Content-Type': 'application/json',
-    'User-Agent':
-        ua ??
-        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+    'User-Agent': ua ?? 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
     'Accept': '*/*',
     'Accept-Language': 'en-US,en;q=0.9',
     'Origin': origin,
@@ -239,9 +235,9 @@ class VibeTubeInnerTubeService {
       clientNameId: '67',
       clientVersion: _ytmClient['clientVersion'] as String?,
     );
-    return _parseYtmTracksDeep(
-      res,
-    ).where((t) => !t.isLive && t.durationSeconds >= 20).toList();
+    return _parseYtmTracksDeep(res)
+        .where((t) => !t.isLive && t.durationSeconds >= 20)
+        .toList();
   }
 
   Future<List<VibeTubeTrack>> _searchYoutubeWeb(
@@ -251,18 +247,14 @@ class VibeTubeInnerTubeService {
     final client = Map<String, dynamic>.from(_webClient)
       ..['gl'] = region.toUpperCase();
     try {
-      final response = await _post(
-        'search',
-        {
-          'query': query,
-          'context': {'client': client},
-          'params': _filterVideos,
-        },
-        userAgent: _webClient['userAgent'] as String?,
-      );
-      final parsed = _parseTracksDeep(
-        response,
-      ).where((t) => !t.isLive && t.durationSeconds >= 20).toList();
+      final response = await _post('search', {
+        'query': query,
+        'context': {'client': client},
+        'params': _filterVideos,
+      }, userAgent: _webClient['userAgent'] as String?);
+      final parsed = _parseTracksDeep(response)
+          .where((t) => !t.isLive && t.durationSeconds >= 20)
+          .toList();
       if (parsed.isNotEmpty) return parsed;
     } on Object {
       // Fall through to ANDROID InnerTube client.
@@ -288,9 +280,9 @@ class VibeTubeInnerTubeService {
         clientNameId: '3',
         clientVersion: '20.10.38',
       );
-      return _parseTracksDeep(
-        response,
-      ).where((t) => !t.isLive && t.durationSeconds >= 20).toList();
+      return _parseTracksDeep(response)
+          .where((t) => !t.isLive && t.durationSeconds >= 20)
+          .toList();
     } on Object {
       return const <VibeTubeTrack>[];
     }
@@ -317,7 +309,9 @@ class VibeTubeInnerTubeService {
     }
 
     try {
-      addAll(await _searchYtm(trimmed, region: region, params: _ytmFilterSongs));
+      addAll(
+        await _searchYtm(trimmed, region: region, params: _ytmFilterSongs),
+      );
     } on Object {
       // Fall through cleanly.
     }
@@ -338,7 +332,9 @@ class VibeTubeInnerTubeService {
 
   /// Loads live Spotify-style India & Global songs from YouTube Music
   /// (`FEmusic_explore` + multi-language/regional song queries).
-  Future<List<VibeTubeTrack>> getDiscoverMusicFeed({String region = 'IN'}) async {
+  Future<List<VibeTubeTrack>> getDiscoverMusicFeed({
+    String region = 'IN',
+  }) async {
     const queries = [
       'Arijit Singh Kesariya Tum Hi Ho Hindi',
       'Anirudh Ravichander Tamil hits',
@@ -428,9 +424,9 @@ class VibeTubeInnerTubeService {
         clientNameId: '67',
         clientVersion: _ytmClient['clientVersion'] as String?,
       );
-      final ytmTracks = _parseYtmTracksDeep(
-        response,
-      ).where((t) => t.id != videoId && !t.isLive).toList();
+      final ytmTracks = _parseYtmTracksDeep(response)
+          .where((t) => t.id != videoId && !t.isLive)
+          .toList();
       if (ytmTracks.isNotEmpty) return ytmTracks;
     } on Object {
       // Fall back to standard YouTube /next.
@@ -441,9 +437,9 @@ class VibeTubeInnerTubeService {
         'videoId': videoId,
         'context': {'client': _webClient},
       }, userAgent: _webClient['userAgent'] as String?);
-      return _parseTracksDeep(
-        response,
-      ).where((t) => t.id != videoId && !t.isLive).toList();
+      return _parseTracksDeep(response)
+          .where((t) => t.id != videoId && !t.isLive)
+          .toList();
     } on Object {
       return const <VibeTubeTrack>[];
     }
@@ -469,7 +465,8 @@ class VibeTubeInnerTubeService {
 
     await Future.wait(
       _playerClients.map((raw) async {
-        final cfg = Map<String, dynamic>.from(raw)..['gl'] = region.toUpperCase();
+        final cfg = Map<String, dynamic>.from(raw)
+          ..['gl'] = region.toUpperCase();
         final ua = cfg.remove('_ua') as String?;
         final clientId = cfg.remove('_clientNameId') as String?;
         final thirdPartyEmbed = cfg.remove('_thirdPartyEmbedUrl') as String?;
@@ -487,7 +484,9 @@ class VibeTubeInnerTubeService {
               'videoId': videoId,
               'context': contextMap,
               'playbackContext': {
-                'contentPlaybackContext': {'html5Preference': 'HTML5_PREF_WANTS'},
+                'contentPlaybackContext': {
+                  'html5Preference': 'HTML5_PREF_WANTS',
+                },
               },
               'contentCheckOk': true,
               'racyCheckOk': true,
@@ -526,7 +525,9 @@ class VibeTubeInnerTubeService {
             final isAudioOnly = mime.startsWith('audio/');
             final isMp4Audio = isAudioOnly && mime.contains('mp4a');
             final hasAudio =
-                isAudioOnly || mime.contains('mp4a') || item['audioQuality'] != null;
+                isAudioOnly ||
+                mime.contains('mp4a') ||
+                item['audioQuality'] != null;
             if (!hasAudio) continue;
 
             candidates.add(
@@ -625,7 +626,8 @@ class VibeTubeInnerTubeService {
     String colText(int idx) {
       if (idx >= flexCols.length) return '';
       final col = flexCols[idx] as Map?;
-      final renderer = col?['musicResponsiveListItemFlexColumnRenderer'] as Map?;
+      final renderer =
+          col?['musicResponsiveListItemFlexColumnRenderer'] as Map?;
       return _text(renderer?['text']).trim();
     }
 
@@ -639,9 +641,12 @@ class VibeTubeInnerTubeService {
         .where((s) => s.isNotEmpty)
         .toList();
     if (segments.isNotEmpty &&
-        const {'song', 'video', 'single', 'ep'}.contains(
-          segments.first.toLowerCase(),
-        )) {
+        const {
+          'song',
+          'video',
+          'single',
+          'ep',
+        }.contains(segments.first.toLowerCase())) {
       segments.removeAt(0);
     }
 
@@ -657,7 +662,8 @@ class VibeTubeInnerTubeService {
       final fixedCols = r['fixedColumns'] as List<dynamic>? ?? const [];
       if (fixedCols.isNotEmpty) {
         final fixedRenderer =
-            (fixedCols.first as Map?)?['musicResponsiveListItemFixedColumnRenderer']
+            (fixedCols.first
+                    as Map?)?['musicResponsiveListItemFixedColumnRenderer']
                 as Map?;
         final fixedText = _text(fixedRenderer?['text']).trim();
         final fixedDur = _parseDurationText(fixedText);
@@ -818,7 +824,8 @@ class VibeTubeInnerTubeService {
     for (final key in const ['ownerText', 'shortBylineText']) {
       final runs = (r[key] as Map?)?['runs'] as List<dynamic>?;
       final nav = (runs?.firstOrNull as Map?)?['navigationEndpoint'] as Map?;
-      final browseId = (nav?['browseEndpoint'] as Map?)?['browseId']?.toString();
+      final browseId = (nav?['browseEndpoint'] as Map?)?['browseId']
+          ?.toString();
       if (browseId != null && browseId.isNotEmpty) {
         channelId = browseId;
         break;
@@ -898,8 +905,7 @@ class VibeTubeInnerTubeService {
       if (vid != null && vid.length == 11) return vid;
       final nav = node['navigationEndpoint'];
       if (nav is Map) {
-        final watchId =
-            (nav['watchEndpoint'] as Map?)?['videoId']?.toString();
+        final watchId = (nav['watchEndpoint'] as Map?)?['videoId']?.toString();
         if (watchId != null && watchId.length == 11) return watchId;
       }
       for (final v in node.values) {
@@ -950,15 +956,13 @@ class VibeTubeInnerTubeService {
     if (text.isEmpty) return 0;
     final trimmed = text.trim();
     final lower = trimmed.toLowerCase();
-    final token = RegExp(
-      r'[\d][\d.,\u00A0\u202F ]*[\d]|[\d]',
-    ).firstMatch(trimmed);
+    final token = RegExp(r'[\d][\d.,\u00A0\u202F ]*[\d]|[\d]')
+        .firstMatch(trimmed);
     if (token == null) {
       return int.tryParse(trimmed.replaceAll(RegExp(r'[^\d]'), '')) ?? 0;
     }
-    final suffixMatch = RegExp(
-      r'^\s*([KMBTkmbt])\b',
-    ).firstMatch(trimmed.substring(token.end));
+    final suffixMatch = RegExp(r'^\s*([KMBTkmbt])\b')
+        .firstMatch(trimmed.substring(token.end));
     final n = _parseLocalisedNumber(token.group(0)!);
 
     const wordMultipliers = <String, double>{

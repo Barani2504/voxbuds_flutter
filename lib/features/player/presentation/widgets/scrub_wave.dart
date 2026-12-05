@@ -134,8 +134,7 @@ class _ScrubWaveState extends ConsumerState<ScrubWave>
     final effectiveProgress = _dragProgress ?? widget.progress;
     final restColor = widget.inactiveBarColor ?? colors.line;
 
-    final animateBreath =
-        widget.playing && motion.isFull && !isFlutterTestEnv;
+    final animateBreath = widget.playing && motion.isFull && !isFlutterTestEnv;
     if (animateBreath && !_breathController.isAnimating) {
       _breathController.repeat();
     } else if (!animateBreath && _breathController.isAnimating) {

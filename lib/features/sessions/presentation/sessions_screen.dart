@@ -30,7 +30,6 @@ class SessionsScreen extends ConsumerStatefulWidget {
 
 class _SessionsScreenState extends ConsumerState<SessionsScreen> {
   Stream<Offset>? _tiltStream;
-  final Set<String> _remindedIds = {'u1'};
 
   @override
   void initState() {
@@ -45,7 +44,6 @@ class _SessionsScreenState extends ConsumerState<SessionsScreen> {
     final roomState = ref.watch(sessionsControllerProvider);
     final catalog = ref.watch(catalogRepositoryProvider);
     final profile = ref.watch(userProfileControllerProvider);
-    final playerController = ref.read(playerControllerProvider.notifier);
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -62,10 +60,16 @@ class _SessionsScreenState extends ConsumerState<SessionsScreen> {
                     children: [
                       PressSquish(
                         onTap: () => unawaited(showProfileSheet(context)),
-                        child: VoxAvatar(
-                          name: profile.displayName,
-                          color: profile.crew.color,
-                          size: 34,
+                        child: Semantics(
+                          button: true,
+                          label: 'Open profile',
+                          child: VoxAvatar(
+                            name: profile.displayName.isEmpty
+                                ? 'You'
+                                : profile.displayName,
+                            color: profile.crew.color,
+                            size: 34,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -98,11 +102,7 @@ class _SessionsScreenState extends ConsumerState<SessionsScreen> {
                             Expanded(
                               child: Text('Pass the Aux', style: type.title),
                             ),
-                            Icon(
-                              Icons.shuffle,
-                              color: colors.link,
-                              size: 20,
-                            ),
+                            Icon(Icons.shuffle, color: colors.link, size: 20),
                           ],
                         ),
                         const SizedBox(height: 6),
@@ -241,69 +241,23 @@ class _SessionsScreenState extends ConsumerState<SessionsScreen> {
                     ),
                   const SizedBox(height: 24),
 
-                  // Coming up
-                  Text('Coming up', style: type.sectionTitle),
-                  const SizedBox(height: 10),
-                  for (final up in _upcoming)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
+                  // Scheduled rooms are surfaced dynamically once created
+                  if (roomState.rooms.isEmpty)
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: colors.surface,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: colors.line),
+                      ),
                       child: Row(
                         children: [
-                          Container(
-                            width: 48,
-                            padding: const EdgeInsets.symmetric(vertical: 6),
-                            decoration: BoxDecoration(
-                              color: colors.surface,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: colors.line),
-                            ),
-                            child: Column(
-                              children: [
-                                Text(
-                                  up.day,
-                                  style: type.caption.copyWith(
-                                    fontSize: 10.5,
-                                    color: colors.cyan,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                Text(up.time, style: type.bodyStrong),
-                              ],
-                            ),
-                          ),
+                          Icon(Icons.radio, color: colors.muted, size: 22),
                           const SizedBox(width: 12),
                           Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(up.title, style: type.bodyStrong),
-                                Text(up.host, style: type.caption),
-                              ],
-                            ),
-                          ),
-                          IconButton(
-                            tooltip: 'Remind me',
-                            onPressed: () {
-                              setState(() {
-                                if (_remindedIds.contains(up.id)) {
-                                  _remindedIds.remove(up.id);
-                                } else {
-                                  _remindedIds.add(up.id);
-                                }
-                              });
-                              playerController.notify(
-                                _remindedIds.contains(up.id)
-                                    ? 'Reminder set for ${up.title}'
-                                    : 'Reminder removed',
-                              );
-                            },
-                            icon: Icon(
-                              _remindedIds.contains(up.id)
-                                  ? Icons.notifications_active
-                                  : Icons.notifications_none,
-                              color: _remindedIds.contains(up.id)
-                                  ? colors.link
-                                  : colors.muted,
+                            child: Text(
+                              'No live rooms right now. Tap Go live to start a Pass the Aux or Sync Room.',
+                              style: type.caption.copyWith(color: colors.muted),
                             ),
                           ),
                         ],
@@ -523,46 +477,10 @@ class _LiveRoomRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            Text(
-              'Join',
-              style: type.bodyStrong.copyWith(color: colors.link),
-            ),
+            Text('Join', style: type.bodyStrong.copyWith(color: colors.link)),
           ],
         ),
       ),
     );
   }
 }
-
-class _UpcomingSession {
-  const new({
-    required this.id,
-    required this.day,
-    required this.time,
-    required this.title,
-    required this.host,
-  });
-
-  final String id;
-  final String day;
-  final String time;
-  final String title;
-  final String host;
-}
-
-const _upcoming = [
-  _UpcomingSession(
-    id: 'u1',
-    day: 'SUN',
-    time: '19:00',
-    title: 'Lo-fi Study Hall',
-    host: 'Hosted by Priya · Sync Room',
-  ),
-  _UpcomingSession(
-    id: 'u2',
-    day: 'FRI',
-    time: '22:00',
-    title: 'Late Night Vinyl Swap',
-    host: 'Hosted by Noor · Pass the Aux',
-  ),
-];

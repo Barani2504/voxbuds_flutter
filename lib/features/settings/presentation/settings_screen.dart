@@ -88,9 +88,7 @@ class SettingsScreen extends ConsumerWidget {
       ref
           .read(playerControllerProvider.notifier)
           .notify(
-            backend.isReady
-                ? 'Keys imported to Supabase backend'
-                : 'Saved locally (add SUPABASE_ANON_KEY in .env for cloud sync)',
+            backend.isReady ? 'Keys imported to Supabase backend' : 'Saved locally (add SUPABASE_ANON_KEY in .env for cloud sync)',
           );
     }
     ytCtrl.dispose();
@@ -186,7 +184,9 @@ class SettingsScreen extends ConsumerWidget {
                             onTap: () {
                               ref
                                   .read(localeControllerProvider.notifier)
-                                  .locale = Locale(opt.locale.languageCode);
+                                  .locale = Locale(
+                                opt.locale.languageCode,
+                              );
                               Navigator.of(sheetCtx).pop();
                             },
                           ),
@@ -379,23 +379,29 @@ class SettingsScreen extends ConsumerWidget {
                       _ThemeOptionPill(
                         label: 'Auto',
                         active: themeMode == ThemeMode.system,
-                        onTap: () => ref
-                            .read(themeModeControllerProvider.notifier)
-                            .themeMode = ThemeMode.system,
+                        onTap: () =>
+                            ref
+                                    .read(themeModeControllerProvider.notifier)
+                                    .themeMode =
+                                ThemeMode.system,
                       ),
                       _ThemeOptionPill(
                         icon: Icons.dark_mode_outlined,
                         active: themeMode == ThemeMode.dark,
-                        onTap: () => ref
-                            .read(themeModeControllerProvider.notifier)
-                            .themeMode = ThemeMode.dark,
+                        onTap: () =>
+                            ref
+                                    .read(themeModeControllerProvider.notifier)
+                                    .themeMode =
+                                ThemeMode.dark,
                       ),
                       _ThemeOptionPill(
                         icon: Icons.light_mode_outlined,
                         active: themeMode == ThemeMode.light,
-                        onTap: () => ref
-                            .read(themeModeControllerProvider.notifier)
-                            .themeMode = ThemeMode.light,
+                        onTap: () =>
+                            ref
+                                    .read(themeModeControllerProvider.notifier)
+                                    .themeMode =
+                                ThemeMode.light,
                       ),
                     ],
                   ),
@@ -405,8 +411,7 @@ class SettingsScreen extends ConsumerWidget {
             const SizedBox(height: 10),
             InkWell(
               borderRadius: BorderRadius.circular(14),
-              onTap: () =>
-                  _showLanguagePicker(context, ref, currentLocaleCode),
+              onTap: () => _showLanguagePicker(context, ref, currentLocaleCode),
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 10),
                 child: Row(
@@ -546,9 +551,8 @@ class SettingsScreen extends ConsumerWidget {
                         child: VoxGlassButton(
                           label: 'Import keys',
                           height: 40,
-                          onPressed: () => unawaited(
-                            _showImportKeysDialog(context, ref),
-                          ),
+                          onPressed: () =>
+                              unawaited(_showImportKeysDialog(context, ref)),
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -659,11 +663,7 @@ class _SettingToggleRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 12),
-          VoxToggle(
-            value: value,
-            semanticLabel: title,
-            onChanged: onChanged,
-          ),
+          VoxToggle(value: value, semanticLabel: title, onChanged: onChanged),
         ],
       ),
     );
@@ -671,12 +671,7 @@ class _SettingToggleRow extends StatelessWidget {
 }
 
 class _ThemeOptionPill extends StatelessWidget {
-  const new({
-    required this.active,
-    required this.onTap,
-    this.label,
-    this.icon,
-  });
+  const new({required this.active, required this.onTap, this.label, this.icon});
 
   final String? label;
   final IconData? icon;
@@ -697,11 +692,7 @@ class _ThemeOptionPill extends StatelessWidget {
           borderRadius: BorderRadius.circular(999),
         ),
         child: icon != null
-            ? Icon(
-                icon,
-                size: 18,
-                color: active ? colors.ink : colors.muted,
-              )
+            ? Icon(icon, size: 18, color: active ? colors.ink : colors.muted)
             : Text(
                 label ?? '',
                 style: type.caption.copyWith(

@@ -75,8 +75,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
       }
       if (s.title.toLowerCase().contains(q.split(' ').first)) score += 2;
       return (s, score);
-    }).toList()
-      ..sort((a, b) => b.$2.compareTo(a.$2));
+    }).toList()..sort((a, b) => b.$2.compareTo(a.$2));
     return scored.map((e) => e.$1).take(5).toList();
   }
 
@@ -168,7 +167,9 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                   onChanged: (v) {
                     setState(() => _humanOnly = v);
                     player.notify(
-                      v ? 'Showing human-made music only' : 'Showing everything',
+                      v
+                          ? 'Showing human-made music only'
+                          : 'Showing everything',
                     );
                   },
                 ),
@@ -292,9 +293,10 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                             minLines: 2,
                             style: type.body,
                             decoration: InputDecoration(
-                              hintText:
-                                  'rainy tram ride, a bit hopeful, no sad piano',
-                              hintStyle: type.body.copyWith(color: colors.faint),
+                              hintText: 'rainy tram ride, a bit hopeful, no sad piano',
+                              hintStyle: type.body.copyWith(
+                                color: colors.faint,
+                              ),
                               border: InputBorder.none,
                               isDense: true,
                               contentPadding: const EdgeInsets.symmetric(
@@ -498,10 +500,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
 
             // Discovery Dial
             Text('Discovery Dial', style: type.sectionTitle),
-            Text(
-              'Turn from familiar towards the unknown',
-              style: type.caption,
-            ),
+            Text('Turn from familiar towards the unknown', style: type.caption),
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.all(14),
@@ -726,7 +725,11 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
               ),
               itemBuilder: (context, index) {
                 final genre = catalog.genres[index];
-                final bg = Color.lerp(genre.color, const Color(0xFF0B0B12), 0.22)!;
+                final bg = Color.lerp(
+                  genre.color,
+                  const Color(0xFF0B0B12),
+                  0.22,
+                )!;
                 return VoxStagger(
                   index: index,
                   child: PressSquish(
@@ -837,8 +840,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                         ),
                       ),
                       onTap: () => setState(() {
-                        _openChannelId =
-                            _openChannelId == ch.id ? null : ch.id;
+                        _openChannelId = _openChannelId == ch.id ? null : ch.id;
                       }),
                     ),
                     if (_openChannelId == ch.id)
@@ -865,7 +867,11 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                               const SizedBox(height: 10),
                               Row(
                                 children: [
-                                  for (var i = 0; i < ch.pollOptions.length; i++)
+                                  for (
+                                    var i = 0;
+                                    i < ch.pollOptions.length;
+                                    i++
+                                  )
                                     Expanded(
                                       child: Padding(
                                         padding: EdgeInsets.only(
@@ -873,8 +879,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                                         ),
                                         child: PressSquish(
                                           onTap: () => setState(
-                                            () =>
-                                                _channelPollVotes[ch.id] = i,
+                                            () => _channelPollVotes[ch.id] = i,
                                           ),
                                           child: Container(
                                             padding: const EdgeInsets.symmetric(

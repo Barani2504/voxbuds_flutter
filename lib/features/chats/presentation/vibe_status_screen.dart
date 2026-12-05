@@ -40,21 +40,28 @@ class _VibeStatusScreenState extends ConsumerState<VibeStatusScreen>
   bool _recordingVoice = false;
 
   static const _kinds = ['Song', 'Mood', 'Photo', 'Text', 'Voice'];
-  static const _moods = ['Nocturnal', 'Euphoric', 'Mellow', 'Driving', 'Dreamy'];
+  static const _moods = [
+    'Nocturnal',
+    'Euphoric',
+    'Mellow',
+    'Driving',
+    'Dreamy',
+  ];
   static const _reactions = ['🔥', '💜', '🙌', '😭', '🪩'];
 
   @override
   void initState() {
     super.initState();
-    _friendIndex = _friendIds.indexOf(widget.who).clamp(0, _friendIds.length - 1);
-    _storyProgress = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 6),
-    )..addStatusListener((status) {
-        if (status == AnimationStatus.completed && mounted) {
-          _nextStory();
-        }
-      });
+    _friendIndex = _friendIds
+        .indexOf(widget.who)
+        .clamp(0, _friendIds.length - 1);
+    _storyProgress =
+        AnimationController(vsync: this, duration: const Duration(seconds: 6))
+          ..addStatusListener((status) {
+            if (status == AnimationStatus.completed && mounted) {
+              _nextStory();
+            }
+          });
 
     if (widget.who != 'me' && !isFlutterTestEnv) {
       _storyProgress.forward(from: 0);
@@ -181,7 +188,9 @@ class _VibeStatusScreenState extends ConsumerState<VibeStatusScreen>
                                   return FractionallySizedBox(
                                     alignment: Alignment.centerLeft,
                                     widthFactor: v.clamp(0.0, 1.0),
-                                    child: const ColoredBox(color: Colors.white),
+                                    child: const ColoredBox(
+                                      color: Colors.white,
+                                    ),
                                   );
                                 },
                               ),
@@ -336,9 +345,7 @@ class _VibeStatusScreenState extends ConsumerState<VibeStatusScreen>
                           ],
                         ),
                       ),
-                      VoxEqualizer(
-                        playing: playerState.playing,
-                      ),
+                      VoxEqualizer(playing: playerState.playing),
                       const SizedBox(width: 8),
                       IconButton(
                         tooltip: 'Add to queue',
@@ -376,7 +383,9 @@ class _VibeStatusScreenState extends ConsumerState<VibeStatusScreen>
                       GestureDetector(
                         onTap: () {
                           setState(() => _selectedReaction = emoji);
-                          playerController.notify('Reacted $emoji to ${friend.name}');
+                          playerController.notify(
+                            'Reacted $emoji to ${friend.name}',
+                          );
                         },
                         child: AnimatedScale(
                           scale: _selectedReaction == emoji ? 1.18 : 1.0,
@@ -392,7 +401,10 @@ class _VibeStatusScreenState extends ConsumerState<VibeStatusScreen>
                                   : Colors.black.withValues(alpha: 0.35),
                             ),
                             alignment: Alignment.center,
-                            child: Text(emoji, style: const TextStyle(fontSize: 18)),
+                            child: Text(
+                              emoji,
+                              style: const TextStyle(fontSize: 18),
+                            ),
                           ),
                         ),
                       ),
@@ -420,7 +432,8 @@ class _VibeStatusScreenState extends ConsumerState<VibeStatusScreen>
                             controller: _replyController,
                             style: type.body.copyWith(color: Colors.white),
                             decoration: InputDecoration(
-                              hintText: 'Reply to ${friend.name.split(' ').first}...',
+                              hintText:
+                                  'Reply to ${friend.name.split(' ').first}...',
                               hintStyle: type.caption.copyWith(
                                 color: Colors.white.withValues(alpha: 0.6),
                               ),
@@ -435,7 +448,9 @@ class _VibeStatusScreenState extends ConsumerState<VibeStatusScreen>
                           final txt = _replyController.text.trim();
                           if (txt.isNotEmpty) {
                             _replyController.clear();
-                            playerController.notify('Sent reply to ${friend.name}');
+                            playerController.notify(
+                              'Sent reply to ${friend.name}',
+                            );
                             context.pop();
                           }
                         },
@@ -574,7 +589,8 @@ class _VibeStatusScreenState extends ConsumerState<VibeStatusScreen>
                 ),
               ] else if (_composeKind == 'Voice') ...[
                 GestureDetector(
-                  onTap: () => setState(() => _recordingVoice = !_recordingVoice),
+                  onTap: () =>
+                      setState(() => _recordingVoice = !_recordingVoice),
                   child: AnimatedScale(
                     scale: _recordingVoice ? 1.12 : 1.0,
                     duration: const Duration(milliseconds: 200),
@@ -598,7 +614,9 @@ class _VibeStatusScreenState extends ConsumerState<VibeStatusScreen>
                 ),
                 const SizedBox(height: 14),
                 Text(
-                  _recordingVoice ? 'Recording clip...' : 'Tap to record 10s vibe',
+                  _recordingVoice
+                      ? 'Recording clip...'
+                      : 'Tap to record 10s vibe',
                   style: type.bodyStrong.copyWith(color: Colors.white),
                 ),
               ] else
@@ -608,7 +626,10 @@ class _VibeStatusScreenState extends ConsumerState<VibeStatusScreen>
                     controller: _composeTextController,
                     textAlign: TextAlign.center,
                     maxLines: 3,
-                    style: type.title.copyWith(color: Colors.white, fontSize: 28),
+                    style: type.title.copyWith(
+                      color: Colors.white,
+                      fontSize: 28,
+                    ),
                     decoration: InputDecoration(
                       hintText: 'Write your vibe...',
                       hintStyle: type.title.copyWith(
@@ -624,7 +645,9 @@ class _VibeStatusScreenState extends ConsumerState<VibeStatusScreen>
                 decoration: BoxDecoration(
                   color: const Color(0xFF0B0B12).withValues(alpha: 0.88),
                   border: Border(
-                    top: BorderSide(color: Colors.white.withValues(alpha: 0.10)),
+                    top: BorderSide(
+                      color: Colors.white.withValues(alpha: 0.10),
+                    ),
                   ),
                 ),
                 child: Column(
@@ -640,7 +663,9 @@ class _VibeStatusScreenState extends ConsumerState<VibeStatusScreen>
                       label: 'Post Vibe Status',
                       expand: true,
                       onPressed: () {
-                        playerController.notify('Posted your $_composeKind vibe');
+                        playerController.notify(
+                          'Posted your $_composeKind vibe',
+                        );
                         context.pop();
                       },
                     ),

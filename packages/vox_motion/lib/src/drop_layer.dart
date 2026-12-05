@@ -185,11 +185,7 @@ class _ActiveDrop {
 }
 
 class _LandingRipple {
-  new({
-    required this.center,
-    required this.color,
-    required this.controller,
-  });
+  new({required this.center, required this.color, required this.controller});
 
   final Offset center;
   final Color color;
@@ -203,10 +199,26 @@ class _DropMetaballPainter extends CustomPainter {
   final List<_LandingRipple> ripples;
 
   static const ColorFilter _gooThreshold = ColorFilter.matrix(<double>[
-    1, 0, 0, 0, 0,
-    0, 1, 0, 0, 0,
-    0, 0, 1, 0, 0,
-    0, 0, 0, 22, -10 * 255,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    22,
+    -10 * 255,
   ]);
 
   @override
@@ -259,11 +271,7 @@ class _DropMetaballPainter extends CustomPainter {
       canvas.drawCircle(a, sourceRadius, blobPaint);
     }
     canvas.drawOval(
-      Rect.fromCenter(
-        center: pos,
-        width: 24 * stretchX,
-        height: 24 * stretchY,
-      ),
+      Rect.fromCenter(center: pos, width: 24 * stretchX, height: 24 * stretchY),
       blobPaint,
     );
     if (puddleRadius > 1) {

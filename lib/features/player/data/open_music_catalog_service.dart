@@ -174,9 +174,7 @@ class OpenMusicCatalogService {
       final res = await _http.get(uri).timeout(const Duration(seconds: 7));
       if (res.statusCode != 200) return const <OpenMusicTrack>[];
       final decoded = jsonDecode(res.body) as Map<String, dynamic>;
-      return _parseItunesList(
-        decoded['results'] as List<dynamic>? ?? const [],
-      );
+      return _parseItunesList(decoded['results'] as List<dynamic>? ?? const []);
     } on Object {
       return const <OpenMusicTrack>[];
     }
@@ -184,7 +182,11 @@ class OpenMusicCatalogService {
 
   /// Fetches popular global + Indian tracks from keyless CORS-friendly iTunes catalog.
   Future<List<OpenMusicTrack>> fetchItunesTrending({int limit = 16}) async {
-    const queries = ['Arijit Singh hits', 'Anirudh hits', 'The Weeknd Dua Lipa'];
+    const queries = [
+      'Arijit Singh hits',
+      'Anirudh hits',
+      'The Weeknd Dua Lipa',
+    ];
     final lists = await Future.wait(
       queries.map((q) => searchItunesTracks(q, limit: 6)),
     );
@@ -218,7 +220,9 @@ class OpenMusicCatalogService {
       final res = await _http.get(uri).timeout(const Duration(seconds: 8));
       if (res.statusCode != 200) return const <OpenMusicTrack>[];
       final decoded = jsonDecode(res.body) as Map<String, dynamic>;
-      return _parseJamendoList(decoded['results'] as List<dynamic>? ?? const []);
+      return _parseJamendoList(
+        decoded['results'] as List<dynamic>? ?? const [],
+      );
     } on Object {
       return const <OpenMusicTrack>[];
     }
@@ -247,7 +251,9 @@ class OpenMusicCatalogService {
       final res = await _http.get(uri).timeout(const Duration(seconds: 8));
       if (res.statusCode != 200) return const <OpenMusicTrack>[];
       final decoded = jsonDecode(res.body) as Map<String, dynamic>;
-      return _parseJamendoList(decoded['results'] as List<dynamic>? ?? const []);
+      return _parseJamendoList(
+        decoded['results'] as List<dynamic>? ?? const [],
+      );
     } on Object {
       return const <OpenMusicTrack>[];
     }
@@ -387,10 +393,10 @@ class OpenMusicCatalogService {
       final audio = raw['audio']?.toString().trim() ?? '';
       if (id.isEmpty || title.isEmpty || audio.isEmpty) continue;
 
-      final artistName = raw['artist_name']?.toString().trim() ?? 'Jamendo Artist';
+      final artistName =
+          raw['artist_name']?.toString().trim() ?? 'Jamendo Artist';
       final albumTitle = raw['album_name']?.toString().trim() ?? '';
-      final art =
-          (raw['album_image'] ?? raw['image'])?.toString().trim() ?? '';
+      final art = (raw['album_image'] ?? raw['image'])?.toString().trim() ?? '';
       final duration =
           int.tryParse(raw['duration']?.toString() ?? '') ??
           (raw['duration'] as num?)?.toInt() ??

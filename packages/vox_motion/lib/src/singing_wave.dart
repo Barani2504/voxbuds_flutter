@@ -157,8 +157,8 @@ class _SingingWaveState extends ConsumerState<SingingWave>
     final base =
         0.22 +
         (math.sin(index * 0.53 * widget.seed + widget.seed) *
-                math.cos(index * 0.21 + widget.seed))
-            .abs() *
+                    math.cos(index * 0.21 + widget.seed))
+                .abs() *
             0.78;
     final scaled = isLit ? base : base * 0.55;
     final pulse = nearPlayhead && phase > 0

@@ -143,9 +143,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         parentNavigatorKey: _rootNavigatorKey,
         path: '/artist/:artistId',
-        builder: (context, state) => ArtistScreen(
-          artistId: state.pathParameters['artistId'] ?? 'a1',
-        ),
+        builder: (context, state) =>
+            ArtistScreen(artistId: state.pathParameters['artistId'] ?? 'a1'),
       ),
       GoRoute(
         parentNavigatorKey: _rootNavigatorKey,

@@ -235,7 +235,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     final catalog = ref.watch(catalogRepositoryProvider);
     final chatsState = ref.watch(chatsControllerProvider);
     final activeSessions =
-        ref.watch(activeSessionsProvider).value ?? const <LiveSessionSnapshot>[];
+        ref.watch(activeSessionsProvider).value ??
+        const <LiveSessionSnapshot>[];
     final playerState = ref.watch(playerControllerProvider);
     final playerController = ref.read(playerControllerProvider.notifier);
     final libraryState = ref.watch(libraryControllerProvider);
@@ -248,14 +249,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     // Derive `From your chats` dynamically from real thread messages!
     final dynamicChatBridges = <ChatMusicBridgeItem>[];
     for (final thread in chatsState.threads) {
-      final msgs = chatsState.messagesByChat[thread.id] ?? const <ChatMessage>[];
+      final msgs =
+          chatsState.messagesByChat[thread.id] ?? const <ChatMessage>[];
       for (final msg in msgs.reversed) {
         if ((msg.type == ChatMessageType.song && msg.songId != null) ||
             (msg.type == ChatMessageType.playlist && msg.playlistId != null)) {
           dynamicChatBridges.add(
             ChatMusicBridgeItem(
               chatId: thread.id,
-              senderId: msg.senderId == 'me' ? (thread.friendId ?? 'f1') : msg.senderId,
+              senderId: msg.senderId == 'me'
+                  ? (thread.friendId ?? 'f1')
+                  : msg.senderId,
               songId: msg.songId,
               playlistId: msg.playlistId,
               note: msg.text?.isNotEmpty ?? false ? msg.text! : thread.title,
@@ -352,7 +356,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                                 color: colors.muted,
                               ),
                               children: [
-                                TextSpan(text: '${_greeting(DateTime.now())}, '),
+                                TextSpan(
+                                  text: '${_greeting(DateTime.now())}, ',
+                                ),
                                 TextSpan(
                                   text: profile.displayName.split(' ').first,
                                   style: type.bodyStrong.copyWith(
@@ -376,824 +382,841 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                         ],
                       ),
                     ),
-                  IconButton(
-                    tooltip: 'Search',
-                    constraints: const BoxConstraints(
-                      minWidth: 42,
-                      minHeight: 42,
-                    ),
-                    onPressed: () => context.push('/search'),
-                    icon: Icon(Icons.search, color: colors.muted, size: 22),
-                  ),
-                  Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      IconButton(
-                        tooltip: 'Friend requests',
-                        constraints: const BoxConstraints(
-                          minWidth: 42,
-                          minHeight: 42,
-                        ),
-                        onPressed: () => unawaited(
-                          context.push('/contacts?panel=requests'),
-                        ),
-                        icon: Icon(
-                          Icons.notifications_none,
-                          color: colors.muted,
-                          size: 22,
-                        ),
+                    IconButton(
+                      tooltip: 'Search',
+                      constraints: const BoxConstraints(
+                        minWidth: 42,
+                        minHeight: 42,
                       ),
-                      Positioned(
-                        right: 10,
-                        top: 10,
-                        child: Container(
-                          width: 8,
-                          height: 8,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: VoxPalette.magenta,
-                            border: Border.all(color: colors.bg, width: 1.5),
+                      onPressed: () => context.push('/search'),
+                      icon: Icon(Icons.search, color: colors.muted, size: 22),
+                    ),
+                    Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        IconButton(
+                          tooltip: 'Friend requests',
+                          constraints: const BoxConstraints(
+                            minWidth: 42,
+                            minHeight: 42,
+                          ),
+                          onPressed: () => unawaited(
+                            context.push('/contacts?panel=requests'),
+                          ),
+                          icon: Icon(
+                            Icons.notifications_none,
+                            color: colors.muted,
+                            size: 22,
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(width: 4),
-                  PressSquish(
-                    onTap: () => unawaited(showProfileSheet(context)),
-                    child: VoxAvatar(
-                      name: profile.displayName,
-                      color: profile.crew.color,
-                      size: 36,
+                        Positioned(
+                          right: 10,
+                          top: 10,
+                          child: Container(
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: VoxPalette.magenta,
+                              border: Border.all(color: colors.bg, width: 1.5),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
+                    const SizedBox(width: 4),
+                    PressSquish(
+                      onTap: () => unawaited(showProfileSheet(context)),
+                      child: Semantics(
+                        button: true,
+                        label: 'Open profile',
+                        child: VoxAvatar(
+                          name: profile.displayName.isEmpty
+                              ? 'You'
+                              : profile.displayName,
+                          color: profile.crew.color,
+                          size: 36,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
 
-              // Pull-to-Steer Full Mood Compass reveal
-              AnimatedSize(
-                duration: motion.isStill
-                    ? Duration.zero
-                    : VoxMotionDurations.standard,
-                curve: VoxMotionCurves.easeOut,
-                child: _compassOpen
-                    ? Padding(
-                        padding: const EdgeInsets.only(bottom: 16),
-                        child: Column(
-                          children: [
-                            MoodCompass(
-                              value: motion.mood,
-                              size: 204,
-                              onChanged: (nextMood) => ref
-                                  .read(motionLevelProvider.notifier)
-                                  .setMood(nextMood),
-                            ),
-                            const SizedBox(height: 12),
-                            Text(
-                              motion.mood.label,
-                              style: type.title,
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              'Corners ${motion.mood.x > 0.6 ? 'crisp' : motion.mood.x < 0.4 ? 'soft' : 'balanced'} · Up Next re-sorts',
-                              textAlign: TextAlign.center,
-                              style: type.caption,
-                            ),
-                            const SizedBox(height: 10),
-                            TextButton.icon(
-                              onPressed: () =>
-                                  setState(() => _compassOpen = false),
-                              icon: const Icon(
-                                Icons.keyboard_arrow_up,
-                                size: 18,
+                // Pull-to-Steer Full Mood Compass reveal
+                AnimatedSize(
+                  duration: motion.isStill
+                      ? Duration.zero
+                      : VoxMotionDurations.standard,
+                  curve: VoxMotionCurves.easeOut,
+                  child: _compassOpen
+                      ? Padding(
+                          padding: const EdgeInsets.only(bottom: 16),
+                          child: Column(
+                            children: [
+                              MoodCompass(
+                                value: motion.mood,
+                                size: 204,
+                                onChanged: (nextMood) => ref
+                                    .read(motionLevelProvider.notifier)
+                                    .setMood(nextMood),
                               ),
-                              label: const Text('Done'),
-                            ),
-                          ],
-                        ),
-                      )
-                    : const SizedBox.shrink(),
-              ),
+                              const SizedBox(height: 12),
+                              Text(motion.mood.label, style: type.title),
+                              const SizedBox(height: 2),
+                              Text(
+                                'Corners ${motion.mood.x > 0.6
+                                    ? 'crisp'
+                                    : motion.mood.x < 0.4
+                                    ? 'soft'
+                                    : 'balanced'} · Up Next re-sorts',
+                                textAlign: TextAlign.center,
+                                style: type.caption,
+                              ),
+                              const SizedBox(height: 10),
+                              TextButton.icon(
+                                onPressed: () =>
+                                    setState(() => _compassOpen = false),
+                                icon: const Icon(
+                                  Icons.keyboard_arrow_up,
+                                  size: 18,
+                                ),
+                                label: const Text('Done'),
+                              ),
+                            ],
+                          ),
+                        )
+                      : const SizedBox.shrink(),
+                ),
 
-              // Now Layer hero card (PrismGlass)
-              Transform.translate(
-                offset: Offset(0, _pullOffset * 0.35),
-                child: PrismGlass(
-                  borderRadius: 28,
-                  glowColor: moodAccent,
-                  tiltStream: _tiltStream,
-                  child: Column(
-                    children: [
-                      InkWell(
-                        borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(28),
+                // Now Layer hero card (PrismGlass)
+                Transform.translate(
+                  offset: Offset(0, _pullOffset * 0.35),
+                  child: PrismGlass(
+                    borderRadius: 28,
+                    glowColor: moodAccent,
+                    tiltStream: _tiltStream,
+                    child: Column(
+                      children: [
+                        InkWell(
+                          borderRadius: const BorderRadius.vertical(
+                            top: Radius.circular(28),
+                          ),
+                          onTap: () => unawaited(context.push('/now-playing')),
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Row(
+                              children: [
+                                SonicFingerprintArt(
+                                  seedId: currentAlbum.id,
+                                  paletteOverride: currentAlbum.crewColors
+                                      .map((c) => c.color)
+                                      .toList(),
+                                  shapeIndex: currentAlbum.shapeIndex,
+                                  imageUrl: heroCoverUrl,
+                                  size: 80,
+                                  radius: 16,
+                                ),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        playerState.playing
+                                            ? 'Playing now'
+                                            : 'Pick up where you left off',
+                                        style: type.caption.copyWith(
+                                          color: playerState.playing
+                                              ? colors.cyan
+                                              : colors.link,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        currentSong?.title ?? 'Pick any track',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: type.title.copyWith(
+                                          fontSize: 20,
+                                        ),
+                                      ),
+                                      Text(
+                                        currentSong == null
+                                            ? 'VibeTube · Audius · Jamendo · iTunes'
+                                            : '${currentArtist.name} · ${playerState.contextName}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: type.caption,
+                                      ),
+                                      const SizedBox(height: 10),
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: ClipRRect(
+                                              borderRadius:
+                                                  BorderRadius.circular(999),
+                                              child: Stack(
+                                                children: [
+                                                  Container(
+                                                    height: 4,
+                                                    color: colors.line,
+                                                  ),
+                                                  FractionallySizedBox(
+                                                    widthFactor: playerState
+                                                        .progress
+                                                        .clamp(0.04, 1.0),
+                                                    child: Container(
+                                                      height: 4,
+                                                      decoration: const BoxDecoration(
+                                                        gradient: LinearGradient(
+                                                          colors: VoxPalette
+                                                              .auroraCyanStops,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Text(
+                                            '${formatTrackSeconds(playerState.position.inSeconds)} / ${formatTrackSeconds(currentSong?.durationSeconds ?? 0)}',
+                                            style: type.caption.copyWith(
+                                              fontSize: 11,
+                                              color: colors.faint,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                PressSquish(
+                                  onTap: () =>
+                                      unawaited(playerController.togglePlay()),
+                                  enableHaptic: true,
+                                  child: Container(
+                                    width: 54,
+                                    height: 54,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: colors.ink,
+                                    ),
+                                    child: Icon(
+                                      playerState.playing
+                                          ? Icons.pause
+                                          : Icons.play_arrow,
+                                      color: colors.bg,
+                                      size: 26,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
-                        onTap: () => unawaited(context.push('/now-playing')),
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
+                        Divider(height: 1, color: colors.line),
+                        Padding(
+                          padding: const EdgeInsets.all(14),
                           child: Row(
                             children: [
-                              SonicFingerprintArt(
-                                seedId: currentAlbum.id,
-                                paletteOverride: currentAlbum.crewColors
-                                    .map((c) => c.color)
-                                    .toList(),
-                                shapeIndex: currentAlbum.shapeIndex,
-                                imageUrl: heroCoverUrl,
-                                size: 80,
-                                radius: 16,
+                              MoodCompass(
+                                value: motion.mood,
+                                size: 68,
+                                compact: true,
+                                onChanged: (nextMood) => ref
+                                    .read(motionLevelProvider.notifier)
+                                    .setMood(nextMood),
+                              ),
+                              const SizedBox(width: 12),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Mood',
+                                    style: type.caption.copyWith(
+                                      fontSize: 11,
+                                      color: colors.faint,
+                                    ),
+                                  ),
+                                  Text(
+                                    motion.mood.label,
+                                    style: type.bodyStrong,
+                                  ),
+                                  const SizedBox(height: 2),
+                                  GestureDetector(
+                                    onTap: () => setState(
+                                      () => _compassOpen = !_compassOpen,
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.open_in_full,
+                                          size: 12,
+                                          color: colors.link,
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          _compassOpen ? 'Done' : 'Expand',
+                                          style: type.caption.copyWith(
+                                            fontSize: 12,
+                                            color: colors.link,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
                               ),
                               const SizedBox(width: 14),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(
-                                      playerState.playing
-                                          ? 'Playing now'
-                                          : 'Pick up where you left off',
-                                      style: type.caption.copyWith(
-                                        color: playerState.playing
-                                            ? colors.cyan
-                                            : colors.link,
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      currentSong?.title ?? 'Pick any track',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: type.title.copyWith(fontSize: 20),
-                                    ),
-                                    Text(
-                                      currentSong == null
-                                          ? 'VibeTube · Audius · Jamendo · iTunes'
-                                          : '${currentArtist.name} · ${playerState.contextName}',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: type.caption,
-                                    ),
-                                    const SizedBox(height: 10),
                                     Row(
                                       children: [
-                                        Expanded(
-                                          child: ClipRRect(
-                                            borderRadius: BorderRadius.circular(
-                                              999,
-                                            ),
-                                            child: Stack(
-                                              children: [
-                                                Container(
-                                                  height: 4,
-                                                  color: colors.line,
-                                                ),
-                                                FractionallySizedBox(
-                                                  widthFactor: playerState
-                                                      .progress
-                                                      .clamp(0.04, 1.0),
-                                                  child: Container(
-                                                    height: 4,
-                                                    decoration:
-                                                        const BoxDecoration(
-                                                          gradient:
-                                                              LinearGradient(
-                                                                colors: VoxPalette
-                                                                    .auroraCyanStops,
-                                                              ),
-                                                        ),
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 8),
                                         Text(
-                                          '${formatTrackSeconds(playerState.position.inSeconds)} / ${formatTrackSeconds(currentSong?.durationSeconds ?? 0)}',
+                                          'Next 60m',
                                           style: type.caption.copyWith(
                                             fontSize: 11,
                                             color: colors.faint,
                                           ),
                                         ),
+                                        const SizedBox(width: 6),
+                                        Expanded(
+                                          child: SingleChildScrollView(
+                                            scrollDirection: Axis.horizontal,
+                                            child: Row(
+                                              children: [
+                                                for (final preset
+                                                    in sessionArcPresets.keys)
+                                                  PressSquish(
+                                                    onTap: () => setState(
+                                                      () =>
+                                                          _selectedArc = preset,
+                                                    ),
+                                                    child: Container(
+                                                      margin:
+                                                          const EdgeInsets.only(
+                                                            right: 4,
+                                                          ),
+                                                      padding:
+                                                          const EdgeInsets.symmetric(
+                                                            horizontal: 8,
+                                                            vertical: 4,
+                                                          ),
+                                                      decoration: BoxDecoration(
+                                                        borderRadius:
+                                                            BorderRadius.circular(
+                                                              999,
+                                                            ),
+                                                        color:
+                                                            _selectedArc ==
+                                                                preset
+                                                            ? colors.ink
+                                                            : Colors
+                                                                  .transparent,
+                                                      ),
+                                                      child: Text(
+                                                        preset,
+                                                        style: type.caption
+                                                            .copyWith(
+                                                              fontSize: 11,
+                                                              color:
+                                                                  _selectedArc ==
+                                                                      preset
+                                                                  ? colors.bg
+                                                                  : colors
+                                                                        .muted,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w600,
+                                                            ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
                                       ],
                                     ),
+                                    const SizedBox(height: 6),
+                                    SessionArc(
+                                      points: arcPoints,
+                                      color: moodAccent,
+                                      progress:
+                                          playerState.progress * 0.14 + 0.06,
+                                      height: 44,
+                                    ),
                                   ],
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              PressSquish(
-                                onTap: () =>
-                                    unawaited(playerController.togglePlay()),
-                                enableHaptic: true,
-                                child: Container(
-                                  width: 54,
-                                  height: 54,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: colors.ink,
-                                  ),
-                                  child: Icon(
-                                    playerState.playing
-                                        ? Icons.pause
-                                        : Icons.play_arrow,
-                                    color: colors.bg,
-                                    size: 26,
-                                  ),
                                 ),
                               ),
                             ],
                           ),
                         ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (!_compassOpen)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      'Pull down for the full Mood Compass',
+                      textAlign: TextAlign.center,
+                      style: type.caption.copyWith(
+                        fontSize: 11.5,
+                        color: colors.faint,
                       ),
-                      Divider(height: 1, color: colors.line),
-                      Padding(
-                        padding: const EdgeInsets.all(14),
-                        child: Row(
-                          children: [
-                            MoodCompass(
-                              value: motion.mood,
-                              size: 68,
-                              compact: true,
-                              onChanged: (nextMood) => ref
-                                  .read(motionLevelProvider.notifier)
-                                  .setMood(nextMood),
+                    ),
+                  ),
+                const SizedBox(height: 24),
+
+                // Trending on VibeTube (Live YouTube Music global & Indian catalog)
+                VoxSectionHeader(
+                  title: 'Trending · Global & India',
+                  subtitle: liveCatalogAsync.isLoading
+                      ? 'Loading live YouTube Music hits…'
+                      : 'All India & global hits via VibeTube',
+                  actionLabel: 'Search all',
+                  onAction: () => context.push('/search'),
+                ),
+                if (liveCatalogAsync.isLoading) ...[
+                  const SizedBox(height: 8),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(999),
+                    child: LinearProgressIndicator(
+                      minHeight: 2,
+                      color: colors.cyan,
+                      backgroundColor: colors.line,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                SizedBox(
+                  height: 176,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: liveSongs.take(20).length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 12),
+                    itemBuilder: (context, index) {
+                      final song = liveSongs[index];
+                      final artist = catalog.artistById(song.artistId);
+                      final songAlbum = catalog.albumById(song.albumId);
+                      return PressSquish(
+                        onTap: () {
+                          unawaited(
+                            playerController.playSong(
+                              song,
+                              contextIds: liveSongs.map((s) => s.id).toList(),
+                              contextName: 'Trending · Global & India',
                             ),
-                            const SizedBox(width: 12),
-                            Column(
+                          );
+                        },
+                        child: SizedBox(
+                          width: 132,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              SonicFingerprintArt(
+                                seedId: song.albumId,
+                                paletteOverride: songAlbum.crewColors
+                                    .map((c) => c.color)
+                                    .toList(),
+                                shapeIndex: songAlbum.shapeIndex,
+                                imageUrl: song.effectiveThumbnailUrl,
+                                size: 124,
+                                radius: 16,
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                song.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: type.bodyStrong.copyWith(fontSize: 13),
+                              ),
+                              Text(
+                                artist.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: type.caption.copyWith(fontSize: 11.5),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: 24),
+
+                // From your chats
+                VoxSectionHeader(
+                  title: 'From your chats',
+                  subtitle: 'Sent by Buds, not played yet',
+                  onAction: () => context.go('/chats'),
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  height: 164,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: dynamicChatBridges.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 12),
+                    itemBuilder: (context, index) {
+                      final bridge = dynamicChatBridges[index];
+                      final sender = catalog.friendById(bridge.senderId);
+                      final song = bridge.songId != null
+                          ? catalog.songById(bridge.songId!)
+                          : null;
+                      final playlist = bridge.playlistId != null
+                          ? catalog.playlistById(bridge.playlistId!)
+                          : null;
+                      final playTarget =
+                          song ?? catalog.songById(playlist!.songIds.first);
+                      final title = song?.title ?? playlist!.title;
+                      final subtitle = song != null
+                          ? catalog.artistById(song.artistId).name
+                          : 'Playlist · ${playlist!.songIds.length} songs';
+
+                      return VoxStagger(
+                        index: index,
+                        child: SizedBox(
+                          width: 260,
+                          child: Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: colors.surface,
+                              borderRadius: BorderRadius.circular(24),
+                              border: Border.all(color: colors.line),
+                            ),
+                            child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  'Mood',
-                                  style: type.caption.copyWith(
-                                    fontSize: 11,
-                                    color: colors.faint,
-                                  ),
-                                ),
-                                Text(
-                                  motion.mood.label,
-                                  style: type.bodyStrong,
-                                ),
-                                const SizedBox(height: 2),
-                                GestureDetector(
-                                  onTap: () => setState(
-                                    () => _compassOpen = !_compassOpen,
+                                InkWell(
+                                  onTap: () => unawaited(
+                                    context.push(
+                                      '/chats/thread/${bridge.chatId}',
+                                    ),
                                   ),
                                   child: Row(
-                                    mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      Icon(
-                                        Icons.open_in_full,
-                                        size: 12,
-                                        color: colors.link,
+                                      VoxAvatar(
+                                        name: sender.name,
+                                        color: sender.crew.color,
+                                        size: 26,
                                       ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        _compassOpen ? 'Done' : 'Expand',
-                                        style: type.caption.copyWith(
-                                          fontSize: 12,
-                                          color: colors.link,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Text(
-                                        'Next 60m',
-                                        style: type.caption.copyWith(
-                                          fontSize: 11,
-                                          color: colors.faint,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 6),
+                                      const SizedBox(width: 8),
                                       Expanded(
-                                        child: SingleChildScrollView(
-                                          scrollDirection: Axis.horizontal,
-                                          child: Row(
-                                            children: [
-                                              for (final preset
-                                                  in sessionArcPresets.keys)
-                                                PressSquish(
-                                                  onTap: () => setState(
-                                                    () => _selectedArc = preset,
-                                                  ),
-                                                  child: Container(
-                                                    margin:
-                                                        const EdgeInsets.only(
-                                                          right: 4,
-                                                        ),
-                                                    padding:
-                                                        const EdgeInsets.symmetric(
-                                                          horizontal: 8,
-                                                          vertical: 4,
-                                                        ),
-                                                    decoration: BoxDecoration(
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                            999,
-                                                          ),
-                                                      color:
-                                                          _selectedArc == preset
-                                                          ? colors.ink
-                                                          : Colors.transparent,
-                                                    ),
-                                                    child: Text(
-                                                      preset,
-                                                      style: type.caption
-                                                          .copyWith(
-                                                            fontSize: 11,
-                                                            color:
-                                                                _selectedArc ==
-                                                                    preset
-                                                                ? colors.bg
-                                                                : colors.muted,
-                                                            fontWeight:
-                                                                FontWeight.w600,
-                                                          ),
-                                                    ),
-                                                  ),
-                                                ),
-                                            ],
+                                        child: Text(
+                                          '${sender.name.split(' ').first} · ${bridge.timeLabel}',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: type.caption.copyWith(
+                                            color: colors.ink,
+                                            fontWeight: FontWeight.w600,
                                           ),
                                         ),
                                       ),
                                     ],
                                   ),
-                                  const SizedBox(height: 6),
-                                  SessionArc(
-                                    points: arcPoints,
-                                    color: moodAccent,
-                                    progress: playerState.progress * 0.14 + 0.06,
-                                    height: 44,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              if (!_compassOpen)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    'Pull down for the full Mood Compass',
-                    textAlign: TextAlign.center,
-                    style: type.caption.copyWith(
-                      fontSize: 11.5,
-                      color: colors.faint,
-                    ),
-                  ),
-                ),
-              const SizedBox(height: 24),
-
-              // Trending on VibeTube (Live YouTube Music global & Indian catalog)
-              VoxSectionHeader(
-                title: 'Trending · Global & India',
-                subtitle: liveCatalogAsync.isLoading
-                    ? 'Loading live YouTube Music hits…'
-                    : 'All India & global hits via VibeTube',
-                actionLabel: 'Search all',
-                onAction: () => context.push('/search'),
-              ),
-              if (liveCatalogAsync.isLoading) ...[
-                const SizedBox(height: 8),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(999),
-                  child: LinearProgressIndicator(
-                    minHeight: 2,
-                    color: colors.cyan,
-                    backgroundColor: colors.line,
-                  ),
-                ),
-              ],
-              const SizedBox(height: 12),
-              SizedBox(
-                height: 176,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: liveSongs.take(20).length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 12),
-                  itemBuilder: (context, index) {
-                    final song = liveSongs[index];
-                    final artist = catalog.artistById(song.artistId);
-                    final songAlbum = catalog.albumById(song.albumId);
-                    return PressSquish(
-                      onTap: () {
-                        unawaited(
-                          playerController.playSong(
-                            song,
-                            contextIds: liveSongs.map((s) => s.id).toList(),
-                            contextName: 'Trending · Global & India',
-                          ),
-                        );
-                      },
-                      child: SizedBox(
-                        width: 132,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            SonicFingerprintArt(
-                              seedId: song.albumId,
-                              paletteOverride: songAlbum.crewColors
-                                  .map((c) => c.color)
-                                  .toList(),
-                              shapeIndex: songAlbum.shapeIndex,
-                              imageUrl: song.effectiveThumbnailUrl,
-                              size: 124,
-                              radius: 16,
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              song.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: type.bodyStrong.copyWith(fontSize: 13),
-                            ),
-                            Text(
-                              artist.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: type.caption.copyWith(fontSize: 11.5),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(height: 24),
-
-              // From your chats
-              VoxSectionHeader(
-                title: 'From your chats',
-                subtitle: 'Sent by Buds, not played yet',
-                onAction: () => context.go('/chats'),
-              ),
-              const SizedBox(height: 12),
-              SizedBox(
-                height: 164,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: dynamicChatBridges.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 12),
-                  itemBuilder: (context, index) {
-                    final bridge = dynamicChatBridges[index];
-                    final sender = catalog.friendById(bridge.senderId);
-                    final song = bridge.songId != null
-                        ? catalog.songById(bridge.songId!)
-                        : null;
-                    final playlist = bridge.playlistId != null
-                        ? catalog.playlistById(bridge.playlistId!)
-                        : null;
-                    final playTarget =
-                        song ?? catalog.songById(playlist!.songIds.first);
-                    final title = song?.title ?? playlist!.title;
-                    final subtitle = song != null
-                        ? catalog.artistById(song.artistId).name
-                        : 'Playlist · ${playlist!.songIds.length} songs';
-
-                    return VoxStagger(
-                      index: index,
-                      child: SizedBox(
-                        width: 260,
-                        child: Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: colors.surface,
-                            borderRadius: BorderRadius.circular(24),
-                            border: Border.all(color: colors.line),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              InkWell(
-                                onTap: () => unawaited(
-                                  context.push(
-                                    '/chats/thread/${bridge.chatId}',
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  '“${bridge.note}”',
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: type.caption.copyWith(
+                                    fontSize: 13,
+                                    color: colors.muted,
                                   ),
                                 ),
-                                child: Row(
+                                const Spacer(),
+                                Row(
                                   children: [
-                                    VoxAvatar(
-                                      name: sender.name,
-                                      color: sender.crew.color,
-                                      size: 26,
+                                    SonicFingerprintArt(
+                                      seedId: song != null
+                                          ? song.albumId
+                                          : playlist!.id,
+                                      size: 44,
+                                      radius: 12,
                                     ),
-                                    const SizedBox(width: 8),
+                                    const SizedBox(width: 10),
                                     Expanded(
-                                      child: Text(
-                                        '${sender.name.split(' ').first} · ${bridge.timeLabel}',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: type.caption.copyWith(
-                                          color: colors.ink,
-                                          fontWeight: FontWeight.w600,
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            title,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: type.bodyStrong,
+                                          ),
+                                          Text(
+                                            subtitle,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: type.caption,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    PressSquish(
+                                      onTap: () {
+                                        unawaited(
+                                          playerController.playSong(playTarget),
+                                        );
+                                        unawaited(context.push('/now-playing'));
+                                      },
+                                      child: Container(
+                                        width: 40,
+                                        height: 40,
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          gradient: colors.auroraButtonGradient,
+                                        ),
+                                        child: const Icon(
+                                          Icons.play_arrow,
+                                          color: Colors.white,
+                                          size: 20,
                                         ),
                                       ),
                                     ),
                                   ],
                                 ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                '“${bridge.note}”',
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: type.caption.copyWith(
-                                  fontSize: 13,
-                                  color: colors.muted,
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: 26),
+
+                // Jump back in (2-column compact React tiles)
+                VoxSectionHeader(
+                  title: 'Jump back in',
+                  subtitle: 'Your last six',
+                  onAction: () => context.go('/library'),
+                ),
+                const SizedBox(height: 12),
+                GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: libraryState.playlists.take(6).length,
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    crossAxisSpacing: 10,
+                    mainAxisSpacing: 10,
+                    childAspectRatio: 3.1,
+                  ),
+                  itemBuilder: (context, index) {
+                    final playlist = libraryState.playlists[index];
+                    return PressSquish(
+                      onTap: () => unawaited(
+                        context.push('/library/playlist/${playlist.id}'),
+                      ),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: colors.surface,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: colors.line),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: Row(
+                          children: [
+                            SonicFingerprintArt(
+                              seedId: playlist.id,
+                              size: 56,
+                              radius: 0,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.only(right: 8),
+                                child: Text(
+                                  playlist.title,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: type.bodyStrong.copyWith(
+                                    fontSize: 13.5,
+                                  ),
                                 ),
                               ),
-                              const Spacer(),
-                              Row(
-                                children: [
-                                  SonicFingerprintArt(
-                                    seedId: song != null
-                                        ? song.albumId
-                                        : playlist!.id,
-                                    size: 44,
-                                    radius: 12,
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          title,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: type.bodyStrong,
-                                        ),
-                                        Text(
-                                          subtitle,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: type.caption,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  PressSquish(
-                                    onTap: () {
-                                      unawaited(
-                                        playerController.playSong(playTarget),
-                                      );
-                                      unawaited(context.push('/now-playing'));
-                                    },
-                                    child: Container(
-                                      width: 40,
-                                      height: 40,
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        gradient: colors.auroraButtonGradient,
-                                      ),
-                                      child: const Icon(
-                                        Icons.play_arrow,
-                                        color: Colors.white,
-                                        size: 20,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       ),
                     );
                   },
                 ),
-              ),
-              const SizedBox(height: 26),
+                const SizedBox(height: 24),
 
-              // Jump back in (2-column compact React tiles)
-              VoxSectionHeader(
-                title: 'Jump back in',
-                subtitle: 'Your last six',
-                onAction: () => context.go('/library'),
-              ),
-              const SizedBox(height: 12),
-              GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: libraryState.playlists.take(6).length,
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  crossAxisSpacing: 10,
-                  mainAxisSpacing: 10,
-                  childAspectRatio: 3.1,
+                // Daily Drop ritual card (compact below Jump back in)
+                _DailyDropCard(
+                  dropState: dropState,
+                  currentSong: currentSong,
+                  catalog: catalog,
+                  onShareCurrent: currentSong == null
+                      ? null
+                      : () => dropController.postDrop(currentSong),
+                  onPickSong: _showPickDailyDropSheet,
+                  onOpenRecap: _showWeeklyRecapDialog,
+                  onPlaySong: (song) {
+                    unawaited(playerController.playSong(song));
+                    unawaited(context.push('/now-playing'));
+                  },
                 ),
-                itemBuilder: (context, index) {
-                  final playlist = libraryState.playlists[index];
-                  return PressSquish(
-                    onTap: () => unawaited(
-                      context.push('/library/playlist/${playlist.id}'),
+                const SizedBox(height: 24),
+
+                // Made for you (generated dynamically from live API catalog)
+                const VoxSectionHeader(
+                  title: 'Made for you',
+                  subtitle: 'Updated from live streams',
+                  actionLabel: null,
+                ),
+                const SizedBox(height: 10),
+                if (liveSongs.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 14),
+                    child: Text(
+                      'Search or play songs to generate personalized mixes.',
+                      style: type.caption.copyWith(color: colors.muted),
                     ),
-                    child: Container(
+                  )
+                else
+                  for (final mix in _buildLiveMixes(liveSongs, catalog))
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
                         color: colors.surface,
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: BorderRadius.circular(22),
                         border: Border.all(color: colors.line),
                       ),
-                      clipBehavior: Clip.antiAlias,
-                      child: Row(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          SonicFingerprintArt(
-                            seedId: playlist.id,
-                            size: 56,
-                            radius: 0,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: Text(
-                                playlist.title,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: type.bodyStrong.copyWith(fontSize: 13.5),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              ),
-              const SizedBox(height: 24),
-
-              // Daily Drop ritual card (compact below Jump back in)
-              _DailyDropCard(
-                dropState: dropState,
-                currentSong: currentSong,
-                catalog: catalog,
-                onShareCurrent: currentSong == null
-                    ? null
-                    : () => dropController.postDrop(currentSong),
-                onPickSong: _showPickDailyDropSheet,
-                onOpenRecap: _showWeeklyRecapDialog,
-                onPlaySong: (song) {
-                  unawaited(playerController.playSong(song));
-                  unawaited(context.push('/now-playing'));
-                },
-              ),
-              const SizedBox(height: 24),
-
-              // Made for you (generated dynamically from live API catalog)
-              const VoxSectionHeader(
-                title: 'Made for you',
-                subtitle: 'Updated from live streams',
-                actionLabel: null,
-              ),
-              const SizedBox(height: 10),
-              if (liveSongs.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 14),
-                  child: Text(
-                    'Search or play songs to generate personalized mixes.',
-                    style: type.caption.copyWith(color: colors.muted),
-                  ),
-                )
-              else
-                for (final mix in _buildLiveMixes(liveSongs, catalog))
-                  Container(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: colors.surface,
-                      borderRadius: BorderRadius.circular(22),
-                      border: Border.all(color: colors.line),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            SonicFingerprintArt(
-                              seedId: mix.id,
-                              imageUrl: mix.songs.first.effectiveThumbnailUrl,
-                              size: 54,
-                              radius: 12,
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(mix.title, style: type.bodyStrong),
-                                  Text(
-                                    mix.blurb,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: type.caption,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            IconButton(
-                              tooltip: 'Why this mix',
-                              onPressed: () => setState(
-                                () => _expandedMixId = _expandedMixId == mix.id
-                                    ? null
-                                    : mix.id,
-                              ),
-                              icon: Icon(Icons.info_outline, color: colors.muted),
-                            ),
-                            VoxInkButton(
-                              label: 'Play',
-                              height: 38,
-                              onPressed: () {
-                                unawaited(
-                                  playerController.playSong(
-                                    mix.songs.first,
-                                    contextIds: mix.songs
-                                        .map((s) => s.id)
-                                        .toList(),
-                                    contextName: mix.title,
-                                  ),
-                                );
-                                unawaited(context.push('/now-playing'));
-                              },
-                            ),
-                          ],
-                        ),
-                        if (_expandedMixId == mix.id) ...[
-                          const SizedBox(height: 8),
-                          Text(mix.reason, style: type.caption),
-                        ],
-                      ],
-                    ),
-                  ),
-              const SizedBox(height: 20),
-
-              // Live now
-              VoxSectionHeader(
-                title: 'Live now',
-                subtitle: 'Listen with your circle',
-                actionLabel: 'Sessions',
-                onAction: () => context.go('/sessions'),
-              ),
-              const SizedBox(height: 8),
-              for (final room in activeSessions)
-                InkWell(
-                  borderRadius: BorderRadius.circular(16),
-                  onTap: () => context.push('/vox-room?id=${room.id}'),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 4,
-                      vertical: 8,
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 8,
-                          height: 8,
-                          decoration: const BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: VoxPalette.cyan,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                          Row(
                             children: [
-                              Text(room.title, style: type.bodyStrong),
-                              Text(
-                                '${room.mode.label} · ${room.hostParticipant?.name ?? catalog.friendById(room.hostUid).name}',
-                                style: type.caption,
+                              SonicFingerprintArt(
+                                seedId: mix.id,
+                                imageUrl: mix.songs.first.effectiveThumbnailUrl,
+                                size: 54,
+                                radius: 12,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(mix.title, style: type.bodyStrong),
+                                    Text(
+                                      mix.blurb,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: type.caption,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: 'Why this mix',
+                                onPressed: () => setState(
+                                  () => _expandedMixId =
+                                      _expandedMixId == mix.id ? null : mix.id,
+                                ),
+                                icon: Icon(
+                                  Icons.info_outline,
+                                  color: colors.muted,
+                                ),
+                              ),
+                              VoxInkButton(
+                                label: 'Play',
+                                height: 38,
+                                onPressed: () {
+                                  unawaited(
+                                    playerController.playSong(
+                                      mix.songs.first,
+                                      contextIds: mix.songs
+                                          .map((s) => s.id)
+                                          .toList(),
+                                      contextName: mix.title,
+                                    ),
+                                  );
+                                  unawaited(context.push('/now-playing'));
+                                },
                               ),
                             ],
                           ),
-                        ),
-                        Text(
-                          'Join',
-                          style: type.bodyStrong.copyWith(color: colors.link),
-                        ),
-                      ],
+                          if (_expandedMixId == mix.id) ...[
+                            const SizedBox(height: 8),
+                            Text(mix.reason, style: type.caption),
+                          ],
+                        ],
+                      ),
+                    ),
+                const SizedBox(height: 20),
+
+                // Live now
+                VoxSectionHeader(
+                  title: 'Live now',
+                  subtitle: 'Listen with your circle',
+                  actionLabel: 'Sessions',
+                  onAction: () => context.go('/sessions'),
+                ),
+                const SizedBox(height: 8),
+                for (final room in activeSessions)
+                  InkWell(
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: () => context.push('/vox-room?id=${room.id}'),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 8,
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 8,
+                            height: 8,
+                            decoration: const BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: VoxPalette.cyan,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(room.title, style: type.bodyStrong),
+                                Text(
+                                  '${room.mode.label} · ${room.hostParticipant?.name ?? catalog.friendById(room.hostUid).name}',
+                                  style: type.caption,
+                                ),
+                              ],
+                            ),
+                          ),
+                          Text(
+                            'Join',
+                            style: type.bodyStrong.copyWith(color: colors.link),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
               ],
             ),
           ),
@@ -1285,7 +1308,9 @@ class _DailyDropCard extends StatelessWidget {
                     onPressed: onShareCurrent,
                   ),
                 VoxGlassButton(
-                  label: currentSong == null ? 'Pick a song' : 'Pick another song',
+                  label: currentSong == null
+                      ? 'Pick a song'
+                      : 'Pick another song',
                   height: 42,
                   onPressed: onPickSong,
                 ),

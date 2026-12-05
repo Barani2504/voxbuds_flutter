@@ -98,8 +98,7 @@ void main() {
                     'thumbnail': {
                       'thumbnails': [
                         {
-                          'url':
-                              'https://lh3.googleusercontent.com/cover=w120-h120-l90-rj',
+                          'url': 'https://lh3.googleusercontent.com/cover=w120-h120-l90-rj',
                         },
                       ],
                     },
@@ -128,7 +127,9 @@ void main() {
                     {
                       'text': 'T-Series',
                       'navigationEndpoint': {
-                        'browseEndpoint': {'browseId': 'UCq-Fj5jknLsUf-MWSy4_brA'},
+                        'browseEndpoint': {
+                          'browseId': 'UCq-Fj5jknLsUf-MWSy4_brA',
+                        },
                       },
                     },
                   ],
@@ -180,83 +181,88 @@ void main() {
     expect(audio.duration.inSeconds, 262);
   });
 
-  test('OpenMusicCatalogService parses Audius, Jamendo, and cover artwork', () async {
-    final mockClient = MockClient((request) async {
-      if (request.url.host == 'api.audius.co') {
-        return http.Response(
-          jsonEncode({
-            'data': [
-              {
-                'id': 'mRqz49r',
-                'title': 'Drunken Banana',
-                'duration': 298,
-                'play_count': 4200,
-                'genre': 'Electronic',
-                'user': {'name': 'Fer Bronckers'},
-                'artwork': {
-                  '480x480': 'https://cdn.audius.co/art480.jpg',
+  test(
+    'OpenMusicCatalogService parses Audius, Jamendo, and cover artwork',
+    () async {
+      final mockClient = MockClient((request) async {
+        if (request.url.host == 'api.audius.co') {
+          return http.Response(
+            jsonEncode({
+              'data': [
+                {
+                  'id': 'mRqz49r',
+                  'title': 'Drunken Banana',
+                  'duration': 298,
+                  'play_count': 4200,
+                  'genre': 'Electronic',
+                  'user': {'name': 'Fer Bronckers'},
+                  'artwork': {'480x480': 'https://cdn.audius.co/art480.jpg'},
                 },
-              },
-            ],
-          }),
-          200,
-          headers: {'content-type': 'application/json; charset=utf-8'},
-        );
-      }
-      if (request.url.host == 'api.jamendo.com') {
+              ],
+            }),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
+        if (request.url.host == 'api.jamendo.com') {
+          return http.Response(
+            jsonEncode({
+              'results': [
+                {
+                  'id': '9981',
+                  'name': 'Monsoon Echo',
+                  'artist_name': 'Indus Collective',
+                  'album_name': 'Monsoon Sessions',
+                  'duration': 215,
+                  'audio': 'https://mp3d.jamendo.com/track9981.mp3',
+                  'album_image': 'https://usercontent.jamendo.com/art9981.jpg',
+                },
+              ],
+            }),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
         return http.Response(
           jsonEncode({
             'results': [
               {
-                'id': '9981',
-                'name': 'Monsoon Echo',
-                'artist_name': 'Indus Collective',
-                'album_name': 'Monsoon Sessions',
-                'duration': 215,
-                'audio': 'https://mp3d.jamendo.com/track9981.mp3',
-                'album_image': 'https://usercontent.jamendo.com/art9981.jpg',
+                'artworkUrl100':
+                    'https://is1-ssl.mzstatic.com/cover/100x100bb.jpg',
               },
             ],
           }),
           200,
           headers: {'content-type': 'application/json; charset=utf-8'},
         );
-      }
-      return http.Response(
-        jsonEncode({
-          'results': [
-            {
-              'artworkUrl100': 'https://is1-ssl.mzstatic.com/cover/100x100bb.jpg',
-            },
-          ],
-        }),
-        200,
-        headers: {'content-type': 'application/json; charset=utf-8'},
+      });
+
+      final service = OpenMusicCatalogService(
+        client: mockClient,
+        jamendoClientId: 'test_client_id',
       );
-    });
+      final audius = await service.fetchAudiusTrending();
+      expect(audius, hasLength(1));
+      expect(audius.first.id, 'aud_mRqz49r');
+      expect(audius.first.artworkUrl, 'https://cdn.audius.co/art480.jpg');
+      expect(
+        audius.first.streamUrl,
+        contains('api.audius.co/v1/tracks/mRqz49r/stream'),
+      );
 
-    final service = OpenMusicCatalogService(
-      client: mockClient,
-      jamendoClientId: 'test_client_id',
-    );
-    final audius = await service.fetchAudiusTrending();
-    expect(audius, hasLength(1));
-    expect(audius.first.id, 'aud_mRqz49r');
-    expect(audius.first.artworkUrl, 'https://cdn.audius.co/art480.jpg');
-    expect(audius.first.streamUrl, contains('api.audius.co/v1/tracks/mRqz49r/stream'));
+      final jamendo = await service.searchJamendo('Monsoon');
+      expect(jamendo, hasLength(1));
+      expect(jamendo.first.id, 'jam_9981');
+      expect(jamendo.first.albumTitle, 'Monsoon Sessions');
+      expect(jamendo.first.streamUrl, 'https://mp3d.jamendo.com/track9981.mp3');
 
-    final jamendo = await service.searchJamendo('Monsoon');
-    expect(jamendo, hasLength(1));
-    expect(jamendo.first.id, 'jam_9981');
-    expect(jamendo.first.albumTitle, 'Monsoon Sessions');
-    expect(jamendo.first.streamUrl, 'https://mp3d.jamendo.com/track9981.mp3');
-
-    final cover = await service.resolveRelatedArtwork(
-      title: 'Tum Hi Ho',
-      artist: 'Arijit Singh',
-    );
-    expect(cover, 'https://is1-ssl.mzstatic.com/cover/600x600bb.jpg');
-  });
+      final cover = await service.resolveRelatedArtwork(
+        title: 'Tum Hi Ho',
+        artist: 'Arijit Singh',
+      );
+      expect(cover, 'https://is1-ssl.mzstatic.com/cover/600x600bb.jpg');
+    },
+  );
 
   test(
     'PlayerController enforces userQueue priority and circle-scoped Echoes',
@@ -287,129 +293,131 @@ void main() {
     },
   );
 
-  testWidgets('5-tab shell navigates Explore, Search, Library, Playlist, and Player', (
-    tester,
-  ) async {
-    await tester.binding.setSurfaceSize(const Size(412, 892));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
+  testWidgets(
+    '5-tab shell navigates Explore, Search, Library, Playlist, and Player',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(412, 892));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
 
-    await tester.pumpWidget(
-      ProviderScope(overrides: voxTestOverrides(), child: const VoxBudsApp()),
-    );
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        ProviderScope(overrides: voxTestOverrides(), child: const VoxBudsApp()),
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text('Home'), findsOneWidget);
-    expect(find.text('Explore'), findsOneWidget);
-    expect(find.text('Chats'), findsOneWidget);
-    expect(find.text('Library'), findsOneWidget);
-    expect(find.text('Sessions'), findsWidgets);
+      expect(find.text('Home'), findsOneWidget);
+      expect(find.text('Explore'), findsOneWidget);
+      expect(find.text('Chats'), findsOneWidget);
+      expect(find.text('Library'), findsOneWidget);
+      expect(find.text('Sessions'), findsWidgets);
 
-    await tester.tap(find.text('Explore'));
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.text('T-Series'),
-      300,
-      scrollable: find
-          .descendant(
-            of: find.byType(ListView),
-            matching: find.byType(Scrollable),
-          )
-          .first,
-    );
-    await tester.ensureVisible(find.text('T-Series'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('T-Series'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Tum Hi Ho'), findsWidgets);
+      await tester.tap(find.text('Explore'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('T-Series'),
+        300,
+        scrollable: find
+            .descendant(
+              of: find.byType(ListView),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.ensureVisible(find.text('T-Series'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('T-Series'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Tum Hi Ho'), findsWidgets);
 
-    await tester.tap(find.byTooltip('Clear search'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Kairo Blue'));
-    await tester.pumpAndSettle();
-    expect(find.text('Artists'), findsWidgets);
-    expect(find.text('Velvet Undertow'), findsWidgets);
+      await tester.tap(find.byTooltip('Clear search'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Kairo Blue'));
+      await tester.pumpAndSettle();
+      expect(find.text('Artists'), findsWidgets);
+      expect(find.text('Velvet Undertow'), findsWidgets);
 
-    await tester.tap(find.byTooltip('Back'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Library'));
-    await tester.pumpAndSettle();
-    expect(find.text('Your Library'), findsOneWidget);
-    await tester.tap(find.text('Late Night Drive'));
-    await tester.pumpAndSettle();
-    expect(find.text('Late Night Drive'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('Recommended songs to add'),
-      400,
-      scrollable: find
-          .descendant(
-            of: find.byType(PlaylistScreen),
-            matching: find.byType(Scrollable),
-          )
-          .first,
-    );
-    expect(find.text('Recommended songs to add'), findsOneWidget);
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Library'));
+      await tester.pumpAndSettle();
+      expect(find.text('Your Library'), findsOneWidget);
+      await tester.tap(find.text('Late Night Drive'));
+      await tester.pumpAndSettle();
+      expect(find.text('Late Night Drive'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Recommended songs to add'),
+        400,
+        scrollable: find
+            .descendant(
+              of: find.byType(PlaylistScreen),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      expect(find.text('Recommended songs to add'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Back'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Home'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Pick up where you left off'));
-    await tester.pumpAndSettle();
-    expect(find.text('Playing from playlist'), findsOneWidget);
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Home'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Pick up where you left off'));
+      await tester.pumpAndSettle();
+      expect(find.text('Playing from playlist'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Lyrics'));
-    await tester.pumpAndSettle();
-    expect(find.text('Midnight frequencies'), findsWidgets);
-    expect(find.textContaining('tap any line to jump'), findsOneWidget);
+      await tester.tap(find.byTooltip('Lyrics'));
+      await tester.pumpAndSettle();
+      expect(find.text('Midnight frequencies'), findsWidgets);
+      expect(find.textContaining('tap any line to jump'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Back to player'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Queue'));
-    await tester.pumpAndSettle();
-    expect(find.text('Next in queue'), findsOneWidget);
+      await tester.tap(find.byTooltip('Back to player'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Queue'));
+      await tester.pumpAndSettle();
+      expect(find.text('Next in queue'), findsOneWidget);
 
-    await tester.tap(find.text('Clear'));
-    await tester.pumpAndSettle();
-    expect(
-      find.text(
-        'Nothing queued yet. Open a song menu and choose Add to queue.',
-      ),
-      findsOneWidget,
-    );
-  });
+      await tester.tap(find.text('Clear'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'Nothing queued yet. Open a song menu and choose Add to queue.',
+        ),
+        findsOneWidget,
+      );
+    },
+  );
 
-  testWidgets('ArtistScreen and CreatePlaylistScreen render React-matched controls', (
-    tester,
-  ) async {
-    tester.view.devicePixelRatio = 1.0;
-    tester.view.physicalSize = const Size(412, 892);
-    addTearDown(() {
-      tester.view.resetPhysicalSize();
-      tester.view.resetDevicePixelRatio();
-    });
+  testWidgets(
+    'ArtistScreen and CreatePlaylistScreen render React-matched controls',
+    (tester) async {
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.physicalSize = const Size(412, 892);
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: voxTestOverrides(),
-        child: const MaterialApp(home: ArtistScreen(artistId: 'a1')),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Verified artist'), findsOneWidget);
-    expect(find.text('Nova Lux'), findsWidgets);
-    expect(find.text('Popular'), findsOneWidget);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: voxTestOverrides(),
+          child: const MaterialApp(home: ArtistScreen(artistId: 'a1')),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Verified artist'), findsOneWidget);
+      expect(find.text('Nova Lux'), findsWidgets);
+      expect(find.text('Popular'), findsOneWidget);
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: voxTestOverrides(),
-        child: const MaterialApp(home: CreatePlaylistScreen()),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('New playlist'), findsOneWidget);
-    expect(find.text('Who can listen'), findsOneWidget);
-    expect(find.text('Create playlist'), findsOneWidget);
-  });
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: voxTestOverrides(),
+          child: const MaterialApp(home: CreatePlaylistScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('New playlist'), findsOneWidget);
+      expect(find.text('Who can listen'), findsOneWidget);
+      expect(find.text('Create playlist'), findsOneWidget);
+    },
+  );
 
   testWidgets('Wide Web/iPad VoxShell renders React 3-column layout and dock', (
     tester,
@@ -434,10 +442,7 @@ void main() {
   });
 
   test('VoxEnv resolves Supabase URL, parses .env lines, and gates readiness cleanly', () {
-    expect(
-      VoxEnv.supabaseUrl,
-      'https://mjmfgmqljfgqwcmrrfvs.supabase.co',
-    );
+    expect(VoxEnv.supabaseUrl, 'https://mjmfgmqljfgqwcmrrfvs.supabase.co');
     expect(VoxEnv.isSupabaseConfigured, isFalse);
     expect(SupabaseBackendService.instance.isReady, isFalse);
 
@@ -465,48 +470,64 @@ JAMENDO_CLIENT_ID='demo_jam'
     });
     expect(VoxEnv.youtubeApiKey, 'yt_remote_test_key');
     expect(VoxEnv.jamendoClientId, 'jam_remote_test_id');
-    expect(VoxEnv.exportKeysForBackend()['YOUTUBE_API_KEY'], 'yt_remote_test_key');
-  });
-
-  test('OpenMusicCatalogService parses keyless iTunes global & Bollywood tracks', () async {
-    final mockClient = MockClient((request) async {
-      return http.Response(
-        jsonEncode({
-          'results': [
-            {
-              'trackId': 889911,
-              'trackName': 'Kesariya',
-              'artistName': 'Arijit Singh',
-              'collectionName': 'Brahmastra',
-              'previewUrl': 'https://audio-ssl.itunes.apple.com/kesariya.m4a',
-              'artworkUrl100': 'https://is1-ssl.mzstatic.com/art/100x100bb.jpg',
-              'trackTimeMillis': 268000,
-              'primaryGenreName': 'Bollywood',
-            },
-          ],
-        }),
-        200,
-        headers: {'content-type': 'application/json; charset=utf-8'},
-      );
-    });
-
-    final service = OpenMusicCatalogService(client: mockClient);
-    final tracks = await service.searchItunesTracks('Kesariya Arijit Singh');
-    expect(tracks, hasLength(1));
-    expect(tracks.first.id, 'itu_889911');
-    expect(tracks.first.title, 'Kesariya');
-    expect(tracks.first.artworkUrl, 'https://is1-ssl.mzstatic.com/art/600x600bb.jpg');
-    expect(tracks.first.streamUrl, 'https://audio-ssl.itunes.apple.com/kesariya.m4a');
-  });
-
-  test('YoutubeMusicSource seek preserves position before duration resolves', () async {
-    final source = YoutubeMusicSource(
-      catalog: const YoutubeCatalogRepository(),
-      enablePlatformAudio: false,
+    expect(
+      VoxEnv.exportKeysForBackend()['YOUTUBE_API_KEY'],
+      'yt_remote_test_key',
     );
-    addTearDown(source.dispose);
-
-    await source.seek(const Duration(seconds: 42));
-    expect(source.currentState.position, const Duration(seconds: 42));
   });
+
+  test(
+    'OpenMusicCatalogService parses keyless iTunes global & Bollywood tracks',
+    () async {
+      final mockClient = MockClient((request) async {
+        return http.Response(
+          jsonEncode({
+            'results': [
+              {
+                'trackId': 889911,
+                'trackName': 'Kesariya',
+                'artistName': 'Arijit Singh',
+                'collectionName': 'Brahmastra',
+                'previewUrl': 'https://audio-ssl.itunes.apple.com/kesariya.m4a',
+                'artworkUrl100':
+                    'https://is1-ssl.mzstatic.com/art/100x100bb.jpg',
+                'trackTimeMillis': 268000,
+                'primaryGenreName': 'Bollywood',
+              },
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      });
+
+      final service = OpenMusicCatalogService(client: mockClient);
+      final tracks = await service.searchItunesTracks('Kesariya Arijit Singh');
+      expect(tracks, hasLength(1));
+      expect(tracks.first.id, 'itu_889911');
+      expect(tracks.first.title, 'Kesariya');
+      expect(
+        tracks.first.artworkUrl,
+        'https://is1-ssl.mzstatic.com/art/600x600bb.jpg',
+      );
+      expect(
+        tracks.first.streamUrl,
+        'https://audio-ssl.itunes.apple.com/kesariya.m4a',
+      );
+    },
+  );
+
+  test(
+    'YoutubeMusicSource seek preserves position before duration resolves',
+    () async {
+      final source = YoutubeMusicSource(
+        catalog: const YoutubeCatalogRepository(),
+        enablePlatformAudio: false,
+      );
+      addTearDown(source.dispose);
+
+      await source.seek(const Duration(seconds: 42));
+      expect(source.currentState.position, const Duration(seconds: 42));
+    },
+  );
 }

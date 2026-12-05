@@ -103,11 +103,7 @@ class _SessionArcPainter extends CustomPainter {
         path,
         Paint()
           ..shader = const LinearGradient(
-            colors: [
-              Color(0xFF7C3AED),
-              Color(0xFFEC4899),
-              Color(0xFF22D3EE),
-            ],
+            colors: [Color(0xFF7C3AED), Color(0xFFEC4899), Color(0xFF22D3EE)],
             stops: [0.0, 0.55, 1.0],
           ).createShader(rect)
           ..style = PaintingStyle.stroke

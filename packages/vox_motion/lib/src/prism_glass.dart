@@ -184,11 +184,7 @@ class _PrismGlassState extends State<PrismGlass> {
 }
 
 class _PrismDispersionBorderPainter extends CustomPainter {
-  const new({
-    required this.radius,
-    required this.angle,
-    required this.alpha,
-  });
+  const new({required this.radius, required this.angle, required this.alpha});
 
   final double radius;
   final double angle;

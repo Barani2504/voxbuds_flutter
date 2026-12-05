@@ -54,3 +54,8 @@ app.*.map.json
 .env
 .env.*
 !.env.example
+
+# Appium QA reports & Python caches
+qa/appium/reports/
+**/__pycache__/
+.pytest_cache/

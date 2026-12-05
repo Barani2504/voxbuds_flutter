@@ -235,7 +235,8 @@ class SessionsController extends Notifier<ActiveRoomViewState> {
   }) async {
     final repo = ref.read(sessionRepositoryProvider);
     final profile = ref.read(userProfileControllerProvider);
-    final currentSongId = ref.read(playerControllerProvider).currentSong?.id ?? '';
+    final currentSongId =
+        ref.read(playerControllerProvider).currentSong?.id ?? '';
     final room = await repo.createSession(
       title: title,
       mode: mode,

@@ -64,9 +64,8 @@ class MoodCompass extends StatelessWidget {
             padding: const EdgeInsets.only(bottom: 6),
             child: Text(
               'Bright',
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: colorScheme.onSurfaceVariant,
-              ),
+              style: Theme.of(context).textTheme.labelSmall
+                  ?.copyWith(color: colorScheme.onSurfaceVariant),
             ),
           ),
         Row(
@@ -77,9 +76,8 @@ class MoodCompass extends StatelessWidget {
                 padding: const EdgeInsets.only(right: 8),
                 child: Text(
                   'Calm',
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                  ),
+                  style: Theme.of(context).textTheme.labelSmall
+                      ?.copyWith(color: colorScheme.onSurfaceVariant),
                 ),
               ),
             Semantics(
@@ -166,9 +164,8 @@ class MoodCompass extends StatelessWidget {
                 padding: const EdgeInsets.only(left: 8),
                 child: Text(
                   'Energetic',
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                  ),
+                  style: Theme.of(context).textTheme.labelSmall
+                      ?.copyWith(color: colorScheme.onSurfaceVariant),
                 ),
               ),
           ],
@@ -178,9 +175,8 @@ class MoodCompass extends StatelessWidget {
             padding: const EdgeInsets.only(top: 6),
             child: Text(
               'Dark',
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: colorScheme.onSurfaceVariant,
-              ),
+              style: Theme.of(context).textTheme.labelSmall
+                  ?.copyWith(color: colorScheme.onSurfaceVariant),
             ),
           ),
       ],
@@ -209,12 +205,12 @@ class _CompassGridPainter extends CustomPainter {
       puckCenter,
       radius * 0.58,
       Paint()
-        ..shader = RadialGradient(
-          colors: [
-            glowColor.withValues(alpha: 0.22),
-            Colors.transparent,
-          ],
-        ).createShader(Rect.fromCircle(center: puckCenter, radius: radius * 0.58)),
+        ..shader =
+            RadialGradient(
+              colors: [glowColor.withValues(alpha: 0.22), Colors.transparent],
+            ).createShader(
+              Rect.fromCircle(center: puckCenter, radius: radius * 0.58),
+            ),
     );
 
     final gridPaint = Paint()

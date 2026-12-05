@@ -91,15 +91,16 @@ class SonicFingerprintArt extends StatelessWidget {
                   Image.network(
                     imageUrl!,
                     fit: BoxFit.cover,
-                    frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
-                      if (wasSynchronouslyLoaded) return child;
-                      return AnimatedOpacity(
-                        opacity: frame == null ? 0.0 : 1.0,
-                        duration: const Duration(milliseconds: 220),
-                        curve: Curves.easeOut,
-                        child: child,
-                      );
-                    },
+                    frameBuilder:
+                        (context, child, frame, wasSynchronouslyLoaded) {
+                          if (wasSynchronouslyLoaded) return child;
+                          return AnimatedOpacity(
+                            opacity: frame == null ? 0.0 : 1.0,
+                            duration: const Duration(milliseconds: 220),
+                            curve: Curves.easeOut,
+                            child: child,
+                          );
+                        },
                     errorBuilder: (_, _, _) => const SizedBox.shrink(),
                   ),
                 DecoratedBox(
@@ -331,11 +332,7 @@ void _paintCoverMotif(Canvas canvas, Size size, int motifIndex) {
     case 0:
       // 5 concentric circles centered at (70, 66)
       for (final r in const [10.0, 18.0, 26.0, 34.0, 42.0]) {
-        canvas.drawCircle(
-          Offset(70 * unit, 66 * unit),
-          r * unit,
-          strokePaint,
-        );
+        canvas.drawCircle(Offset(70 * unit, 66 * unit), r * unit, strokePaint);
       }
     case 1:
       // 14 crisp diagonal parallel lines

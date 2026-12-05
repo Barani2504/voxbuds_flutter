@@ -115,7 +115,8 @@ class YoutubeMusicSource implements MusicSource {
           if (_completedEmittedForGen == _loadGeneration) return;
           _completedEmittedForGen = _loadGeneration;
         }
-        final keepPlaying = _expectingAutoPlay &&
+        final keepPlaying =
+            _expectingAutoPlay &&
             (state.processingState == ja.ProcessingState.loading ||
                 state.processingState == ja.ProcessingState.buffering);
         final isPlaying = !completed && (state.playing || keepPlaying);
@@ -184,7 +185,9 @@ class YoutubeMusicSource implements MusicSource {
       );
       _iframeController = controller;
       _ytValueSub = controller.stream.listen(_onYoutubeValue);
-      _ytVideoStateSub = controller.videoStateStream.listen(_onYoutubeVideoState);
+      _ytVideoStateSub = controller.videoStateStream.listen(
+        _onYoutubeVideoState,
+      );
     } on Object {
       _iframeController = null;
     }
@@ -239,7 +242,9 @@ class YoutubeMusicSource implements MusicSource {
     if (_usingDirectAudio) return;
     final nextPos = state.position;
     final total = _snapshot.duration;
-    final clampedPos = total > Duration.zero && nextPos > total ? total : nextPos;
+    final clampedPos = total > Duration.zero && nextPos > total
+        ? total
+        : nextPos;
     final next = _snapshot.copyWith(position: clampedPos, completed: false);
     _emit(next);
     _handler?.publishLogicalState(
@@ -250,7 +255,10 @@ class YoutubeMusicSource implements MusicSource {
   }
 
   Future<void> _ensurePlatformInitialized() async {
-    if (!enablePlatformAudio || isFlutterTestEnv || kIsWeb || _platformAttempted) {
+    if (!enablePlatformAudio ||
+        isFlutterTestEnv ||
+        kIsWeb ||
+        _platformAttempted) {
       return;
     }
     _platformAttempted = true;
@@ -396,7 +404,10 @@ class YoutubeMusicSource implements MusicSource {
             if (loadGen != _loadGeneration) return const Ok(null);
             if (matches.isNotEmpty && matches.first.streamUrl.isNotEmpty) {
               await directPlayer
-                  .setUrl(matches.first.streamUrl, initialPosition: Duration.zero)
+                  .setUrl(
+                    matches.first.streamUrl,
+                    initialPosition: Duration.zero,
+                  )
                   .timeout(const Duration(seconds: 10));
               if (loadGen != _loadGeneration) return const Ok(null);
               if (autoPlay) {
@@ -589,7 +600,10 @@ class YoutubeMusicSource implements MusicSource {
         : math.max(0, position.inMilliseconds);
     final clamped = Duration(milliseconds: clampedMs);
     _emit(_snapshot.copyWith(position: clamped, completed: false));
-    _handler?.publishLogicalState(position: clamped, playing: _snapshot.playing);
+    _handler?.publishLogicalState(
+      position: clamped,
+      playing: _snapshot.playing,
+    );
 
     if (_usingDirectAudio && _audioPlayer != null) {
       try {

@@ -466,674 +466,698 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
           VoxMeshBackground(
             palette: meshPalette,
             child: SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 6, 20, 24),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 680),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // Clean React TopBar
-                    Row(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 6, 20, 24),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 680),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        IconButton(
-                          tooltip: 'Close player',
-                          constraints: const BoxConstraints(
-                            minWidth: 44,
-                            minHeight: 44,
-                          ),
-                          onPressed: () => context.pop(),
-                          icon: Icon(
-                            Icons.keyboard_arrow_down,
-                            color: colors.ink,
-                            size: 28,
-                          ),
-                        ),
-                        Expanded(
-                          child: Column(
-                            children: [
-                              Text(
-                                'Playing from playlist',
-                                style: type.caption.copyWith(
-                                  fontSize: 12,
-                                  color: colors.muted,
-                                ),
-                              ),
-                              Text(
-                                state.contextName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: type.bodyStrong.copyWith(
-                                  fontSize: 14,
-                                  color: colors.ink,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'More options',
-                          constraints: const BoxConstraints(
-                            minWidth: 44,
-                            minHeight: 44,
-                          ),
-                          onPressed: () => showSongMenuSheet(context, song),
-                          icon: Icon(Icons.more_horiz, color: colors.ink),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Full-bleed artwork with overlapping Vinyl pill + Scrub-Trails ease-back
-                    Center(
-                      child: AnimatedOpacity(
-                        duration: const Duration(milliseconds: 220),
-                        opacity: easeBack ? 0.60 : 1.0,
-                        child: AnimatedScale(
-                          duration: const Duration(milliseconds: 240),
-                          curve: VoxMotionCurves.easeOut,
-                          scale: easeBack
-                              ? 0.97
-                              : (state.artStyle == PlayerArtStyle.cover &&
-                                        !state.playing
-                                    ? 0.92
-                                    : 1.0),
-                          child: Stack(
-                            clipBehavior: Clip.none,
-                            alignment: Alignment.bottomCenter,
-                            children: [
-                              if (state.artStyle == PlayerArtStyle.vinyl)
-                                _VinylDisc(
-                                  album: album,
-                                  imageUrl: coverUrl,
-                                  playing: state.playing && !motion.isStill,
-                                  ringColor: colors.line,
-                                )
-                              else
-                                SonicFingerprintArt(
-                                  seedId: album.id,
-                                  paletteOverride: meshPalette,
-                                  shapeIndex: album.shapeIndex,
-                                  imageUrl: coverUrl,
-                                  size: artSize,
-                                  radius: 28,
-                                  showShadow: true,
-                                ),
-                              Positioned(
-                                bottom: -14,
-                                child: PressSquish(
-                                  onTap: controller.toggleArtStyle,
-                                  child: VoxGlass.pill(
-                                    blurSigma: 14,
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 14,
-                                      vertical: 7,
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          state.artStyle == PlayerArtStyle.vinyl
-                                              ? Icons.crop_square
-                                              : Icons.album_outlined,
-                                          size: 14,
-                                          color: colors.ink,
-                                        ),
-                                        const SizedBox(width: 6),
-                                        Text(
-                                          state.artStyle == PlayerArtStyle.vinyl
-                                              ? 'Cover'
-                                              : 'Vinyl',
-                                          style: type.caption.copyWith(
-                                            fontSize: 12,
-                                            color: colors.ink,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 30),
-
-                    // Title, Artist, Pin Echo / Like
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                song.title,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: type.title.copyWith(fontSize: 23),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                '${artist.name} · ${album.title}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: type.body.copyWith(color: colors.muted),
-                              ),
-                            ],
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'Pin Echo',
-                          constraints: const BoxConstraints(
-                            minWidth: 44,
-                            minHeight: 44,
-                          ),
-                          onPressed: () =>
-                              _showPinEchoSheet(song, state.position),
-                          icon: Icon(
-                            Icons.playlist_add,
-                            color: colors.muted,
-                            size: 24,
-                          ),
-                        ),
-                        VoxHeartButton(
-                          liked: state.isLiked(song.id),
-                          size: 24,
-                          onToggle: () => controller.toggleLike(song.id),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-
-                    // Badges: LOSSLESS cyan outlined, Crossfade 6s, Speed/Sleep
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        PressSquish(
-                          onTap: _showQualitySheet,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 9,
-                              vertical: 5,
-                            ),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(
-                                color: state.quality == AudioQualityTier.lossless
-                                    ? colors.cyan.withValues(alpha: 0.55)
-                                    : colors.line,
-                              ),
-                            ),
-                            child: Text(
-                              state.quality.label.toUpperCase(),
-                              style: type.caption.copyWith(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: state.quality == AudioQualityTier.lossless
-                                    ? colors.cyan
-                                    : colors.muted,
-                              ),
-                            ),
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 9,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: colors.line),
-                          ),
-                          child: Text(
-                            'Crossfade 6s',
-                            style: type.caption.copyWith(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: colors.muted,
-                            ),
-                          ),
-                        ),
-                        if ((state.speed - 1.0).abs() > 0.01)
-                          PressSquish(
-                            onTap: _showSpeedSheet,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 9,
-                                vertical: 5,
-                              ),
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(6),
-                                border: Border.all(
-                                  color: VoxPalette.violet.withValues(alpha: 0.55),
-                                ),
-                              ),
-                              child: Text(
-                                '${state.speed}×',
-                                style: type.caption.copyWith(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  color: colors.link,
-                                ),
-                              ),
-                            ),
-                          ),
-                        if (state.sleepTimerLabel != null)
-                          PressSquish(
-                            onTap: _showSleepSheet,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 9,
-                                vertical: 5,
-                              ),
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(6),
-                                border: Border.all(
-                                  color: VoxPalette.violet.withValues(alpha: 0.55),
-                                ),
-                              ),
-                              child: Text(
-                                state.sleepTimerLabel!,
-                                style: type.caption.copyWith(
-                                  fontSize: 11,
-                                  color: colors.link,
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-
-                    // ScrubWave + Echo pins
-                    Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        ScrubWave(
-                          progress: state.progress,
-                          durationSeconds: song.durationSeconds,
-                          playing: state.playing,
-                          seed: seed,
-                          echoes: state.visibleEchoes,
-                          activeBarColor: colors.brand,
-                          inactiveBarColor: colors.line,
-                          onSeek: (p) => unawaited(controller.seekProgress(p)),
-                          onScrubChanged: controller.setScrubbing,
-                          onTapEcho: (echo) {
-                            controller.notify(
-                              '${echo.authorName} at ${formatTrackSeconds(echo.atSeconds)}: ${echo.summary}',
-                            );
-                          },
-                        ),
-                        if (state.activeEchoPreview != null)
-                          Positioned.fill(
-                            child: IgnorePointer(
-                              child: RingBurst(
-                                trigger: state.echoBurstCount,
-                                color: state.activeEchoPreview!.crew.color,
-                                radius: 12,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          formatTrackSeconds(state.position.inSeconds),
-                          style: type.numeric.copyWith(
-                            fontSize: 12.5,
-                            color: state.scrubbing ? colors.ink : colors.muted,
-                          ),
-                        ),
-                        Text(
-                          '-${formatTrackSeconds(song.durationSeconds - state.position.inSeconds)}',
-                          style: type.numeric.copyWith(
-                            fontSize: 12.5,
-                            color: colors.muted,
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (state.activeEchoPreview != null) ...[
-                      const SizedBox(height: 10),
-                      VoxGlass(
-                        borderRadius: 18,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
-                        ),
-                        child: Row(
+                        // Clean React TopBar
+                        Row(
                           children: [
-                            VoxAvatar(
-                              name: state.activeEchoPreview!.authorName,
-                              color: state.activeEchoPreview!.crew.color,
-                              size: 28,
+                            IconButton(
+                              tooltip: 'Close player',
+                              constraints: const BoxConstraints(
+                                minWidth: 44,
+                                minHeight: 44,
+                              ),
+                              onPressed: () => context.pop(),
+                              icon: Icon(
+                                Icons.keyboard_arrow_down,
+                                color: colors.ink,
+                                size: 28,
+                              ),
                             ),
-                            const SizedBox(width: 10),
                             Expanded(
-                              child: Text(
-                                '${state.activeEchoPreview!.authorName}: ${state.activeEchoPreview!.summary}',
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: type.body,
+                              child: Column(
+                                children: [
+                                  Text(
+                                    'Playing from playlist',
+                                    style: type.caption.copyWith(
+                                      fontSize: 12,
+                                      color: colors.muted,
+                                    ),
+                                  ),
+                                  Text(
+                                    state.contextName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: type.bodyStrong.copyWith(
+                                      fontSize: 14,
+                                      color: colors.ink,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                             IconButton(
-                              tooltip: 'Dismiss Echo preview',
-                              onPressed: controller.dismissEchoPreview,
-                              icon: Icon(
-                                Icons.close,
-                                size: 18,
-                                color: colors.muted,
+                              tooltip: 'More options',
+                              constraints: const BoxConstraints(
+                                minWidth: 44,
+                                minHeight: 44,
                               ),
+                              onPressed: () => showSongMenuSheet(context, song),
+                              icon: Icon(Icons.more_horiz, color: colors.ink),
                             ),
                           ],
                         ),
-                      ),
-                    ],
-                    const SizedBox(height: 16),
+                        const SizedBox(height: 16),
 
-                    // Transport row with crisp white Play/Pause circle
-                    AnimatedOpacity(
-                      duration: const Duration(milliseconds: 220),
-                      opacity: easeBack ? 0.60 : 1.0,
-                      child: AnimatedScale(
-                        duration: const Duration(milliseconds: 240),
-                        curve: VoxMotionCurves.easeOut,
-                        scale: easeBack ? 0.97 : 1.0,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            IconButton(
-                              tooltip: 'Shuffle ${state.shuffle.name}',
-                              constraints: const BoxConstraints(
-                                minWidth: 48,
-                                minHeight: 48,
-                              ),
-                              onPressed: controller.cycleShuffle,
-                              icon: Stack(
+                        // Full-bleed artwork with overlapping Vinyl pill + Scrub-Trails ease-back
+                        Center(
+                          child: AnimatedOpacity(
+                            duration: const Duration(milliseconds: 220),
+                            opacity: easeBack ? 0.60 : 1.0,
+                            child: AnimatedScale(
+                              duration: const Duration(milliseconds: 240),
+                              curve: VoxMotionCurves.easeOut,
+                              scale: easeBack
+                                  ? 0.97
+                                  : (state.artStyle == PlayerArtStyle.cover &&
+                                            !state.playing
+                                        ? 0.92
+                                        : 1.0),
+                              child: Stack(
                                 clipBehavior: Clip.none,
+                                alignment: Alignment.bottomCenter,
                                 children: [
-                                  Icon(
-                                    Icons.shuffle,
-                                    color: state.shuffle == ShuffleMode.off
-                                        ? colors.muted
-                                        : colors.link,
-                                  ),
-                                  if (state.shuffle == ShuffleMode.smart)
-                                    Positioned(
-                                      right: -6,
-                                      top: -4,
-                                      child: Text(
-                                        'AI',
-                                        style: TextStyle(
-                                          fontSize: 9,
-                                          fontWeight: FontWeight.w800,
-                                          color: colors.link,
+                                  if (state.artStyle == PlayerArtStyle.vinyl)
+                                    _VinylDisc(
+                                      album: album,
+                                      imageUrl: coverUrl,
+                                      playing: state.playing && !motion.isStill,
+                                      ringColor: colors.line,
+                                    )
+                                  else
+                                    SonicFingerprintArt(
+                                      seedId: album.id,
+                                      paletteOverride: meshPalette,
+                                      shapeIndex: album.shapeIndex,
+                                      imageUrl: coverUrl,
+                                      size: artSize,
+                                      radius: 28,
+                                      showShadow: true,
+                                    ),
+                                  Positioned(
+                                    bottom: -14,
+                                    child: PressSquish(
+                                      onTap: controller.toggleArtStyle,
+                                      child: VoxGlass.pill(
+                                        blurSigma: 14,
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 14,
+                                          vertical: 7,
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              state.artStyle ==
+                                                      PlayerArtStyle.vinyl
+                                                  ? Icons.crop_square
+                                                  : Icons.album_outlined,
+                                              size: 14,
+                                              color: colors.ink,
+                                            ),
+                                            const SizedBox(width: 6),
+                                            Text(
+                                              state.artStyle ==
+                                                      PlayerArtStyle.vinyl
+                                                  ? 'Cover'
+                                                  : 'Vinyl',
+                                              style: type.caption.copyWith(
+                                                fontSize: 12,
+                                                color: colors.ink,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ],
                                         ),
                                       ),
                                     ),
+                                  ),
                                 ],
                               ),
                             ),
-                            IconButton(
-                              tooltip: 'Previous',
-                              constraints: const BoxConstraints(
-                                minWidth: 52,
-                                minHeight: 52,
-                              ),
-                              onPressed: () => unawaited(controller.prev()),
-                              icon: Icon(
-                                Icons.skip_previous_rounded,
-                                size: 34,
-                                color: colors.ink,
-                              ),
-                            ),
-                            PressSquish(
-                              onTap: () => unawaited(controller.togglePlay()),
-                              enableHaptic: true,
-                              child: Container(
-                                width: 72,
-                                height: 72,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: colors.ink,
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.black.withValues(alpha: 0.35),
-                                      blurRadius: 20,
-                                      offset: const Offset(0, 6),
-                                    ),
-                                  ],
-                                ),
-                                child: Icon(
-                                  state.playing
-                                      ? Icons.pause_rounded
-                                      : Icons.play_arrow_rounded,
-                                  size: 34,
-                                  color: colors.bg,
-                                ),
-                              ),
-                            ),
-                            IconButton(
-                              tooltip: 'Next',
-                              constraints: const BoxConstraints(
-                                minWidth: 52,
-                                minHeight: 52,
-                              ),
-                              onPressed: () => unawaited(controller.next()),
-                              icon: Icon(
-                                Icons.skip_next_rounded,
-                                size: 34,
-                                color: colors.ink,
-                              ),
-                            ),
-                            IconButton(
-                              tooltip: 'Repeat ${state.repeat.name}',
-                              constraints: const BoxConstraints(
-                                minWidth: 48,
-                                minHeight: 48,
-                              ),
-                              onPressed: controller.cycleRepeat,
-                              icon: Icon(
-                                state.repeat == VoxRepeatMode.one
-                                    ? Icons.repeat_one
-                                    : Icons.repeat,
-                                color: state.repeat == VoxRepeatMode.off
-                                    ? colors.muted
-                                    : colors.link,
-                              ),
-                            ),
-                          ],
+                          ),
                         ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
+                        const SizedBox(height: 30),
 
-                    // Secondary controls row
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: TextButton.icon(
-                              style: TextButton.styleFrom(
-                                foregroundColor: colors.cyan,
-                                minimumSize: const Size(44, 44),
-                                padding: const EdgeInsets.only(right: 6),
-                              ),
-                              onPressed: _showDevicesSheet,
-                              icon: Icon(
-                                Icons.speaker_group_outlined,
-                                color: colors.cyan,
-                                size: 20,
-                              ),
-                              label: Text(
-                                state.activeDevice,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'Playback speed',
-                          padding: EdgeInsets.zero,
-                          visualDensity: VisualDensity.compact,
-                          constraints: const BoxConstraints(
-                            minWidth: 38,
-                            minHeight: 44,
-                          ),
-                          onPressed: _showSpeedSheet,
-                          icon: Icon(Icons.speed, color: colors.muted, size: 20),
-                        ),
-                        IconButton(
-                          tooltip: 'Sleep timer',
-                          padding: EdgeInsets.zero,
-                          visualDensity: VisualDensity.compact,
-                          constraints: const BoxConstraints(
-                            minWidth: 38,
-                            minHeight: 44,
-                          ),
-                          onPressed: _showSleepSheet,
-                          icon: Icon(
-                            Icons.nightlight_outlined,
-                            color: state.sleepTimerLabel != null
-                                ? colors.link
-                                : colors.muted,
-                            size: 20,
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'Share',
-                          padding: EdgeInsets.zero,
-                          visualDensity: VisualDensity.compact,
-                          constraints: const BoxConstraints(
-                            minWidth: 38,
-                            minHeight: 44,
-                          ),
-                          onPressed: () => controller.notify(
-                            'Link copied. Buds can play from the same second.',
-                          ),
-                          icon: Icon(
-                            Icons.share_outlined,
-                            color: colors.muted,
-                            size: 20,
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'Lyrics',
-                          padding: EdgeInsets.zero,
-                          visualDensity: VisualDensity.compact,
-                          constraints: const BoxConstraints(
-                            minWidth: 38,
-                            minHeight: 44,
-                          ),
-                          onPressed: () => context.push('/lyrics'),
-                          icon: Icon(
-                            Icons.mic_none,
-                            color: colors.muted,
-                            size: 21,
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'Queue',
-                          padding: EdgeInsets.zero,
-                          visualDensity: VisualDensity.compact,
-                          constraints: const BoxConstraints(
-                            minWidth: 38,
-                            minHeight: 44,
-                          ),
-                          onPressed: () => context.push('/queue'),
-                          icon: Icon(
-                            Icons.queue_music,
-                            color: colors.muted,
-                            size: 21,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-
-                    // Bottom Listening with Buds card
-                    PressSquish(
-                      onTap: () => context.push('/vox-room'),
-                      child: VoxGlass(
-                        borderRadius: 22,
-                        padding: const EdgeInsets.all(12),
-                        child: Row(
+                        // Title, Artist, Pin Echo / Like
+                        Row(
                           children: [
-                            SizedBox(
-                              width: 72,
-                              height: 28,
-                              child: Stack(
-                                children: [
-                                  for (
-                                    var i = 0;
-                                    i < listeningFriends.length;
-                                    i++
-                                  )
-                                    Positioned(
-                                      left: i * 18.0,
-                                      child: VoxAvatar(
-                                        name: listeningFriends[i].name,
-                                        color: listeningFriends[i].crew.color,
-                                        size: 28,
-                                        ring: true,
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 8),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'Listening with ${listeningFriends.map((f) => f.name.split(' ').first).join(', ')}',
-                                    maxLines: 1,
+                                    song.title,
+                                    maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
-                                    style: type.bodyStrong.copyWith(
-                                      fontSize: 13.5,
-                                    ),
+                                    style: type.title.copyWith(fontSize: 23),
                                   ),
+                                  const SizedBox(height: 2),
                                   Text(
-                                    'In sync · ${state.contextName}',
+                                    '${artist.name} · ${album.title}',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: type.caption.copyWith(
-                                      fontSize: 12,
-                                      color: colors.cyan,
+                                    style: type.body.copyWith(
+                                      color: colors.muted,
                                     ),
                                   ),
                                 ],
                               ),
                             ),
+                            IconButton(
+                              tooltip: 'Pin Echo',
+                              constraints: const BoxConstraints(
+                                minWidth: 44,
+                                minHeight: 44,
+                              ),
+                              onPressed: () =>
+                                  _showPinEchoSheet(song, state.position),
+                              icon: Icon(
+                                Icons.playlist_add,
+                                color: colors.muted,
+                                size: 24,
+                              ),
+                            ),
+                            VoxHeartButton(
+                              liked: state.isLiked(song.id),
+                              size: 24,
+                              onToggle: () => controller.toggleLike(song.id),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+
+                        // Badges: LOSSLESS cyan outlined, Crossfade 6s, Speed/Sleep
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            PressSquish(
+                              onTap: _showQualitySheet,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 9,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(
+                                    color:
+                                        state.quality ==
+                                            AudioQualityTier.lossless
+                                        ? colors.cyan.withValues(alpha: 0.55)
+                                        : colors.line,
+                                  ),
+                                ),
+                                child: Text(
+                                  state.quality.label.toUpperCase(),
+                                  style: type.caption.copyWith(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color:
+                                        state.quality ==
+                                            AudioQualityTier.lossless
+                                        ? colors.cyan
+                                        : colors.muted,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 9,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(color: colors.line),
+                              ),
+                              child: Text(
+                                'Crossfade 6s',
+                                style: type.caption.copyWith(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: colors.muted,
+                                ),
+                              ),
+                            ),
+                            if ((state.speed - 1.0).abs() > 0.01)
+                              PressSquish(
+                                onTap: _showSpeedSheet,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 9,
+                                    vertical: 5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(6),
+                                    border: Border.all(
+                                      color: VoxPalette.violet.withValues(
+                                        alpha: 0.55,
+                                      ),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    '${state.speed}×',
+                                    style: type.caption.copyWith(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: colors.link,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            if (state.sleepTimerLabel != null)
+                              PressSquish(
+                                onTap: _showSleepSheet,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 9,
+                                    vertical: 5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(6),
+                                    border: Border.all(
+                                      color: VoxPalette.violet.withValues(
+                                        alpha: 0.55,
+                                      ),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    state.sleepTimerLabel!,
+                                    style: type.caption.copyWith(
+                                      fontSize: 11,
+                                      color: colors.link,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+
+                        // ScrubWave + Echo pins
+                        Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            ScrubWave(
+                              progress: state.progress,
+                              durationSeconds: song.durationSeconds,
+                              playing: state.playing,
+                              seed: seed,
+                              echoes: state.visibleEchoes,
+                              activeBarColor: colors.brand,
+                              inactiveBarColor: colors.line,
+                              onSeek: (p) =>
+                                  unawaited(controller.seekProgress(p)),
+                              onScrubChanged: controller.setScrubbing,
+                              onTapEcho: (echo) {
+                                controller.notify(
+                                  '${echo.authorName} at ${formatTrackSeconds(echo.atSeconds)}: ${echo.summary}',
+                                );
+                              },
+                            ),
+                            if (state.activeEchoPreview != null)
+                              Positioned.fill(
+                                child: IgnorePointer(
+                                  child: RingBurst(
+                                    trigger: state.echoBurstCount,
+                                    color: state.activeEchoPreview!.crew.color,
+                                    radius: 12,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
                             Text(
-                              'Open',
-                              style: type.bodyStrong.copyWith(
-                                fontSize: 13,
-                                color: colors.link,
+                              formatTrackSeconds(state.position.inSeconds),
+                              style: type.numeric.copyWith(
+                                fontSize: 12.5,
+                                color: state.scrubbing
+                                    ? colors.ink
+                                    : colors.muted,
+                              ),
+                            ),
+                            Text(
+                              '-${formatTrackSeconds(song.durationSeconds - state.position.inSeconds)}',
+                              style: type.numeric.copyWith(
+                                fontSize: 12.5,
+                                color: colors.muted,
                               ),
                             ),
                           ],
                         ),
-                      ),
+                        if (state.activeEchoPreview != null) ...[
+                          const SizedBox(height: 10),
+                          VoxGlass(
+                            borderRadius: 18,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                            child: Row(
+                              children: [
+                                VoxAvatar(
+                                  name: state.activeEchoPreview!.authorName,
+                                  color: state.activeEchoPreview!.crew.color,
+                                  size: 28,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    '${state.activeEchoPreview!.authorName}: ${state.activeEchoPreview!.summary}',
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: type.body,
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: 'Dismiss Echo preview',
+                                  onPressed: controller.dismissEchoPreview,
+                                  icon: Icon(
+                                    Icons.close,
+                                    size: 18,
+                                    color: colors.muted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 16),
+
+                        // Transport row with crisp white Play/Pause circle
+                        AnimatedOpacity(
+                          duration: const Duration(milliseconds: 220),
+                          opacity: easeBack ? 0.60 : 1.0,
+                          child: AnimatedScale(
+                            duration: const Duration(milliseconds: 240),
+                            curve: VoxMotionCurves.easeOut,
+                            scale: easeBack ? 0.97 : 1.0,
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                IconButton(
+                                  tooltip: 'Shuffle ${state.shuffle.name}',
+                                  constraints: const BoxConstraints(
+                                    minWidth: 48,
+                                    minHeight: 48,
+                                  ),
+                                  onPressed: controller.cycleShuffle,
+                                  icon: Stack(
+                                    clipBehavior: Clip.none,
+                                    children: [
+                                      Icon(
+                                        Icons.shuffle,
+                                        color: state.shuffle == ShuffleMode.off
+                                            ? colors.muted
+                                            : colors.link,
+                                      ),
+                                      if (state.shuffle == ShuffleMode.smart)
+                                        Positioned(
+                                          right: -6,
+                                          top: -4,
+                                          child: Text(
+                                            'AI',
+                                            style: TextStyle(
+                                              fontSize: 9,
+                                              fontWeight: FontWeight.w800,
+                                              color: colors.link,
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: 'Previous',
+                                  constraints: const BoxConstraints(
+                                    minWidth: 52,
+                                    minHeight: 52,
+                                  ),
+                                  onPressed: () => unawaited(controller.prev()),
+                                  icon: Icon(
+                                    Icons.skip_previous_rounded,
+                                    size: 34,
+                                    color: colors.ink,
+                                  ),
+                                ),
+                                PressSquish(
+                                  onTap: () =>
+                                      unawaited(controller.togglePlay()),
+                                  enableHaptic: true,
+                                  child: Container(
+                                    width: 72,
+                                    height: 72,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: colors.ink,
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Colors.black.withValues(
+                                            alpha: 0.35,
+                                          ),
+                                          blurRadius: 20,
+                                          offset: const Offset(0, 6),
+                                        ),
+                                      ],
+                                    ),
+                                    child: Icon(
+                                      state.playing
+                                          ? Icons.pause_rounded
+                                          : Icons.play_arrow_rounded,
+                                      size: 34,
+                                      color: colors.bg,
+                                    ),
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: 'Next',
+                                  constraints: const BoxConstraints(
+                                    minWidth: 52,
+                                    minHeight: 52,
+                                  ),
+                                  onPressed: () => unawaited(controller.next()),
+                                  icon: Icon(
+                                    Icons.skip_next_rounded,
+                                    size: 34,
+                                    color: colors.ink,
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: 'Repeat ${state.repeat.name}',
+                                  constraints: const BoxConstraints(
+                                    minWidth: 48,
+                                    minHeight: 48,
+                                  ),
+                                  onPressed: controller.cycleRepeat,
+                                  icon: Icon(
+                                    state.repeat == VoxRepeatMode.one
+                                        ? Icons.repeat_one
+                                        : Icons.repeat,
+                                    color: state.repeat == VoxRepeatMode.off
+                                        ? colors.muted
+                                        : colors.link,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+
+                        // Secondary controls row
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: TextButton.icon(
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: colors.cyan,
+                                    minimumSize: const Size(44, 44),
+                                    padding: const EdgeInsets.only(right: 6),
+                                  ),
+                                  onPressed: _showDevicesSheet,
+                                  icon: Icon(
+                                    Icons.speaker_group_outlined,
+                                    color: colors.cyan,
+                                    size: 20,
+                                  ),
+                                  label: Text(
+                                    state.activeDevice,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Playback speed',
+                              padding: EdgeInsets.zero,
+                              visualDensity: VisualDensity.compact,
+                              constraints: const BoxConstraints(
+                                minWidth: 38,
+                                minHeight: 44,
+                              ),
+                              onPressed: _showSpeedSheet,
+                              icon: Icon(
+                                Icons.speed,
+                                color: colors.muted,
+                                size: 20,
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Sleep timer',
+                              padding: EdgeInsets.zero,
+                              visualDensity: VisualDensity.compact,
+                              constraints: const BoxConstraints(
+                                minWidth: 38,
+                                minHeight: 44,
+                              ),
+                              onPressed: _showSleepSheet,
+                              icon: Icon(
+                                Icons.nightlight_outlined,
+                                color: state.sleepTimerLabel != null
+                                    ? colors.link
+                                    : colors.muted,
+                                size: 20,
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Share',
+                              padding: EdgeInsets.zero,
+                              visualDensity: VisualDensity.compact,
+                              constraints: const BoxConstraints(
+                                minWidth: 38,
+                                minHeight: 44,
+                              ),
+                              onPressed: () => controller.notify(
+                                'Link copied. Buds can play from the same second.',
+                              ),
+                              icon: Icon(
+                                Icons.share_outlined,
+                                color: colors.muted,
+                                size: 20,
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Lyrics',
+                              padding: EdgeInsets.zero,
+                              visualDensity: VisualDensity.compact,
+                              constraints: const BoxConstraints(
+                                minWidth: 38,
+                                minHeight: 44,
+                              ),
+                              onPressed: () => context.push('/lyrics'),
+                              icon: Icon(
+                                Icons.mic_none,
+                                color: colors.muted,
+                                size: 21,
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Queue',
+                              padding: EdgeInsets.zero,
+                              visualDensity: VisualDensity.compact,
+                              constraints: const BoxConstraints(
+                                minWidth: 38,
+                                minHeight: 44,
+                              ),
+                              onPressed: () => context.push('/queue'),
+                              icon: Icon(
+                                Icons.queue_music,
+                                color: colors.muted,
+                                size: 21,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+
+                        // Bottom Listening with Buds card
+                        PressSquish(
+                          onTap: () => context.push('/vox-room'),
+                          child: VoxGlass(
+                            borderRadius: 22,
+                            padding: const EdgeInsets.all(12),
+                            child: Row(
+                              children: [
+                                SizedBox(
+                                  width: 72,
+                                  height: 28,
+                                  child: Stack(
+                                    children: [
+                                      for (
+                                        var i = 0;
+                                        i < listeningFriends.length;
+                                        i++
+                                      )
+                                        Positioned(
+                                          left: i * 18.0,
+                                          child: VoxAvatar(
+                                            name: listeningFriends[i].name,
+                                            color:
+                                                listeningFriends[i].crew.color,
+                                            size: 28,
+                                            ring: true,
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Listening with ${listeningFriends.map((f) => f.name.split(' ').first).join(', ')}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: type.bodyStrong.copyWith(
+                                          fontSize: 13.5,
+                                        ),
+                                      ),
+                                      Text(
+                                        'In sync · ${state.contextName}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: type.caption.copyWith(
+                                          fontSize: 12,
+                                          color: colors.cyan,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Text(
+                                  'Open',
+                                  style: type.bodyStrong.copyWith(
+                                    fontSize: 13,
+                                    color: colors.link,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ),
             ),
-          ),
-        ),
           ),
         ],
       ),

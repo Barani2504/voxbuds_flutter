@@ -172,7 +172,8 @@ class _ContextPortalOverlayState extends ConsumerState<_ContextPortalOverlay>
                         ),
                         child: DecoratedBox(
                           decoration: BoxDecoration(
-                            color: const Color(0xFF7C3AED).withValues(alpha: 0.35),
+                            color: const Color(0xFF7C3AED)
+                                .withValues(alpha: 0.35),
                             borderRadius: BorderRadius.circular(24),
                           ),
                         ),
@@ -193,7 +194,8 @@ class _ContextPortalOverlayState extends ConsumerState<_ContextPortalOverlay>
                         ),
                         child: DecoratedBox(
                           decoration: BoxDecoration(
-                            color: const Color(0xFF22D3EE).withValues(alpha: 0.28),
+                            color: const Color(0xFF22D3EE)
+                                .withValues(alpha: 0.28),
                             borderRadius: BorderRadius.circular(24),
                           ),
                         ),

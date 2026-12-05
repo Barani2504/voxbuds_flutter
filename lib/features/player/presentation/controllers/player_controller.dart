@@ -37,29 +37,27 @@ final liveCatalogProvider = FutureProvider<List<Song>>(
 );
 
 /// Resolves high-resolution music-related artwork for the currently playing track.
-final FutureProvider<String> currentTrackArtworkProvider =
-    FutureProvider<String>((ref) async {
-      final song = ref.watch(
-        playerControllerProvider.select((s) => s.currentSong),
-      );
-      if (song == null || song.title.isEmpty) return '';
-      final artist = ref
-          .read(catalogRepositoryProvider)
-          .artistById(song.artistId);
-      final fallbackUrl = song.effectiveThumbnailUrl;
-      if (isFlutterTestEnv) return fallbackUrl;
+final FutureProvider<String>
+currentTrackArtworkProvider = FutureProvider<String>((ref) async {
+  final song = ref.watch(playerControllerProvider.select((s) => s.currentSong));
+  if (song == null || song.title.isEmpty) return '';
+  final artist = ref.read(catalogRepositoryProvider).artistById(song.artistId);
+  final fallbackUrl = song.effectiveThumbnailUrl;
+  if (isFlutterTestEnv) return fallbackUrl;
 
-      final isAlreadyAlbumArt =
-          fallbackUrl.isNotEmpty && !fallbackUrl.contains('i.ytimg.com');
-      if (isAlreadyAlbumArt) return fallbackUrl;
+  final isAlreadyAlbumArt =
+      fallbackUrl.isNotEmpty && !fallbackUrl.contains('i.ytimg.com');
+  if (isAlreadyAlbumArt) return fallbackUrl;
 
-      final enriched = await OpenMusicCatalogService.instance
-          .resolveRelatedArtwork(title: song.title, artist: artist.name);
-      if (enriched != null && enriched.isNotEmpty) {
-        return enriched;
-      }
-      return fallbackUrl;
-    });
+  final enriched = await OpenMusicCatalogService.instance.resolveRelatedArtwork(
+    title: song.title,
+    artist: artist.name,
+  );
+  if (enriched != null && enriched.isNotEmpty) {
+    return enriched;
+  }
+  return fallbackUrl;
+});
 
 /// Cached `compute()` isolate dominant backdrop color extractor.
 final dominantColorCacheProvider = Provider<DominantColorCache>(
@@ -184,8 +182,10 @@ class PlayerState {
   double get progress {
     final song = currentSong;
     if (song == null || song.durationSeconds <= 0) return 0;
-    return (position.inMilliseconds / (song.durationSeconds * 1000))
-        .clamp(0.0, 1.0);
+    return (position.inMilliseconds / (song.durationSeconds * 1000)).clamp(
+      0.0,
+      1.0,
+    );
   }
 
   /// Echo markers visible on [currentSong] for [activeCircleId].
@@ -364,9 +364,7 @@ class PlayerController extends Notifier<PlayerState> {
     );
     _syncBeatSource();
     _syncHomeWidgetIfNeeded();
-    await ref
-        .read(musicSourceProvider)
-        .loadTrack(first, autoPlay: false);
+    await ref.read(musicSourceProvider).loadTrack(first, autoPlay: false);
   }
 
   Future<void> _hydrateFromBackend() async {
@@ -459,11 +457,7 @@ class PlayerController extends Notifier<PlayerState> {
     final seed = song.id.hashCode.abs() % 97 + 1;
     ref
         .read(beatSourceProvider.notifier)
-        .setTrack(
-          bpm: song.bpm,
-          playing: state.playing,
-          seed: seed,
-        );
+        .setTrack(bpm: song.bpm, playing: state.playing, seed: seed);
   }
 
   void _syncHomeWidgetIfNeeded() {
@@ -495,7 +489,10 @@ class PlayerController extends Notifier<PlayerState> {
     if (state.currentSong == null) {
       final songs = ref.read(catalogRepositoryProvider).songs;
       if (songs.isNotEmpty) {
-        await playSong(songs.first, contextIds: songs.map((s) => s.id).toList());
+        await playSong(
+          songs.first,
+          contextIds: songs.map((s) => s.id).toList(),
+        );
       }
       return;
     }
@@ -546,10 +543,7 @@ class PlayerController extends Notifier<PlayerState> {
     final result = await ref.read(musicSourceProvider).loadTrack(song);
     if (result case Err(:final error)) {
       if (state.currentSong?.id == song.id) {
-        state = state.copyWith(
-          playing: false,
-          notice: error.message,
-        );
+        state = state.copyWith(playing: false, notice: error.message);
         _syncBeatSource();
         _syncHomeWidgetIfNeeded();
       }
@@ -609,7 +603,9 @@ class PlayerController extends Notifier<PlayerState> {
           activeSong.youtubeVideoId,
         );
         final fresh = related
-            .where((s) => s.id != activeSong.id && !state.hiddenIds.contains(s.id))
+            .where(
+              (s) => s.id != activeSong.id && !state.hiddenIds.contains(s.id),
+            )
             .toList();
         if (fresh.isNotEmpty) {
           await playSong(
@@ -650,9 +646,7 @@ class PlayerController extends Notifier<PlayerState> {
     }
     final idx = songs.indexWhere((s) => s.id == activeSong.id);
     final prevSong = idx <= 0 ? songs.last : songs[idx - 1];
-    state = state.copyWith(
-      contextQueue: [activeSong, ...state.contextQueue],
-    );
+    state = state.copyWith(contextQueue: [activeSong, ...state.contextQueue]);
     await playSong(prevSong);
   }
 

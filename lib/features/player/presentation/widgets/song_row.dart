@@ -60,7 +60,9 @@ class SongRow extends ConsumerWidget {
     final isCurrent = playerState.currentSong?.id == song.id;
     final isLiked = playerState.isLiked(song.id);
 
-    final subtitle = showAlbum ? '${artist.name} · ${album.title}' : artist.name;
+    final subtitle = showAlbum
+        ? '${artist.name} · ${album.title}'
+        : artist.name;
 
     return Semantics(
       button: true,
@@ -122,9 +124,7 @@ class SongRow extends ConsumerWidget {
               ],
               SonicFingerprintArt(
                 seedId: album.id,
-                paletteOverride: album.crewColors
-                    .map((c) => c.color)
-                    .toList(),
+                paletteOverride: album.crewColors.map((c) => c.color).toList(),
                 shapeIndex: album.shapeIndex,
                 imageUrl: song.effectiveThumbnailUrl,
                 size: 48,

@@ -160,10 +160,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
       return;
     }
 
-    final ok = await profileNotifier.signIn(
-      email: email,
-      password: password,
-    );
+    final ok = await profileNotifier.signIn(email: email, password: password);
     if (!mounted) return;
     if (!ok) {
       _shakeController.forward(from: 0);
@@ -530,7 +527,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
                                         maxLength: 8,
                                         decoration: _fieldDecoration(
                                           colors,
-                                          label: 'Friend invite code (optional)',
+                                          label:
+                                              'Friend invite code (optional)',
                                           hint: '8 characters, e.g. VX7K2Q9M',
                                           icon: Icons.qr_code_2_rounded,
                                           errorText: _inviteError,
@@ -730,7 +728,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
                                                 : null,
                                             border: selected
                                                 ? null
-                                                : Border.all(color: colors.line),
+                                                : Border.all(
+                                                    color: colors.line,
+                                                  ),
                                           ),
                                           child: selected
                                               ? const Icon(
@@ -754,8 +754,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen>
                         ? 'Enter VoxBuds'
                         : 'Finish setup',
                     expand: true,
-                    onPressed:
-                        (tasteSongs.isNotEmpty && _pickedSongIds.isEmpty)
+                    onPressed: (tasteSongs.isNotEmpty && _pickedSongIds.isEmpty)
                         ? null
                         : _finishToWelcomeOrHome,
                   ),

@@ -70,71 +70,80 @@ void main() {
       expect(state.authError, isNotNull);
     });
 
-    test('VoxPasswordStrength enforces length and character diversity criteria', () {
-      final empty = VoxPasswordStrength.evaluate('');
-      expect(empty.score, 0);
-      expect(empty.isAcceptable, isFalse);
+    test(
+      'VoxPasswordStrength enforces length and character diversity criteria',
+      () {
+        final empty = VoxPasswordStrength.evaluate('');
+        expect(empty.score, 0);
+        expect(empty.isAcceptable, isFalse);
 
-      final weak = VoxPasswordStrength.evaluate('abc');
-      expect(weak.score, 1);
-      expect(weak.label, 'Weak');
-      expect(weak.isAcceptable, isFalse);
+        final weak = VoxPasswordStrength.evaluate('abc');
+        expect(weak.score, 1);
+        expect(weak.label, 'Weak');
+        expect(weak.isAcceptable, isFalse);
 
-      final fair = VoxPasswordStrength.evaluate('Abc123');
-      expect(fair.hasMinLength, isFalse);
-      expect(fair.isAcceptable, isFalse);
+        final fair = VoxPasswordStrength.evaluate('Abc123');
+        expect(fair.hasMinLength, isFalse);
+        expect(fair.isAcceptable, isFalse);
 
-      final strong = VoxPasswordStrength.evaluate('VoxBuds2026!');
-      expect(strong.score, 5);
-      expect(strong.label, 'Fortified');
-      expect(strong.isAcceptable, isTrue);
-      expect(strong.fraction, 1.0);
-    });
+        final strong = VoxPasswordStrength.evaluate('VoxBuds2026!');
+        expect(strong.score, 5);
+        expect(strong.label, 'Fortified');
+        expect(strong.isAcceptable, isTrue);
+        expect(strong.fraction, 1.0);
+      },
+    );
 
-    testWidgets('Unauthenticated VoxBudsApp redirects cleanly to OnboardingScreen', (tester) async {
-      await tester.binding.setSurfaceSize(const Size(412, 892));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
+    testWidgets(
+      'Unauthenticated VoxBudsApp redirects cleanly to OnboardingScreen',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(412, 892));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
 
-      await tester.pumpWidget(const ProviderScope(child: VoxBudsApp()));
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(const ProviderScope(child: VoxBudsApp()));
+        await tester.pumpAndSettle();
 
-      expect(find.byType(OnboardingScreen), findsOneWidget);
-      expect(find.text('Skip'), findsOneWidget);
-    });
+        expect(find.byType(OnboardingScreen), findsOneWidget);
+        expect(find.text('Skip'), findsOneWidget);
+      },
+    );
 
-    testWidgets('OnboardingScreen Sign In / Create Account shows animated Password Strength meter', (tester) async {
-      await tester.binding.setSurfaceSize(const Size(412, 892));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
+    testWidgets(
+      'OnboardingScreen Sign In / Create Account shows animated Password Strength meter',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(412, 892));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
 
-      await tester.pumpWidget(
-        ProviderScope(
-          child: MaterialApp(
-            theme: VoxTheme.night(),
-            home: const OnboardingScreen(),
+        await tester.pumpWidget(
+          ProviderScope(
+            child: MaterialApp(
+              theme: VoxTheme.night(),
+              home: const OnboardingScreen(),
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Skip'));
-      await tester.pumpAndSettle();
+        await tester.tap(find.text('Skip'));
+        await tester.pumpAndSettle();
 
-      expect(find.text('Welcome back'), findsOneWidget);
-      await tester.tap(find.text('Create account'));
-      await tester.pumpAndSettle();
+        expect(find.text('Welcome back'), findsOneWidget);
+        await tester.tap(find.text('Create account'));
+        await tester.pumpAndSettle();
 
-      expect(find.text('Create your account'), findsOneWidget);
-      expect(find.text('Enter password'), findsOneWidget);
-      expect(find.text('8+ chars'), findsOneWidget);
+        expect(find.text('Create your account'), findsOneWidget);
+        expect(find.text('Enter password'), findsOneWidget);
+        expect(find.text('8+ chars'), findsOneWidget);
 
-      await tester.enterText(
-        find.widgetWithText(TextField, 'Password'),
-        'VoxBuds2026!',
-      );
-      await tester.pumpAndSettle();
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Password'),
+          'VoxBuds2026!',
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text('Fortified'), findsOneWidget);
-    });
+        expect(find.text('Fortified'), findsOneWidget);
+      },
+    );
 
     test('YoutubeMusicSource instantiates cleanly in headless tests without platform audio', () {
       final source = YoutubeMusicSource(

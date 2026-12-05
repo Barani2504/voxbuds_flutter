@@ -527,317 +527,322 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
           maxWidth: 740,
           child: Column(
             children: [
-            // Floating Now Playing capsule matching React Conversation
-            if (friendListening != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
-                child: PressSquish(
-                  onTap: () => unawaited(
-                    playerController.playSong(friendListening),
+              // Floating Now Playing capsule matching React Conversation
+              if (friendListening != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
+                  child: PressSquish(
+                    onTap: () =>
+                        unawaited(playerController.playSong(friendListening)),
+                    child: VoxGlass.pill(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SonicFingerprintArt(
+                            seedId: friendListening.albumId,
+                            size: 24,
+                            radius: 99,
+                          ),
+                          const SizedBox(width: 8),
+                          VoxEqualizer(bars: 3, height: 11, color: colors.cyan),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              '${friend!.name.split(' ').first} · ${friendListening.title}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: type.caption.copyWith(color: colors.ink),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            'Join',
+                            style: type.caption.copyWith(
+                              color: colors.cyan,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
+                ),
+              if (_searching)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                   child: VoxGlass.pill(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        SonicFingerprintArt(
-                          seedId: friendListening.albumId,
-                          size: 24,
-                          radius: 99,
+                    blurSigma: 14,
+                    darkOverlay: false,
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child: TextField(
+                      autofocus: true,
+                      onChanged: (value) =>
+                          setState(() => _searchQuery = value),
+                      style: type.body,
+                      decoration: InputDecoration(
+                        hintText: 'Find in conversation',
+                        hintStyle: type.caption,
+                        border: InputBorder.none,
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(
+                          vertical: 12,
                         ),
-                        const SizedBox(width: 8),
-                        VoxEqualizer(bars: 3, height: 11, color: colors.cyan),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: Text(
-                            '${friend!.name.split(' ').first} · ${friendListening.title}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: type.caption.copyWith(color: colors.ink),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          'Join',
-                          style: type.caption.copyWith(
-                            color: colors.cyan,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-            if (_searching)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                child: VoxGlass.pill(
-                  blurSigma: 14,
-                  darkOverlay: false,
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  child: TextField(
-                    autofocus: true,
-                    onChanged: (value) => setState(() => _searchQuery = value),
-                    style: type.body,
-                    decoration: InputDecoration(
-                      hintText: 'Find in conversation',
-                      hintStyle: type.caption,
-                      border: InputBorder.none,
-                      isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                    ),
+              if (thread.disappearing != DisappearingPolicy.off)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 6,
+                  ),
+                  color: colors.surface,
+                  child: Text(
+                    'Disappearing messages active · ${thread.disappearing.label}',
+                    textAlign: TextAlign.center,
+                    style: type.caption,
                   ),
                 ),
-              ),
-            if (thread.disappearing != DisappearingPolicy.off)
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 6,
-                ),
-                color: colors.surface,
-                child: Text(
-                  'Disappearing messages active · ${thread.disappearing.label}',
-                  textAlign: TextAlign.center,
-                  style: type.caption,
-                ),
-              ),
-            Expanded(
-              child: ListView.builder(
-                padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
-                itemCount: messages.length + (thread.isTyping ? 1 : 0),
-                itemBuilder: (context, index) {
-                  if (index == messages.length) {
-                    return Align(
-                      alignment: Alignment.centerLeft,
-                      child: Container(
-                        margin: const EdgeInsets.only(top: 4),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 10,
+              Expanded(
+                child: ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+                  itemCount: messages.length + (thread.isTyping ? 1 : 0),
+                  itemBuilder: (context, index) {
+                    if (index == messages.length) {
+                      return Align(
+                        alignment: Alignment.centerLeft,
+                        child: Container(
+                          margin: const EdgeInsets.only(top: 4),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: colors.raised,
+                            borderRadius: BorderRadius.circular(18),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              EqTyping(color: colors.cyan, bpm: 118),
+                              const SizedBox(width: 8),
+                              Text(
+                                'typing',
+                                style: type.caption.copyWith(
+                                  color: colors.muted,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                        decoration: BoxDecoration(
-                          color: colors.raised,
-                          borderRadius: BorderRadius.circular(18),
+                      );
+                    }
+
+                    final message = messages[index];
+                    final matchesQuery =
+                        _searchQuery.trim().isNotEmpty &&
+                        (message.text?.toLowerCase().contains(
+                              _searchQuery.trim().toLowerCase(),
+                            ) ??
+                            false);
+
+                    return _ChatBubbleRow(
+                      chatId: thread.id,
+                      message: message,
+                      isGroup: isGroup,
+                      highlighted: matchesQuery,
+                      playingVoice: _playingVoiceId == message.id,
+                      onToggleVoice: () {
+                        setState(() {
+                          _playingVoiceId = _playingVoiceId == message.id
+                              ? null
+                              : message.id;
+                        });
+                      },
+                      onReplySwipe: () => setState(() => _replyTo = message),
+                      onLongPress: () =>
+                          unawaited(_showMessageActions(message)),
+                      onVotePoll: (optionIndex) => chatsController.votePoll(
+                        thread.id,
+                        message.id,
+                        optionIndex,
+                      ),
+                      onOpenViewOnce: () =>
+                          chatsController.openViewOnce(thread.id, message.id),
+                    );
+                  },
+                ),
+              ),
+              if (_replyTo != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.surface,
+                    border: Border(top: BorderSide(color: colors.line)),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.reply, size: 18, color: colors.link),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _replyTo!.text ?? 'Replying to message',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: type.caption,
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            EqTyping(color: colors.cyan, bpm: 118),
-                            const SizedBox(width: 8),
-                            Text(
-                              'typing',
+                      ),
+                      IconButton(
+                        tooltip: 'Cancel reply',
+                        onPressed: () => setState(() => _replyTo = null),
+                        icon: const Icon(Icons.close, size: 18),
+                      ),
+                    ],
+                  ),
+                ),
+
+              // Drop what's playing pill above composer matching React
+              if (playerState.currentSong != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
+                  child: PressSquish(
+                    onTap: _dropCurrentSong,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 7,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colors.surface.withValues(alpha: 0.90),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: colors.line),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SonicFingerprintArt(
+                            seedId: playerState.currentSong!.albumId,
+                            imageUrl:
+                                playerState.currentSong!.effectiveThumbnailUrl,
+                            size: 20,
+                            radius: 99,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            'Drop what’s playing · ',
+                            style: type.caption.copyWith(
+                              color: colors.ink,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Flexible(
+                            child: Text(
+                              playerState.currentSong!.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: type.caption.copyWith(color: colors.muted),
                             ),
-                          ],
-                        ),
-                      ),
-                    );
-                  }
-
-                  final message = messages[index];
-                  final matchesQuery =
-                      _searchQuery.trim().isNotEmpty &&
-                      (message.text?.toLowerCase().contains(
-                            _searchQuery.trim().toLowerCase(),
-                          ) ??
-                          false);
-
-                  return _ChatBubbleRow(
-                    chatId: thread.id,
-                    message: message,
-                    isGroup: isGroup,
-                    highlighted: matchesQuery,
-                    playingVoice: _playingVoiceId == message.id,
-                    onToggleVoice: () {
-                      setState(() {
-                        _playingVoiceId = _playingVoiceId == message.id
-                            ? null
-                            : message.id;
-                      });
-                    },
-                    onReplySwipe: () => setState(() => _replyTo = message),
-                    onLongPress: () => unawaited(_showMessageActions(message)),
-                    onVotePoll: (optionIndex) => chatsController.votePoll(
-                      thread.id,
-                      message.id,
-                      optionIndex,
-                    ),
-                    onOpenViewOnce: () =>
-                        chatsController.openViewOnce(thread.id, message.id),
-                  );
-                },
-              ),
-            ),
-            if (_replyTo != null)
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: colors.surface,
-                  border: Border(top: BorderSide(color: colors.line)),
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.reply, size: 18, color: colors.link),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        _replyTo!.text ?? 'Replying to message',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: type.caption,
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Cancel reply',
-                      onPressed: () => setState(() => _replyTo = null),
-                      icon: const Icon(Icons.close, size: 18),
-                    ),
-                  ],
-                ),
-              ),
-
-            // Drop what's playing pill above composer matching React
-            if (playerState.currentSong != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
-                child: PressSquish(
-                  onTap: _dropCurrentSong,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 7,
-                    ),
-                    decoration: BoxDecoration(
-                      color: colors.surface.withValues(alpha: 0.90),
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(color: colors.line),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        SonicFingerprintArt(
-                          seedId: playerState.currentSong!.albumId,
-                          imageUrl:
-                              playerState.currentSong!.effectiveThumbnailUrl,
-                          size: 20,
-                          radius: 99,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          'Drop what’s playing · ',
-                          style: type.caption.copyWith(
-                            color: colors.ink,
-                            fontWeight: FontWeight.w600,
                           ),
-                        ),
-                        Flexible(
-                          child: Text(
-                            playerState.currentSong!.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: type.caption.copyWith(color: colors.muted),
-                          ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
 
-            // Frosted Composer bar
-            VoxGlass.surface(
-              key: _composerDropKey,
-              borderRadius: 0,
-              scrimOpacity: 0.90,
-              showBorder: false,
-              padding: const EdgeInsets.fromLTRB(10, 6, 10, 10),
-              child: SafeArea(
-                top: false,
-                child: Row(
-                  children: [
-                    IconButton(
-                      tooltip: 'Send song',
-                      constraints: const BoxConstraints(
-                        minWidth: 42,
-                        minHeight: 42,
-                      ),
-                      onPressed: _dropCurrentSong,
-                      icon: Icon(Icons.music_note, color: colors.link),
-                    ),
-                    Expanded(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                        decoration: BoxDecoration(
-                          color: colors.raised,
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(color: colors.line),
+              // Frosted Composer bar
+              VoxGlass.surface(
+                key: _composerDropKey,
+                borderRadius: 0,
+                scrimOpacity: 0.90,
+                showBorder: false,
+                padding: const EdgeInsets.fromLTRB(10, 6, 10, 10),
+                child: SafeArea(
+                  top: false,
+                  child: Row(
+                    children: [
+                      IconButton(
+                        tooltip: 'Send song',
+                        constraints: const BoxConstraints(
+                          minWidth: 42,
+                          minHeight: 42,
                         ),
-                        child: TextField(
-                          controller: _textController,
-                          onChanged: (value) =>
-                              chatsController.setDraft(widget.chatId, value),
-                          onSubmitted: (_) => _sendText(),
-                          style: type.body,
-                          decoration: InputDecoration(
-                            hintText: 'Message',
-                            hintStyle: type.caption,
-                            border: InputBorder.none,
-                            isDense: true,
-                            contentPadding: const EdgeInsets.symmetric(
-                              vertical: 11,
+                        onPressed: _dropCurrentSong,
+                        icon: Icon(Icons.music_note, color: colors.link),
+                      ),
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          decoration: BoxDecoration(
+                            color: colors.raised,
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(color: colors.line),
+                          ),
+                          child: TextField(
+                            controller: _textController,
+                            onChanged: (value) =>
+                                chatsController.setDraft(widget.chatId, value),
+                            onSubmitted: (_) => _sendText(),
+                            style: type.body,
+                            decoration: InputDecoration(
+                              hintText: 'Message',
+                              hintStyle: type.caption,
+                              border: InputBorder.none,
+                              isDense: true,
+                              contentPadding: const EdgeInsets.symmetric(
+                                vertical: 11,
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 6),
-                    IconButton(
-                      tooltip: 'Send voice clip',
-                      constraints: const BoxConstraints(
-                        minWidth: 42,
-                        minHeight: 42,
-                      ),
-                      onPressed: () {
-                        chatsController.sendMessage(
-                          chatId: widget.chatId,
-                          type: ChatMessageType.voice,
-                          voiceDurationSeconds: 8,
-                          transcript: 'Quick studio clip',
-                        );
-                      },
-                      icon: Icon(Icons.mic_none, color: colors.ink),
-                    ),
-                    PressSquish(
-                      onTap: _sendText,
-                      enableHaptic: true,
-                      child: Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: colors.auroraButtonGradient,
+                      const SizedBox(width: 6),
+                      IconButton(
+                        tooltip: 'Send voice clip',
+                        constraints: const BoxConstraints(
+                          minWidth: 42,
+                          minHeight: 42,
                         ),
-                        child: const Icon(
-                          Icons.send,
-                          color: Colors.white,
-                          size: 19,
+                        onPressed: () {
+                          chatsController.sendMessage(
+                            chatId: widget.chatId,
+                            type: ChatMessageType.voice,
+                            voiceDurationSeconds: 8,
+                            transcript: 'Quick studio clip',
+                          );
+                        },
+                        icon: Icon(Icons.mic_none, color: colors.ink),
+                      ),
+                      PressSquish(
+                        onTap: _sendText,
+                        enableHaptic: true,
+                        child: Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: colors.auroraButtonGradient,
+                          ),
+                          child: const Icon(
+                            Icons.send,
+                            color: Colors.white,
+                            size: 19,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
           ),
         ),
       ),
@@ -1363,11 +1368,7 @@ class _SongMessageCard extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
-                        Icons.bolt,
-                        size: 13,
-                        color: crew.contrastLabel,
-                      ),
+                      Icon(Icons.bolt, size: 13, color: crew.contrastLabel),
                       const SizedBox(width: 4),
                       Text(
                         'Echo at ${formatTrackSeconds(echoAtSeconds!)}',
@@ -1410,11 +1411,7 @@ class _SongMessageCard extends StatelessWidget {
 }
 
 class _CardActionChip extends StatelessWidget {
-  const new({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-  });
+  const new({required this.icon, required this.label, required this.onTap});
 
   final IconData icon;
   final String label;
@@ -1505,7 +1502,10 @@ class _PortalPlayerBody extends ConsumerWidget {
                 ),
                 const SizedBox(height: 24),
                 Text(song.title, style: type.display),
-                Text(artistName, style: type.body.copyWith(color: colors.muted)),
+                Text(
+                  artistName,
+                  style: type.body.copyWith(color: colors.muted),
+                ),
                 const SizedBox(height: 20),
                 ScrubWave(
                   progress: state.progress,

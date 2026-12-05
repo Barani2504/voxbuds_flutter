@@ -39,8 +39,7 @@ class VoxPasswordStrength {
     );
   }
 
-  const new _(
-    {
+  const new _({
     required this.score,
     required this.hasMinLength,
     required this.hasUppercase,

@@ -767,11 +767,8 @@ class _DesktopPlayerDock extends ConsumerWidget {
                         child: LayoutBuilder(
                           builder: (context, constraints) {
                             void seekAt(Offset local) {
-                              final ratio =
-                                  (local.dx / constraints.maxWidth).clamp(
-                                    0.0,
-                                    1.0,
-                                  );
+                              final ratio = (local.dx / constraints.maxWidth)
+                                  .clamp(0.0, 1.0);
                               unawaited(controller.seekProgress(ratio));
                             }
 
@@ -850,8 +847,7 @@ class _DesktopPlayerDock extends ConsumerWidget {
                           ),
                         ),
                         child: Text(
-                          (song?.quality ?? AudioQualityTier.high)
-                              .label
+                          (song?.quality ?? AudioQualityTier.high).label
                               .toUpperCase(),
                           style: type.caption.copyWith(
                             fontSize: 10,
@@ -920,11 +916,7 @@ class _DockIconButton extends StatelessWidget {
       icon: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            icon,
-            size: size,
-            color: active ? colors.link : colors.muted,
-          ),
+          Icon(icon, size: size, color: active ? colors.link : colors.muted),
           if (active) ...[
             const SizedBox(height: 2),
             Container(
@@ -1173,9 +1165,8 @@ class _DesktopRightPanel extends ConsumerWidget {
                           .where((t) => t.friendId == friend.id)
                           .firstOrNull;
                       return PressSquish(
-                        onTap: () => context.push(
-                          '/chats/thread/${thread?.id ?? 'c1'}',
-                        ),
+                        onTap: () =>
+                            context.push('/chats/thread/${thread?.id ?? 'c1'}'),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(vertical: 6),
                           child: Row(

@@ -99,12 +99,18 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               p.privacy != PlaylistPrivacy.privateOnly,
         )
         .toList();
-    final playedMinutes = playerState.likedIds.length * 4 + libraryState.playlists.length * 12;
+    final playedMinutes =
+        playerState.likedIds.length * 4 + libraryState.playlists.length * 12;
     final minutes = _yearPeriod ? '${playedMinutes * 6}' : '$playedMinutes';
     final topArtists = catalog.artists.take(4).toList();
-    final topGenre = topArtists.isNotEmpty ? topArtists.first.genre : 'Live Discovery';
-    final mostPlayed = playerState.currentSong?.title ??
-        (catalog.songs.isNotEmpty ? catalog.songs.first.title : 'No tracks yet');
+    final topGenre = topArtists.isNotEmpty
+        ? topArtists.first.genre
+        : 'Live Discovery';
+    final mostPlayed =
+        playerState.currentSong?.title ??
+        (catalog.songs.isNotEmpty
+            ? catalog.songs.first.title
+            : 'No tracks yet');
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final motion = ref.watch(motionLevelProvider);
@@ -320,7 +326,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                               ),
                               const SizedBox(width: 10),
                               Expanded(
-                                child: Text(artist.name, style: type.bodyStrong),
+                                child: Text(
+                                  artist.name,
+                                  style: type.bodyStrong,
+                                ),
                               ),
                               SizedBox(
                                 width: 92,
@@ -338,7 +347,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                           height: 6,
                                           decoration: const BoxDecoration(
                                             gradient: LinearGradient(
-                                              colors: VoxPalette.auroraCyanStops,
+                                              colors:
+                                                  VoxPalette.auroraCyanStops,
                                             ),
                                           ),
                                         ),
@@ -496,11 +506,7 @@ class _StatInline extends StatelessWidget {
 }
 
 class _PeriodPill extends StatelessWidget {
-  const new({
-    required this.label,
-    required this.active,
-    required this.onTap,
-  });
+  const new({required this.label, required this.active, required this.onTap});
 
   final String label;
   final bool active;

@@ -181,15 +181,17 @@ class DailyDropController extends Notifier<DailyDropState> {
 
   void _syncDropConfig() {
     unawaited(
-      ref.read(supabaseBackendProvider).syncUserState(
-        dailyDropConfigJson: {
-          'windowStartHour': state.windowStartHour,
-          'windowEndHour': state.windowEndHour,
-          'quietHoursEnabled': state.quietHoursEnabled,
-          'muted': state.muted,
-          'streakDays': state.streakDays,
-        },
-      ),
+      ref
+          .read(supabaseBackendProvider)
+          .syncUserState(
+            dailyDropConfigJson: {
+              'windowStartHour': state.windowStartHour,
+              'windowEndHour': state.windowEndHour,
+              'quietHoursEnabled': state.quietHoursEnabled,
+              'muted': state.muted,
+              'streakDays': state.streakDays,
+            },
+          ),
     );
   }
 
@@ -234,11 +236,9 @@ class DailyDropController extends Notifier<DailyDropState> {
         .artistById(song.artistId)
         .name;
     unawaited(
-      ref.read(supabaseBackendProvider).syncDailyDrop(
-        song: song,
-        artistName: artistName,
-        note: cleanNote,
-      ),
+      ref
+          .read(supabaseBackendProvider)
+          .syncDailyDrop(song: song, artistName: artistName, note: cleanNote),
     );
     _syncDropConfig();
   }

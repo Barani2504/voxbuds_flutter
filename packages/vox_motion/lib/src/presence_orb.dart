@@ -267,10 +267,7 @@ class _PresenceOrbState extends ConsumerState<PresenceOrb>
                       child: DecoratedBox(
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          border: Border.all(
-                            color: widget.crewColor,
-                            width: 2,
-                          ),
+                          border: Border.all(color: widget.crewColor, width: 2),
                           boxShadow: [
                             BoxShadow(
                               color: widget.crewColor.withValues(alpha: 0.65),

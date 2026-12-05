@@ -56,16 +56,17 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
 
     final q = _query.trim().toLowerCase();
     final blockedIds = chatsState.blockedUsers.map((b) => b.id).toSet();
-    final friends = catalog.friends
-        .where((f) => !blockedIds.contains(f.id))
-        .where(
-          (f) =>
-              q.isEmpty ||
-              f.name.toLowerCase().contains(q) ||
-              f.username.toLowerCase().contains(q),
-        )
-        .toList()
-      ..sort((a, b) => a.name.compareTo(b.name));
+    final friends =
+        catalog.friends
+            .where((f) => !blockedIds.contains(f.id))
+            .where(
+              (f) =>
+                  q.isEmpty ||
+                  f.name.toLowerCase().contains(q) ||
+                  f.username.toLowerCase().contains(q),
+            )
+            .toList()
+          ..sort((a, b) => a.name.compareTo(b.name));
     final profile = ref.watch(userProfileControllerProvider);
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -82,14 +83,11 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
           onPressed: () => context.pop(),
           icon: const Icon(Icons.chevron_left, size: 28),
         ),
-        title: Text(
-          switch (_tab) {
-            _ContactsTab.contacts => 'Select contact',
-            _ContactsTab.requests => 'Friend requests',
-            _ContactsTab.blocked => 'Blocked',
-          },
-          style: type.title,
-        ),
+        title: Text(switch (_tab) {
+          _ContactsTab.contacts => 'Select contact',
+          _ContactsTab.requests => 'Friend requests',
+          _ContactsTab.blocked => 'Blocked',
+        }, style: type.title),
         actions: [
           if (_tab == _ContactsTab.contacts && !showSyncPrompt)
             Padding(

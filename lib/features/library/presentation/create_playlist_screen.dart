@@ -193,7 +193,9 @@ class _CreatePlaylistScreenState extends ConsumerState<CreatePlaylistScreen> {
                           : colors.surface,
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(
-                        color: _privacy == option.$1 ? colors.link : colors.line,
+                        color: _privacy == option.$1
+                            ? colors.link
+                            : colors.line,
                         width: _privacy == option.$1 ? 1.5 : 1,
                       ),
                     ),

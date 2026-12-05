@@ -257,7 +257,11 @@ class TestCatalogRepository implements CatalogRepository {
 
   @override
   List<GenreCategory> get genres => [
-    GenreCategory(name: 'T-Series', color: CrewIdentity.persimmon.color, shapeIndex: 0),
+    GenreCategory(
+      name: 'T-Series',
+      color: CrewIdentity.persimmon.color,
+      shapeIndex: 0,
+    ),
     GenreCategory(name: 'Pop', color: CrewIdentity.orchid.color, shapeIndex: 1),
   ];
 
@@ -521,9 +525,7 @@ class TestPlayerController extends PlayerController {
       scrubbing: false,
       artStyle: PlayerArtStyle.cover,
       activeCircleId: 'c1',
-      echoesBySong: {
-        's1': catalog.echoesForSong('s1'),
-      },
+      echoesBySong: {'s1': catalog.echoesForSong('s1')},
       echoBurstCount: 0,
     );
   }
@@ -537,5 +539,7 @@ List<Override> voxTestOverrides() => [
   catalogRepositoryProvider.overrideWithValue(const TestCatalogRepository()),
   socialRepositoryProvider.overrideWithValue(const TestSocialRepository()),
   playerControllerProvider.overrideWith(TestPlayerController.new),
-  sessionBusProvider.overrideWith((ref) => InMemorySessionBus(seedDefaults: true)),
+  sessionBusProvider.overrideWith(
+    (ref) => InMemorySessionBus(seedDefaults: true),
+  ),
 ];

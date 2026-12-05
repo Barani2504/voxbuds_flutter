@@ -126,10 +126,7 @@ class UserProfileController extends Notifier<UserProfileState> {
   }
 
   /// Signs in strictly against existing Supabase backend account & profile.
-  Future<bool> signIn({
-    required String email,
-    required String password,
-  }) async {
+  Future<bool> signIn({required String email, required String password}) async {
     state = state.copyWith(authBusy: true, clearAuthError: true);
     final res = await ref
         .read(supabaseBackendProvider)
@@ -225,15 +222,17 @@ class UserProfileController extends Notifier<UserProfileState> {
   void _syncProfile() {
     if (state.id.isEmpty) return;
     unawaited(
-      ref.read(supabaseBackendProvider).syncProfile(
-        id: state.id,
-        email: state.email,
-        displayName: state.displayName,
-        username: state.username,
-        bio: state.bio,
-        crewId: state.crew.name,
-        inviteCode: state.inviteCode,
-      ),
+      ref
+          .read(supabaseBackendProvider)
+          .syncProfile(
+            id: state.id,
+            email: state.email,
+            displayName: state.displayName,
+            username: state.username,
+            bio: state.bio,
+            crewId: state.crew.name,
+            inviteCode: state.inviteCode,
+          ),
     );
   }
 
@@ -520,7 +519,10 @@ class ChatsController extends Notifier<ChatsState> {
         threads: state.threads
             .map(
               (t) => t.id == threadId
-                  ? t.copyWith(previewText: preview, timeLabel: message.timeLabel)
+                  ? t.copyWith(
+                      previewText: preview,
+                      timeLabel: message.timeLabel,
+                    )
                   : t,
             )
             .toList(),
@@ -587,9 +589,7 @@ class ChatsController extends Notifier<ChatsState> {
   /// Archives or unarchives threads.
   void toggleArchiveThreads(Set<String> ids) {
     final nextThreads = state.threads
-        .map(
-          (t) => ids.contains(t.id) ? t.copyWith(archived: !t.archived) : t,
-        )
+        .map((t) => ids.contains(t.id) ? t.copyWith(archived: !t.archived) : t)
         .toList();
     state = state.copyWith(threads: nextThreads, selectedThreadIds: const {});
     _syncThreads(nextThreads.where((t) => ids.contains(t.id)));
@@ -1063,8 +1063,10 @@ class SettingsController extends Notifier<SettingsState> {
       return;
     }
     final json = userState.settingsJson;
-    final nextLowPower = json['lowPowerEnabled'] as bool? ?? state.lowPowerEnabled;
-    final nextFocus = json['focusFlowEnabled'] as bool? ?? state.focusFlowEnabled;
+    final nextLowPower =
+        json['lowPowerEnabled'] as bool? ?? state.lowPowerEnabled;
+    final nextFocus =
+        json['focusFlowEnabled'] as bool? ?? state.focusFlowEnabled;
     state = state.copyWith(
       hapticsEnabled: json['hapticsEnabled'] as bool?,
       lowPowerEnabled: nextLowPower,
@@ -1082,21 +1084,23 @@ class SettingsController extends Notifier<SettingsState> {
 
   void _syncSettings() {
     unawaited(
-      ref.read(supabaseBackendProvider).syncUserState(
-        settingsJson: {
-          'hapticsEnabled': state.hapticsEnabled,
-          'lowPowerEnabled': state.lowPowerEnabled,
-          'focusFlowEnabled': state.focusFlowEnabled,
-          'crossfadeSeconds': state.crossfadeSeconds,
-          'gaplessPlayback': state.gaplessPlayback,
-          'normalizeVolume': state.normalizeVolume,
-          'shareActivity': state.shareActivity,
-          'privateSession': state.privateSession,
-          'wifiOnlyDownloads': state.wifiOnlyDownloads,
-          'wifiQuality': state.wifiQuality.name,
-          'cellularQuality': state.cellularQuality.name,
-        },
-      ),
+      ref
+          .read(supabaseBackendProvider)
+          .syncUserState(
+            settingsJson: {
+              'hapticsEnabled': state.hapticsEnabled,
+              'lowPowerEnabled': state.lowPowerEnabled,
+              'focusFlowEnabled': state.focusFlowEnabled,
+              'crossfadeSeconds': state.crossfadeSeconds,
+              'gaplessPlayback': state.gaplessPlayback,
+              'normalizeVolume': state.normalizeVolume,
+              'shareActivity': state.shareActivity,
+              'privateSession': state.privateSession,
+              'wifiOnlyDownloads': state.wifiOnlyDownloads,
+              'wifiQuality': state.wifiQuality.name,
+              'cellularQuality': state.cellularQuality.name,
+            },
+          ),
     );
   }
 

@@ -45,12 +45,16 @@ class LibraryScreen extends ConsumerWidget {
               children: [
                 PressSquish(
                   onTap: () => unawaited(showProfileSheet(context)),
-                  child: VoxAvatar(
-                    name: profile.displayName.isEmpty
-                        ? 'You'
-                        : profile.displayName,
-                    color: profile.crew.color,
-                    size: 36,
+                  child: Semantics(
+                    button: true,
+                    label: 'Open profile',
+                    child: VoxAvatar(
+                      name: profile.displayName.isEmpty
+                          ? 'You'
+                          : profile.displayName,
+                      color: profile.crew.color,
+                      size: 36,
+                    ),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -60,18 +64,26 @@ class LibraryScreen extends ConsumerWidget {
                     style: type.title.copyWith(fontSize: 28),
                   ),
                 ),
-                PressSquish(
-                  onTap: () => unawaited(context.push('/library/create')),
-                  child: Container(
-                    width: 40,
-                    height: 40,
-                    decoration: const BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: LinearGradient(
-                        colors: VoxPalette.auroraCyanStops,
+                Semantics(
+                  button: true,
+                  label: 'Create playlist',
+                  child: PressSquish(
+                    onTap: () => unawaited(context.push('/library/create')),
+                    child: Container(
+                      width: 40,
+                      height: 40,
+                      decoration: const BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: LinearGradient(
+                          colors: VoxPalette.auroraCyanStops,
+                        ),
+                      ),
+                      child: const Icon(
+                        Icons.add,
+                        color: Colors.white,
+                        size: 22,
                       ),
                     ),
-                    child: const Icon(Icons.add, color: Colors.white, size: 22),
                   ),
                 ),
               ],
@@ -107,7 +119,8 @@ class LibraryScreen extends ConsumerWidget {
             if (libraryState.activeTab == LibraryTabFilter.playlists) ...[
               _LibraryEntryTile(
                 title: 'Liked Songs',
-                subtitle: '${playerState.likedIds.length} songs · updated today',
+                subtitle:
+                    '${playerState.likedIds.length} songs · updated today',
                 seedId: 'liked',
                 accentColor: CrewIdentity.rose.color,
                 leadingIcon: Icons.favorite,
@@ -229,9 +242,7 @@ class LibraryScreen extends ConsumerWidget {
               subtitle:
                   '${playlist.collaboratorIds.isEmpty ? 'Playlist' : 'Collab'}, $by',
               seedId: playlist.id,
-              paletteOverride: playlist.crewColors
-                  .map((c) => c.color)
-                  .toList(),
+              paletteOverride: playlist.crewColors.map((c) => c.color).toList(),
               shapeIndex: playlist.shapeIndex,
               pinned: playlist.pinned,
               downloaded: playlist.downloaded,
@@ -445,11 +456,7 @@ class _LibraryEntryTile extends StatelessWidget {
                   Row(
                     children: [
                       if (downloaded) ...[
-                        Icon(
-                          Icons.download_done,
-                          size: 14,
-                          color: colors.cyan,
-                        ),
+                        Icon(Icons.download_done, size: 14, color: colors.cyan),
                         const SizedBox(width: 6),
                       ],
                       Expanded(

@@ -185,17 +185,9 @@ class _VoxRoomScreenState extends ConsumerState<VoxRoomScreen> {
               Expanded(
                 child: SingleChildScrollView(
                   padding: EdgeInsets.fromLTRB(
-                    voxHorizontalInset(
-                      context,
-                      minPadding: 18,
-                      maxWidth: 680,
-                    ),
+                    voxHorizontalInset(context, minPadding: 18, maxWidth: 680),
                     6,
-                    voxHorizontalInset(
-                      context,
-                      minPadding: 18,
-                      maxWidth: 680,
-                    ),
+                    voxHorizontalInset(context, minPadding: 18, maxWidth: 680),
                     20,
                   ),
                   child: Column(
@@ -715,21 +707,14 @@ class _PassTheAuxStage extends StatelessWidget {
                     () {
                       final angle =
                           (-math.pi / 2) +
-                          (2 *
-                              math.pi *
-                              i /
-                              math.max(1, participants.length));
+                          (2 * math.pi * i / math.max(1, participants.length));
                       final member = participants[i];
                       final isDj = member.uid == session.state.djUid;
                       const orbSize = 44.0;
                       final dx =
-                          center.dx +
-                          radius * math.cos(angle) -
-                          orbSize / 2;
+                          center.dx + radius * math.cos(angle) - orbSize / 2;
                       final dy =
-                          center.dy +
-                          radius * math.sin(angle) -
-                          orbSize / 2;
+                          center.dy + radius * math.sin(angle) - orbSize / 2;
                       final crew = CrewIdentity.forUserId(member.uid);
                       return Positioned(
                         left: dx,
@@ -827,10 +812,7 @@ class _PassTheAuxStage extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 2),
-              Text(
-                'Pick what plays next for the circle.',
-                style: type.caption,
-              ),
+              Text('Pick what plays next for the circle.', style: type.caption),
               const SizedBox(height: 12),
               for (final pickId in session.djPicks)
                 Padding(
@@ -991,9 +973,7 @@ class _SyncRoomStage extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Expanded(
-                    child: Text('Voted queue', style: type.bodyStrong),
-                  ),
+                  Expanded(child: Text('Voted queue', style: type.bodyStrong)),
                   TextButton.icon(
                     onPressed: onAddTrack,
                     icon: const Icon(Icons.add_rounded, size: 18),
@@ -1007,11 +987,7 @@ class _SyncRoomStage extends StatelessWidget {
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Row(
                     children: [
-                      SonicFingerprintArt(
-                        seedId: songId,
-                        size: 38,
-                        radius: 10,
-                      ),
+                      SonicFingerprintArt(seedId: songId, size: 38, radius: 10),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(

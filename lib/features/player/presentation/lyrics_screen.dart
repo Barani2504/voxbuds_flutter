@@ -105,7 +105,9 @@ class _LyricsScreenState extends ConsumerState<LyricsScreen> {
                               song.title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: type.bodyStrong.copyWith(color: colors.ink),
+                              style: type.bodyStrong.copyWith(
+                                color: colors.ink,
+                              ),
                             ),
                             Text(
                               artist.name,
@@ -195,291 +197,298 @@ class _LyricsScreenState extends ConsumerState<LyricsScreen> {
             maxWidth: 720,
             child: Column(
               children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(10, 8, 12, 8),
-                child: Row(
-                  children: [
-                    IconButton(
-                      tooltip: 'Back to player',
-                      constraints: const BoxConstraints(
-                        minWidth: 44,
-                        minHeight: 44,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 8, 12, 8),
+                  child: Row(
+                    children: [
+                      IconButton(
+                        tooltip: 'Back to player',
+                        constraints: const BoxConstraints(
+                          minWidth: 44,
+                          minHeight: 44,
+                        ),
+                        onPressed: () => context.pop(),
+                        icon: Icon(
+                          Icons.keyboard_arrow_down,
+                          color: colors.ink,
+                          size: 28,
+                        ),
                       ),
-                      onPressed: () => context.pop(),
-                      icon: Icon(
-                        Icons.keyboard_arrow_down,
-                        color: colors.ink,
-                        size: 28,
+                      const SizedBox(width: 4),
+                      SonicFingerprintArt(
+                        seedId: album.id,
+                        size: 42,
+                        radius: 10,
                       ),
-                    ),
-                    const SizedBox(width: 4),
-                    SonicFingerprintArt(seedId: album.id, size: 42, radius: 10),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            song.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: type.bodyStrong.copyWith(color: colors.ink),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              song.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: type.bodyStrong.copyWith(
+                                color: colors.ink,
+                              ),
+                            ),
+                            Text(
+                              artist.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: type.caption.copyWith(color: colors.muted),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Translate lyrics',
+                        onPressed: () {
+                          setState(() => _translated = !_translated);
+                          controller.notify(
+                            _translated
+                                ? 'Showing English + original cues'
+                                : 'Original lyrics',
+                          );
+                        },
+                        icon: Icon(
+                          Icons.translate,
+                          color: _translated ? colors.cyan : colors.ink,
+                          size: 20,
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Share lyrics',
+                        onPressed: () => controller.notify(
+                          'Lyric quote card copied for sharing',
+                        ),
+                        icon: Icon(
+                          Icons.share_outlined,
+                          color: colors.ink,
+                          size: 20,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: ShaderMask(
+                    shaderCallback: (bounds) => const LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.transparent,
+                        Colors.black,
+                        Colors.black,
+                        Colors.transparent,
+                      ],
+                      stops: [0.0, 0.14, 0.80, 1.0],
+                    ).createShader(bounds),
+                    blendMode: BlendMode.dstIn,
+                    child: ListView.builder(
+                      controller: _scrollController,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 48,
+                      ),
+                      itemCount: lines.length + 1,
+                      itemBuilder: (context, index) {
+                        if (index == lines.length) {
+                          return Padding(
+                            padding: const EdgeInsets.only(top: 24, bottom: 32),
+                            child: Text(
+                              'Lyrics by ${artist.name}, Elle Marchetti. Synced by VoxBuds.',
+                              style: type.caption.copyWith(color: colors.muted),
+                            ),
+                          );
+                        }
+
+                        final line = lines[index];
+                        final isCurrent = index == activeIndex;
+                        final isPast = index < activeIndex;
+                        final section = catalog.lyricSectionForIndex(index);
+
+                        return InkWell(
+                          onTap: () => unawaited(
+                            controller.seekProgress(
+                              line.seconds /
+                                  song.durationSeconds.clamp(1, 9999),
+                            ),
                           ),
-                          Text(
-                            artist.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: type.caption.copyWith(color: colors.muted),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 11),
+                            child: line.text == '♪'
+                                ? Row(
+                                    children: [
+                                      Icon(
+                                        Icons.graphic_eq,
+                                        size: 20,
+                                        color: isCurrent
+                                            ? colors.cyan
+                                            : colors.muted,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        'Instrumental',
+                                        style: type.title.copyWith(
+                                          color: isCurrent
+                                              ? colors.ink
+                                              : colors.muted.withValues(
+                                                  alpha: 0.45,
+                                                ),
+                                        ),
+                                      ),
+                                    ],
+                                  )
+                                : isCurrent
+                                ? RepaintBoundary(
+                                    child: _KineticActiveLine(
+                                      text: line.text,
+                                      energy: section.energy,
+                                      progress: lineFraction,
+                                      fullMotion:
+                                          motion.isFull && state.playing,
+                                      activeColor: Colors.white,
+                                      dimmedColor: Colors.white.withValues(
+                                        alpha: 0.48,
+                                      ),
+                                      glowColor: moodColor,
+                                    ),
+                                  )
+                                : Transform.scale(
+                                    alignment: Alignment.centerLeft,
+                                    scale: 0.97,
+                                    child: Text(
+                                      line.text,
+                                      style: type.title.copyWith(
+                                        fontSize: 26,
+                                        color: colors.ink.withValues(
+                                          alpha: isPast ? 0.32 : 0.52,
+                                        ),
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
                           ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Translate lyrics',
-                      onPressed: () {
-                        setState(() => _translated = !_translated);
-                        controller.notify(
-                          _translated
-                              ? 'Showing English + original cues'
-                              : 'Original lyrics',
                         );
                       },
-                      icon: Icon(
-                        Icons.translate,
-                        color: _translated ? colors.cyan : colors.ink,
-                        size: 20,
-                      ),
                     ),
-                    IconButton(
-                      tooltip: 'Share lyrics',
-                      onPressed: () => controller.notify(
-                        'Lyric quote card copied for sharing',
-                      ),
-                      icon: Icon(
-                        Icons.share_outlined,
-                        color: colors.ink,
-                        size: 20,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-              Expanded(
-                child: ShaderMask(
-                  shaderCallback: (bounds) => const LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.transparent,
-                      Colors.black,
-                      Colors.black,
-                      Colors.transparent,
-                    ],
-                    stops: [0.0, 0.14, 0.80, 1.0],
-                  ).createShader(bounds),
-                  blendMode: BlendMode.dstIn,
-                  child: ListView.builder(
-                    controller: _scrollController,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 24,
-                      vertical: 48,
-                    ),
-                    itemCount: lines.length + 1,
-                    itemBuilder: (context, index) {
-                      if (index == lines.length) {
-                        return Padding(
-                          padding: const EdgeInsets.only(top: 24, bottom: 32),
-                          child: Text(
-                            'Lyrics by ${artist.name}, Elle Marchetti. Synced by VoxBuds.',
-                            style: type.caption.copyWith(color: colors.muted),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          PressSquish(
+                            onTap: () => unawaited(controller.togglePlay()),
+                            child: Container(
+                              width: 56,
+                              height: 56,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: colors.ink,
+                              ),
+                              child: Icon(
+                                state.playing ? Icons.pause : Icons.play_arrow,
+                                color: colors.bg,
+                                size: 28,
+                              ),
+                            ),
                           ),
-                        );
-                      }
-
-                      final line = lines[index];
-                      final isCurrent = index == activeIndex;
-                      final isPast = index < activeIndex;
-                      final section = catalog.lyricSectionForIndex(index);
-
-                      return InkWell(
-                        onTap: () => unawaited(
-                          controller.seekProgress(
-                            line.seconds / song.durationSeconds.clamp(1, 9999),
-                          ),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 11),
-                          child: line.text == '♪'
-                              ? Row(
-                                  children: [
-                                    Icon(
-                                      Icons.graphic_eq,
-                                      size: 20,
-                                      color: isCurrent
-                                          ? colors.cyan
-                                          : colors.muted,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      'Instrumental',
-                                      style: type.title.copyWith(
-                                        color: isCurrent
-                                            ? colors.ink
-                                            : colors.muted.withValues(
-                                                alpha: 0.45,
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                LayoutBuilder(
+                                  builder: (context, constraints) {
+                                    return GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onTapDown: (d) {
+                                        if (constraints.maxWidth <= 0) return;
+                                        unawaited(
+                                          controller.seekProgress(
+                                            (d.localPosition.dx /
+                                                    constraints.maxWidth)
+                                                .clamp(0.0, 0.999),
+                                          ),
+                                        );
+                                      },
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: 10,
+                                        ),
+                                        child: ClipRRect(
+                                          borderRadius: BorderRadius.circular(
+                                            999,
+                                          ),
+                                          child: Stack(
+                                            children: [
+                                              Container(
+                                                height: 6,
+                                                color: colors.line,
                                               ),
+                                              FractionallySizedBox(
+                                                widthFactor: state.progress
+                                                    .clamp(0.02, 1.0),
+                                                child: Container(
+                                                  height: 6,
+                                                  decoration:
+                                                      const BoxDecoration(
+                                                        gradient: LinearGradient(
+                                                          colors: VoxPalette
+                                                              .auroraCyanStops,
+                                                        ),
+                                                      ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(
+                                      formatTrackSeconds(
+                                        state.position.inSeconds,
+                                      ),
+                                      style: type.numeric.copyWith(
+                                        fontSize: 12,
+                                        color: colors.muted,
+                                      ),
+                                    ),
+                                    Text(
+                                      formatTrackSeconds(song.durationSeconds),
+                                      style: type.numeric.copyWith(
+                                        fontSize: 12,
+                                        color: colors.muted,
                                       ),
                                     ),
                                   ],
-                                )
-                              : isCurrent
-                              ? RepaintBoundary(
-                                  child: _KineticActiveLine(
-                                    text: line.text,
-                                    energy: section.energy,
-                                    progress: lineFraction,
-                                    fullMotion: motion.isFull && state.playing,
-                                    activeColor: Colors.white,
-                                    dimmedColor: Colors.white.withValues(
-                                      alpha: 0.48,
-                                    ),
-                                    glowColor: moodColor,
-                                  ),
-                                )
-                              : Transform.scale(
-                                  alignment: Alignment.centerLeft,
-                                  scale: 0.97,
-                                  child: Text(
-                                    line.text,
-                                    style: type.title.copyWith(
-                                      fontSize: 26,
-                                      color: colors.ink.withValues(
-                                        alpha: isPast ? 0.32 : 0.52,
-                                      ),
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
                                 ),
-                        ),
-                      );
-                    },
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        '${activeSection.name}, tap any line to jump',
+                        style: type.caption.copyWith(color: colors.muted),
+                      ),
+                    ],
                   ),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 10, 20, 18),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        PressSquish(
-                          onTap: () => unawaited(controller.togglePlay()),
-                          child: Container(
-                            width: 56,
-                            height: 56,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: colors.ink,
-                            ),
-                            child: Icon(
-                              state.playing ? Icons.pause : Icons.play_arrow,
-                              color: colors.bg,
-                              size: 28,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              LayoutBuilder(
-                                builder: (context, constraints) {
-                                  return GestureDetector(
-                                    behavior: HitTestBehavior.opaque,
-                                    onTapDown: (d) {
-                                      if (constraints.maxWidth <= 0) return;
-                                      unawaited(
-                                        controller.seekProgress(
-                                          (d.localPosition.dx /
-                                                  constraints.maxWidth)
-                                              .clamp(0.0, 0.999),
-                                        ),
-                                      );
-                                    },
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 10,
-                                      ),
-                                      child: ClipRRect(
-                                        borderRadius: BorderRadius.circular(
-                                          999,
-                                        ),
-                                        child: Stack(
-                                          children: [
-                                            Container(
-                                              height: 6,
-                                              color: colors.line,
-                                            ),
-                                            FractionallySizedBox(
-                                              widthFactor: state.progress.clamp(
-                                                0.02,
-                                                1.0,
-                                              ),
-                                              child: Container(
-                                                height: 6,
-                                                decoration: const BoxDecoration(
-                                                  gradient: LinearGradient(
-                                                    colors: VoxPalette
-                                                        .auroraCyanStops,
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  );
-                                },
-                              ),
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    formatTrackSeconds(
-                                      state.position.inSeconds,
-                                    ),
-                                    style: type.numeric.copyWith(
-                                      fontSize: 12,
-                                      color: colors.muted,
-                                    ),
-                                  ),
-                                  Text(
-                                    formatTrackSeconds(song.durationSeconds),
-                                    style: type.numeric.copyWith(
-                                      fontSize: 12,
-                                      color: colors.muted,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      '${activeSection.name}, tap any line to jump',
-                      style: type.caption.copyWith(color: colors.muted),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+              ],
             ),
           ),
         ),

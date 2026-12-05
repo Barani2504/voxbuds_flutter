@@ -58,8 +58,14 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
                       backgroundColor: colors.raised,
                       child: Icon(Icons.qr_code_scanner, color: colors.link),
                     ),
-                    title: Text('Add friend by Sound Sigil', style: type.bodyStrong),
-                    subtitle: Text('Scan QR or redeem invite code', style: type.caption),
+                    title: Text(
+                      'Add friend by Sound Sigil',
+                      style: type.bodyStrong,
+                    ),
+                    subtitle: Text(
+                      'Scan QR or redeem invite code',
+                      style: type.caption,
+                    ),
                     onTap: () {
                       Navigator.of(sheetContext).pop();
                       unawaited(context.push('/add-friend'));
@@ -71,8 +77,14 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
                       backgroundColor: colors.raised,
                       child: Icon(Icons.group_add_outlined, color: colors.cyan),
                     ),
-                    title: Text('Contacts and requests', style: type.bodyStrong),
-                    subtitle: Text('Start a DM or listening group', style: type.caption),
+                    title: Text(
+                      'Contacts and requests',
+                      style: type.bodyStrong,
+                    ),
+                    subtitle: Text(
+                      'Start a DM or listening group',
+                      style: type.caption,
+                    ),
                     onTap: () {
                       Navigator.of(sheetContext).pop();
                       unawaited(context.push('/contacts'));
@@ -265,30 +277,34 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
             ),
       floatingActionButton: chatsState.viewingArchived
           ? null
-          : PressSquish(
-              onTap: _showNewChatSheet,
-              child: Container(
-                width: 56,
-                height: 56,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(20),
-                  gradient: const LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: VoxPalette.auroraCyanStops,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: VoxPalette.violet.withValues(alpha: 0.42),
-                      blurRadius: 20,
-                      offset: const Offset(0, 6),
+          : Semantics(
+              button: true,
+              label: 'New chat',
+              child: PressSquish(
+                onTap: _showNewChatSheet,
+                child: Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(20),
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: VoxPalette.auroraCyanStops,
                     ),
-                  ],
-                ),
-                child: const Icon(
-                  Icons.add_comment_outlined,
-                  color: Colors.white,
-                  size: 24,
+                    boxShadow: [
+                      BoxShadow(
+                        color: VoxPalette.violet.withValues(alpha: 0.42),
+                        blurRadius: 20,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
+                  ),
+                  child: const Icon(
+                    Icons.add_comment_outlined,
+                    color: Colors.white,
+                    size: 24,
+                  ),
                 ),
               ),
             ),
@@ -446,7 +462,8 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
                 items: ChatsFilter.values,
                 value: chatsState.filter,
                 labelOf: (f) => f.label,
-                badgeOf: (f) => f == ChatsFilter.unread && unreadThreadsCount > 0
+                badgeOf: (f) =>
+                    f == ChatsFilter.unread && unreadThreadsCount > 0
                     ? '$unreadThreadsCount'
                     : null,
                 onChanged: controller.setFilter,
@@ -472,9 +489,7 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
                         size: 20,
                       ),
                       const SizedBox(width: 16),
-                      Expanded(
-                        child: Text('Archived', style: type.bodyStrong),
-                      ),
+                      Expanded(child: Text('Archived', style: type.bodyStrong)),
                       Text('$archivedCount', style: type.caption),
                     ],
                   ),

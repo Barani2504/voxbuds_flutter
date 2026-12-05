@@ -679,9 +679,7 @@ class VoxToggle extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(999),
               gradient: value
-                  ? const LinearGradient(
-                      colors: VoxPalette.auroraCyanStops,
-                    )
+                  ? const LinearGradient(colors: VoxPalette.auroraCyanStops)
                   : null,
               color: value ? null : colors.line,
             ),
@@ -786,7 +784,9 @@ class _VoxHeartButtonState extends State<VoxHeartButton>
                 animation: _controller,
                 builder: (context, _) {
                   if (!_controller.isAnimating) return const SizedBox.shrink();
-                  final t = VoxMotionCurves.easeOut.transform(_controller.value);
+                  final t = VoxMotionCurves.easeOut.transform(
+                    _controller.value,
+                  );
                   return Stack(
                     alignment: Alignment.center,
                     clipBehavior: Clip.none,
@@ -875,8 +875,7 @@ class _VoxEqualizerState extends ConsumerState<VoxEqualizer>
   @override
   Widget build(BuildContext context) {
     final motion = ref.watch(motionLevelProvider);
-    final animate =
-        widget.playing && !motion.isStill && !isFlutterTestEnv;
+    final animate = widget.playing && !motion.isStill && !isFlutterTestEnv;
 
     if (animate && !_controller.isAnimating) {
       _controller.repeat();
@@ -900,11 +899,11 @@ class _VoxEqualizerState extends ConsumerState<VoxEqualizer>
                     final factor = animate
                         ? 0.30 +
                               (math.sin(
-                                        (_controller.value * 2 * math.pi) +
-                                            i * 1.15,
-                                      ) *
-                                      0.5 +
-                                  0.5) *
+                                            (_controller.value * 2 * math.pi) +
+                                                i * 1.15,
+                                          ) *
+                                          0.5 +
+                                      0.5) *
                                   0.70
                         : 0.35 + (i % 2) * 0.2;
                     return Container(
@@ -968,8 +967,7 @@ class _VoxVisualizerState extends ConsumerState<VoxVisualizer>
   @override
   Widget build(BuildContext context) {
     final motion = ref.watch(motionLevelProvider);
-    final animate =
-        widget.playing && !motion.isStill && !isFlutterTestEnv;
+    final animate = widget.playing && !motion.isStill && !isFlutterTestEnv;
     if (animate && !_controller.isAnimating) {
       _controller.repeat();
     } else if (!animate && _controller.isAnimating) {
@@ -1032,11 +1030,7 @@ class _VoxVisualizerState extends ConsumerState<VoxVisualizer>
 /// Staggered list item entrance (40ms per item, capped) matching React
 /// `Motion.tsx` (`stagger`).
 class VoxStagger extends StatefulWidget {
-  const new({
-    required this.index,
-    required this.child,
-    super.key,
-  });
+  const new({required this.index, required this.child, super.key});
 
   final int index;
   final Widget child;
@@ -1102,11 +1096,7 @@ class _VoxStaggerState extends State<VoxStagger>
 
 /// Animated 3-blob album-palette wash matching React `MeshBackground`.
 class VoxMeshBackground extends ConsumerStatefulWidget {
-  const new({
-    required this.palette,
-    required this.child,
-    super.key,
-  });
+  const new({required this.palette, required this.child, super.key});
 
   final List<Color> palette;
   final Widget child;
@@ -1402,7 +1392,7 @@ class VoxSectionHeader extends StatelessWidget {
                 minimumSize: const Size(44, 36),
                 padding: const EdgeInsets.symmetric(horizontal: 8),
               ),
-                child: Text(
+              child: Text(
                 actionLabel!,
                 style: type.bodyStrong.copyWith(
                   fontSize: 13.5,
@@ -1421,11 +1411,7 @@ class VoxSectionHeader extends StatelessWidget {
 /// behind it.
 class VoxCenteredStage extends StatelessWidget {
   /// Creates a [VoxCenteredStage].
-  const new({
-    required this.child,
-    super.key,
-    this.maxWidth = 760,
-  });
+  const new({required this.child, super.key, this.maxWidth = 760});
 
   /// Inner screen content.
   final Widget child;
