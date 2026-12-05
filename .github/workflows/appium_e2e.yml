@@ -32,10 +32,10 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Setup Node.js 20 (for Appium 2)
+      - name: Setup Node.js 22 (for Appium & UiAutomator2)
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Setup Python 3.11 (for Pytest + POM)
         uses: actions/setup-python@v5
@@ -54,10 +54,11 @@ jobs:
             --dart-define=SUPABASE_URL=http://127.0.0.1:54321 \
             --dart-define=SUPABASE_ANON_KEY=e2e_anon_key
 
-      - name: Install Appium 2 & UiAutomator2 driver
+      - name: Install Appium & UiAutomator2 driver
         run: |
+          node -v
           mkdir -p "$PWD/.appium_cli" "$PWD/.appium_home"
-          npm install --no-audit --no-fund --prefix "$PWD/.appium_cli" appium@2
+          npm install --no-audit --no-fund --prefix "$PWD/.appium_cli" appium
           echo "$PWD/.appium_cli/node_modules/.bin" >> "$GITHUB_PATH"
           echo "APPIUM_HOME=$PWD/.appium_home" >> "$GITHUB_ENV"
           export PATH="$PWD/.appium_cli/node_modules/.bin:$PATH"
