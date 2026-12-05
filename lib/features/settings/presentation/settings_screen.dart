@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vox_motion/vox_motion.dart';
+import 'package:voxbuds/core/backend/supabase_backend_service.dart';
+import 'package:voxbuds/core/config/vox_env.dart';
 import 'package:voxbuds/core/l10n/supported_locales.dart';
 import 'package:voxbuds/core/theme/theme_controller.dart';
 import 'package:voxbuds/core/theme/vox_colors.dart';
@@ -21,6 +23,79 @@ import 'package:voxbuds/features/social/presentation/controllers/social_controll
 class SettingsScreen extends ConsumerWidget {
   /// Creates a [SettingsScreen].
   const new({super.key});
+
+  Future<void> _showImportKeysDialog(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final colors = context.voxColors;
+    final type = context.voxType;
+    final ytCtrl = TextEditingController(text: VoxEnv.youtubeApiKey);
+    final jamCtrl = TextEditingController(text: VoxEnv.jamendoClientId);
+
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        backgroundColor: colors.raised,
+        title: Text('Import API keys to Supabase', style: type.title),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Keys saved here are pushed to Supabase `vox_app_config` and shared dynamically across Android, iOS, and Web.',
+              style: type.caption,
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: ytCtrl,
+              decoration: const InputDecoration(
+                labelText: 'YOUTUBE_API_KEY (optional)',
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: jamCtrl,
+              decoration: const InputDecoration(
+                labelText: 'JAMENDO_CLIENT_ID (optional)',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          VoxAuroraButton(
+            label: 'Save to backend',
+            height: 40,
+            onPressed: () => Navigator.of(dialogCtx).pop(true),
+          ),
+        ],
+      ),
+    );
+
+    if (saved == true && context.mounted) {
+      final keys = <String, String>{
+        if (ytCtrl.text.trim().isNotEmpty)
+          'YOUTUBE_API_KEY': ytCtrl.text.trim(),
+        if (jamCtrl.text.trim().isNotEmpty)
+          'JAMENDO_CLIENT_ID': jamCtrl.text.trim(),
+      };
+      VoxEnv.setRemoteConfig(keys);
+      final backend = ref.read(supabaseBackendProvider);
+      await backend.importKeysToBackend(keys);
+      ref
+          .read(playerControllerProvider.notifier)
+          .notify(
+            backend.isReady
+                ? 'Keys imported to Supabase backend'
+                : 'Saved locally (add SUPABASE_ANON_KEY in .env for cloud sync)',
+          );
+    }
+    ytCtrl.dispose();
+    jamCtrl.dispose();
+  }
 
   Future<void> _confirmDeleteAccount(
     BuildContext context,
@@ -428,6 +503,75 @@ class SettingsScreen extends ConsumerWidget {
               subtitle: 'Hide activity for 6 hours',
               value: settings.privateSession,
               onChanged: settingsController.setPrivateSession,
+            ),
+            Divider(color: colors.line, height: 28),
+
+            Text('Backend & API keys', style: type.sectionTitle),
+            const SizedBox(height: 8),
+            VoxGlass(
+              borderRadius: 20,
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: SupabaseBackendService.instance.isReady
+                              ? VoxPalette.cyan
+                              : VoxPalette.amber,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          SupabaseBackendService.instance.isReady
+                              ? 'Supabase connected'
+                              : 'Supabase URL set · add SUPABASE_ANON_KEY in .env',
+                          style: type.bodyStrong,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(VoxEnv.supabaseUrl, style: type.caption),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: VoxGlassButton(
+                          label: 'Import keys',
+                          height: 40,
+                          onPressed: () => unawaited(
+                            _showImportKeysDialog(context, ref),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: VoxAuroraButton(
+                          label: 'Sync now',
+                          height: 40,
+                          onPressed: () async {
+                            final ok = await ref
+                                .read(supabaseBackendProvider)
+                                .reconnectWithCurrentEnv();
+                            playerController.notify(
+                              ok
+                                  ? 'Backend synced with Supabase'
+                                  : 'Add SUPABASE_ANON_KEY in .env to sync',
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
             Divider(color: colors.line, height: 28),
 

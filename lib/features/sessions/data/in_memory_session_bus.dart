@@ -169,6 +169,12 @@ class InMemorySessionBus {
     if (!_changes.isClosed) _changes.add(null);
   }
 
+  /// Merges an incoming Supabase Realtime session snapshot into the local bus.
+  void upsertRemoteRoom(LiveSessionSnapshot room) {
+    _rooms[room.id] = room;
+    _notify();
+  }
+
   LiveSessionSnapshot? join({
     required String sessionId,
     required String uid,

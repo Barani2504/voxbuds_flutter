@@ -75,20 +75,52 @@ class OpenMusicCatalogService {
   String get _jamendoClientId =>
       _explicitJamendoClientId ?? VoxEnv.jamendoClientId;
   final Map<String, String> _artworkCache = <String, String>{};
+  String? _cachedAudiusHost;
+
+  Future<String> _resolveAudiusHost() async {
+    final existing = _cachedAudiusHost;
+    if (existing != null) return existing;
+    try {
+      final res = await _http
+          .get(Uri.parse('https://api.audius.co'))
+          .timeout(const Duration(seconds: 4));
+      if (res.statusCode == 200) {
+        final decoded = jsonDecode(res.body) as Map<String, dynamic>;
+        final hosts = (decoded['data'] as List<dynamic>? ?? const [])
+            .whereType<String>()
+            .where((h) => h.startsWith('https://'))
+            .toList();
+        if (hosts.isNotEmpty) {
+          _cachedAudiusHost = hosts.first;
+          return hosts.first;
+        }
+      }
+    } on Object {
+      // Fall back cleanly to gateway URL.
+    }
+    return 'https://api.audius.co';
+  }
 
   /// Fetches trending tracks from Audius (`api.audius.co/v1/tracks/trending`).
   Future<List<OpenMusicTrack>> fetchAudiusTrending({int limit = 20}) async {
-    try {
-      final uri = Uri.parse(
-        '$_audiusBase/tracks/trending?limit=$limit&app_name=$_audiusAppName',
-      );
-      final res = await _http.get(uri).timeout(const Duration(seconds: 8));
-      if (res.statusCode != 200) return const <OpenMusicTrack>[];
-      final decoded = jsonDecode(res.body) as Map<String, dynamic>;
-      return _parseAudiusList(decoded['data'] as List<dynamic>? ?? const []);
-    } on Object {
-      return const <OpenMusicTrack>[];
+    for (final base in [_audiusBase, '${await _resolveAudiusHost()}/v1']) {
+      try {
+        final uri = Uri.parse(
+          '$base/tracks/trending?limit=$limit&app_name=$_audiusAppName',
+        );
+        final res = await _http.get(uri).timeout(const Duration(seconds: 7));
+        if (res.statusCode != 200) continue;
+        final decoded = jsonDecode(res.body) as Map<String, dynamic>;
+        final list = _parseAudiusList(
+          decoded['data'] as List<dynamic>? ?? const [],
+          streamHostBase: base,
+        );
+        if (list.isNotEmpty) return list;
+      } on Object {
+        // Try fallback discovery node.
+      }
     }
+    return const <OpenMusicTrack>[];
   }
 
   /// Searches Audius tracks by [query] (`api.audius.co/v1/tracks/search`).
@@ -98,19 +130,74 @@ class OpenMusicCatalogService {
   }) async {
     final trimmed = query.trim();
     if (trimmed.isEmpty) return const <OpenMusicTrack>[];
+    for (final base in [_audiusBase, '${await _resolveAudiusHost()}/v1']) {
+      try {
+        final uri = Uri.parse('$base/tracks/search').replace(
+          queryParameters: {
+            'query': trimmed,
+            'limit': '$limit',
+            'app_name': _audiusAppName,
+          },
+        );
+        final res = await _http.get(uri).timeout(const Duration(seconds: 7));
+        if (res.statusCode != 200) continue;
+        final decoded = jsonDecode(res.body) as Map<String, dynamic>;
+        final list = _parseAudiusList(
+          decoded['data'] as List<dynamic>? ?? const [],
+          streamHostBase: base,
+        );
+        if (list.isNotEmpty) return list;
+      } on Object {
+        // Try fallback discovery node.
+      }
+    }
+    return const <OpenMusicTrack>[];
+  }
+
+  /// Searches iTunes Store keyless CORS-friendly music catalog for global &
+  /// Indian hits with 600x600 artwork and `.m4a` audio streams.
+  Future<List<OpenMusicTrack>> searchItunesTracks(
+    String query, {
+    int limit = 16,
+    String country = 'IN',
+  }) async {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) return const <OpenMusicTrack>[];
     try {
-      final uri = Uri.https('api.audius.co', '/v1/tracks/search', {
-        'query': trimmed,
+      final uri = Uri.https('itunes.apple.com', '/search', {
+        'term': trimmed,
+        'media': 'music',
+        'entity': 'song',
+        'country': country,
         'limit': '$limit',
-        'app_name': _audiusAppName,
       });
-      final res = await _http.get(uri).timeout(const Duration(seconds: 8));
+      final res = await _http.get(uri).timeout(const Duration(seconds: 7));
       if (res.statusCode != 200) return const <OpenMusicTrack>[];
       final decoded = jsonDecode(res.body) as Map<String, dynamic>;
-      return _parseAudiusList(decoded['data'] as List<dynamic>? ?? const []);
+      return _parseItunesList(
+        decoded['results'] as List<dynamic>? ?? const [],
+      );
     } on Object {
       return const <OpenMusicTrack>[];
     }
+  }
+
+  /// Fetches popular global + Indian tracks from keyless CORS-friendly iTunes catalog.
+  Future<List<OpenMusicTrack>> fetchItunesTrending({int limit = 16}) async {
+    const queries = ['Arijit Singh hits', 'Anirudh hits', 'The Weeknd Dua Lipa'];
+    final lists = await Future.wait(
+      queries.map((q) => searchItunesTracks(q, limit: 6)),
+    );
+    final seen = <String>{};
+    final out = <OpenMusicTrack>[];
+    for (final list in lists) {
+      for (final track in list) {
+        if (seen.add(track.id) && out.length < limit) {
+          out.add(track);
+        }
+      }
+    }
+    return out;
   }
 
   /// Fetches popular Jamendo Creative Commons tracks when `JAMENDO_CLIENT_ID`
@@ -209,7 +296,10 @@ class OpenMusicCatalogService {
     }
   }
 
-  List<OpenMusicTrack> _parseAudiusList(List<dynamic> items) {
+  List<OpenMusicTrack> _parseAudiusList(
+    List<dynamic> items, {
+    String streamHostBase = _audiusBase,
+  }) {
     final out = <OpenMusicTrack>[];
     for (final raw in items) {
       if (raw is! Map) continue;
@@ -242,10 +332,46 @@ class OpenMusicCatalogService {
           artistName: artistName.isEmpty ? 'Audius Artist' : artistName,
           albumTitle: genre.isEmpty ? 'Audius Single' : genre,
           genre: genre.isEmpty ? 'Audius' : genre,
-          streamUrl: '$_audiusBase/tracks/$id/stream?app_name=$_audiusAppName',
+          streamUrl:
+              '$streamHostBase/tracks/$id/stream?app_name=$_audiusAppName',
           artworkUrl: artworkUrl,
           durationSeconds: duration > 0 ? duration : 180,
           plays: plays,
+        ),
+      );
+    }
+    return out;
+  }
+
+  List<OpenMusicTrack> _parseItunesList(List<dynamic> items) {
+    final out = <OpenMusicTrack>[];
+    for (final raw in items) {
+      if (raw is! Map) continue;
+      final id = raw['trackId']?.toString() ?? '';
+      final title = raw['trackName']?.toString().trim() ?? '';
+      final preview = raw['previewUrl']?.toString().trim() ?? '';
+      if (id.isEmpty || title.isEmpty || preview.isEmpty) continue;
+
+      final artistName =
+          raw['artistName']?.toString().trim() ?? 'Featured Artist';
+      final albumTitle = raw['collectionName']?.toString().trim() ?? '';
+      final rawArt =
+          (raw['artworkUrl100'] ?? raw['artworkUrl60'])?.toString() ?? '';
+      final art = rawArt.replaceAll(RegExp(r'\d+x\d+bb'), '600x600bb');
+      final millis = (raw['trackTimeMillis'] as num?)?.toInt() ?? 180000;
+      final genre = raw['primaryGenreName']?.toString().trim() ?? 'Pop';
+
+      out.add(
+        OpenMusicTrack(
+          id: 'itu_$id',
+          source: 'Apple Preview',
+          title: title,
+          artistName: artistName.isEmpty ? 'Featured Artist' : artistName,
+          albumTitle: albumTitle,
+          genre: genre.isEmpty ? 'Pop' : genre,
+          streamUrl: preview,
+          artworkUrl: art,
+          durationSeconds: millis > 0 ? (millis / 1000).round() : 180,
         ),
       );
     }

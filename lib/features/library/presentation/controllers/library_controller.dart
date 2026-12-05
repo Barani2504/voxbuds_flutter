@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:vox_motion/vox_motion.dart';
 import 'package:voxbuds/core/backend/supabase_backend_service.dart';
 import 'package:voxbuds/core/theme/crew_identity.dart';
 import 'package:voxbuds/features/player/domain/catalog_models.dart';
@@ -126,12 +127,33 @@ class LibraryController extends Notifier<LibraryState> {
   @override
   LibraryState build() {
     final catalog = ref.read(catalogRepositoryProvider);
+    if (!isFlutterTestEnv) {
+      unawaited(_hydrateFromBackend(catalog.playlists));
+    }
     return LibraryState(
       playlists: catalog.playlists,
       activeTab: LibraryTabFilter.playlists,
       isGrid: false,
       sort: LibrarySortOption.recent,
     );
+  }
+
+  Future<void> _hydrateFromBackend(List<Playlist> starter) async {
+    final backend = ref.read(supabaseBackendProvider);
+    if (!backend.isReady) return;
+    var remote = await backend.fetchPlaylists();
+    if (!ref.mounted) return;
+    if (remote == null || remote.isEmpty) {
+      await backend.seedStarterDataIfEmpty(starterPlaylists: starter);
+      for (final playlist in starter) {
+        await backend.syncPlaylist(playlist);
+      }
+      remote = await backend.fetchPlaylists();
+      if (!ref.mounted) return;
+    }
+    if (remote != null && remote.isNotEmpty) {
+      state = state.copyWith(playlists: remote);
+    }
   }
 
   /// Selects Library filter tab.
@@ -153,11 +175,16 @@ class LibraryController extends Notifier<LibraryState> {
 
   /// Toggles offline download status on [playlistId].
   void toggleDownload(String playlistId) {
+    Playlist? synced;
     final updated = state.playlists.map((p) {
       if (p.id != playlistId) return p;
-      return p.copyWith(downloaded: !p.downloaded);
+      synced = p.copyWith(downloaded: !p.downloaded);
+      return synced!;
     }).toList();
     state = state.copyWith(playlists: updated);
+    if (synced != null) {
+      unawaited(ref.read(supabaseBackendProvider).syncPlaylist(synced!));
+    }
   }
 
   /// Adds [songId] to [playlistId] if not already present.
@@ -219,13 +246,18 @@ class LibraryController extends Notifier<LibraryState> {
 
   /// Reorders tracks inside [playlistId] (`newIndex` pre-adjusted by `onReorderItem`).
   void reorderPlaylistTrack(String playlistId, int oldIndex, int newIndex) {
+    Playlist? synced;
     final updated = state.playlists.map((p) {
       if (p.id != playlistId) return p;
       final nextIds = [...p.songIds];
       final moved = nextIds.removeAt(oldIndex);
       nextIds.insert(newIndex.clamp(0, nextIds.length), moved);
-      return p.copyWith(songIds: nextIds);
+      synced = p.copyWith(songIds: nextIds);
+      return synced!;
     }).toList();
     state = state.copyWith(playlists: updated);
+    if (synced != null) {
+      unawaited(ref.read(supabaseBackendProvider).syncPlaylist(synced!));
+    }
   }
 }

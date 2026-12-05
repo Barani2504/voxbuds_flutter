@@ -121,6 +121,20 @@ class VibeTubeInnerTubeService {
 
   static const List<Map<String, dynamic>> _playerClients = [
     {
+      'clientName': 'ANDROID_VR',
+      'clientVersion': '1.62.27',
+      'deviceMake': 'Oculus',
+      'deviceModel': 'Quest 3',
+      'androidSdkVersion': 32,
+      'osName': 'Android',
+      'osVersion': '12L',
+      'hl': 'en',
+      'gl': 'IN',
+      '_ua':
+          'com.google.android.apps.youtube.vr.oculus/1.62.27 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip',
+      '_clientNameId': '28',
+    },
+    {
       'clientName': 'IOS',
       'clientVersion': '20.10.4',
       'deviceMake': 'Apple',
@@ -134,6 +148,16 @@ class VibeTubeInnerTubeService {
       '_clientNameId': '5',
     },
     {
+      'clientName': 'TVHTML5_SIMPLY_EMBEDDED_PLAYER',
+      'clientVersion': '2.0',
+      'hl': 'en',
+      'gl': 'IN',
+      '_thirdPartyEmbedUrl': 'https://www.youtube.com/',
+      '_ua':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+      '_clientNameId': '85',
+    },
+    {
       'clientName': 'ANDROID',
       'clientVersion': '20.10.38',
       'androidSdkVersion': 34,
@@ -143,15 +167,6 @@ class VibeTubeInnerTubeService {
       'gl': 'IN',
       '_ua': 'com.google.android.youtube/20.10.38 (Linux; U; Android 14) gzip',
       '_clientNameId': '3',
-    },
-    {
-      'clientName': 'MEDIACONNECT',
-      'clientVersion': '6.20250312',
-      'hl': 'en',
-      'gl': 'US',
-      '_ua':
-          'com.google.android.apps.youtube.mediashell/6.20250312 (Linux; U; Android 14)',
-      '_clientNameId': '95',
     },
   ];
 
@@ -457,14 +472,20 @@ class VibeTubeInnerTubeService {
         final cfg = Map<String, dynamic>.from(raw)..['gl'] = region.toUpperCase();
         final ua = cfg.remove('_ua') as String?;
         final clientId = cfg.remove('_clientNameId') as String?;
+        final thirdPartyEmbed = cfg.remove('_thirdPartyEmbedUrl') as String?;
         final version = cfg['clientVersion'] as String?;
 
         try {
+          final contextMap = <String, dynamic>{
+            'client': cfg,
+            if (thirdPartyEmbed != null)
+              'thirdParty': {'embedUrl': thirdPartyEmbed},
+          };
           final res = await _post(
             'player',
             {
               'videoId': videoId,
-              'context': {'client': cfg},
+              'context': contextMap,
               'playbackContext': {
                 'contentPlaybackContext': {'html5Preference': 'HTML5_PREF_WANTS'},
               },

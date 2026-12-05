@@ -14,6 +14,7 @@ import 'package:voxbuds/features/explore/presentation/artist_screen.dart';
 import 'package:voxbuds/features/library/presentation/create_playlist_screen.dart';
 import 'package:voxbuds/features/library/presentation/playlist_screen.dart';
 import 'package:voxbuds/features/player/data/dominant_color_extractor.dart';
+import 'package:voxbuds/features/player/data/just_audio_music_source.dart';
 import 'package:voxbuds/features/player/data/mock_catalog_repository.dart';
 import 'package:voxbuds/features/player/data/open_music_catalog_service.dart';
 import 'package:voxbuds/features/player/data/vibetube_innertube_service.dart';
@@ -449,5 +450,55 @@ JAMENDO_CLIENT_ID='demo_jam'
     addTearDown(VoxEnv.clearTestOverrides);
     expect(VoxEnv.isSupabaseConfigured, isTrue);
     expect(VoxEnv.supabaseAnonKey, 'sb_publishable_demo_key');
+
+    VoxEnv.setRemoteConfig({
+      'YOUTUBE_API_KEY': 'yt_remote_test_key',
+      'JAMENDO_CLIENT_ID': 'jam_remote_test_id',
+    });
+    expect(VoxEnv.youtubeApiKey, 'yt_remote_test_key');
+    expect(VoxEnv.jamendoClientId, 'jam_remote_test_id');
+    expect(VoxEnv.exportKeysForBackend()['YOUTUBE_API_KEY'], 'yt_remote_test_key');
+  });
+
+  test('OpenMusicCatalogService parses keyless iTunes global & Bollywood tracks', () async {
+    final mockClient = MockClient((request) async {
+      return http.Response(
+        jsonEncode({
+          'results': [
+            {
+              'trackId': 889911,
+              'trackName': 'Kesariya',
+              'artistName': 'Arijit Singh',
+              'collectionName': 'Brahmastra',
+              'previewUrl': 'https://audio-ssl.itunes.apple.com/kesariya.m4a',
+              'artworkUrl100': 'https://is1-ssl.mzstatic.com/art/100x100bb.jpg',
+              'trackTimeMillis': 268000,
+              'primaryGenreName': 'Bollywood',
+            },
+          ],
+        }),
+        200,
+        headers: {'content-type': 'application/json; charset=utf-8'},
+      );
+    });
+
+    final service = OpenMusicCatalogService(client: mockClient);
+    final tracks = await service.searchItunesTracks('Kesariya Arijit Singh');
+    expect(tracks, hasLength(1));
+    expect(tracks.first.id, 'itu_889911');
+    expect(tracks.first.title, 'Kesariya');
+    expect(tracks.first.artworkUrl, 'https://is1-ssl.mzstatic.com/art/600x600bb.jpg');
+    expect(tracks.first.streamUrl, 'https://audio-ssl.itunes.apple.com/kesariya.m4a');
+  });
+
+  test('YoutubeMusicSource seek preserves position before duration resolves', () async {
+    final source = YoutubeMusicSource(
+      catalog: const YoutubeCatalogRepository(),
+      enablePlatformAudio: false,
+    );
+    addTearDown(source.dispose);
+
+    await source.seek(const Duration(seconds: 42));
+    expect(source.currentState.position, const Duration(seconds: 42));
   });
 }

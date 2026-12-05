@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:vox_motion/vox_motion.dart';
 import 'package:voxbuds/core/backend/supabase_backend_service.dart';
 import 'package:voxbuds/features/player/domain/catalog_models.dart';
 import 'package:voxbuds/features/player/presentation/controllers/player_controller.dart';
@@ -137,6 +138,9 @@ class DailyDropController extends Notifier<DailyDropState> {
       _countdownTimer?.cancel();
       _countdownTimer = null;
     });
+    if (!isFlutterTestEnv) {
+      unawaited(_hydrateFromBackend());
+    }
 
     return DailyDropState(
       windowActive: true,
@@ -148,6 +152,42 @@ class DailyDropController extends Notifier<DailyDropState> {
       muted: false,
       weeklySongIds: const ['s1', 's10', 's4', 's13', 's18', 's25', 's11'],
       friendDrops: social.friendDailyDrops,
+    );
+  }
+
+  Future<void> _hydrateFromBackend() async {
+    final backend = ref.read(supabaseBackendProvider);
+    if (!backend.isReady) return;
+    final drops = await backend.fetchDailyDrops();
+    if (!ref.mounted) return;
+    if (drops != null && drops.isNotEmpty) {
+      state = state.copyWith(friendDrops: drops);
+    }
+    final userState = await backend.fetchUserState();
+    if (!ref.mounted || userState == null) return;
+    final cfg = userState.dailyDropConfigJson;
+    if (cfg.isNotEmpty) {
+      state = state.copyWith(
+        windowStartHour: (cfg['windowStartHour'] as num?)?.toInt(),
+        windowEndHour: (cfg['windowEndHour'] as num?)?.toInt(),
+        quietHoursEnabled: cfg['quietHoursEnabled'] as bool?,
+        muted: cfg['muted'] as bool?,
+        streakDays: (cfg['streakDays'] as num?)?.toInt(),
+      );
+    }
+  }
+
+  void _syncDropConfig() {
+    unawaited(
+      ref.read(supabaseBackendProvider).syncUserState(
+        dailyDropConfigJson: {
+          'windowStartHour': state.windowStartHour,
+          'windowEndHour': state.windowEndHour,
+          'quietHoursEnabled': state.quietHoursEnabled,
+          'muted': state.muted,
+          'streakDays': state.streakDays,
+        },
+      ),
     );
   }
 
@@ -195,6 +235,7 @@ class DailyDropController extends Notifier<DailyDropState> {
         note: cleanNote,
       ),
     );
+    _syncDropConfig();
   }
 
   /// Updates user Daily Drop delivery hours.
@@ -202,15 +243,18 @@ class DailyDropController extends Notifier<DailyDropState> {
     final start = startHour.clamp(0, 22);
     final end = endHour.clamp(start + 1, 23);
     state = state.copyWith(windowStartHour: start, windowEndHour: end);
+    _syncDropConfig();
   }
 
   /// Toggles quiet hours protection (10 PM - 8 AM).
   void setQuietHours(bool enabled) {
     state = state.copyWith(quietHoursEnabled: enabled);
+    _syncDropConfig();
   }
 
   /// Mutes or unmutes Daily Drop alerts.
   void setMuted(bool muted) {
     state = state.copyWith(muted: muted);
+    _syncDropConfig();
   }
 }

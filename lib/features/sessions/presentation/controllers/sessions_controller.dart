@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vox_motion/vox_motion.dart';
 import 'package:voxbuds/core/backend/supabase_backend_service.dart';
 import 'package:voxbuds/features/player/presentation/controllers/player_controller.dart';
@@ -114,24 +115,49 @@ final sessionsControllerProvider =
 class SessionsController extends Notifier<ActiveRoomViewState> {
   StreamSubscription<LiveSessionSnapshot?>? _roomSub;
   StreamSubscription<List<LiveSessionSnapshot>>? _listSub;
+  RealtimeChannel? _rtChannel;
   Timer? _syncLoop;
 
   @override
   ActiveRoomViewState build() {
     final repo = ref.read(sessionRepositoryProvider);
+    final backend = ref.read(supabaseBackendProvider);
 
     unawaited(_listSub?.cancel());
     _listSub = repo.watchActiveSessions().listen((rooms) {
       state = state.copyWith(rooms: rooms);
     });
+    if (!isFlutterTestEnv) {
+      unawaited(_hydrateAndSubscribeSessions());
+    }
 
     ref.onDispose(() {
       unawaited(_listSub?.cancel());
       unawaited(_roomSub?.cancel());
+      unawaited(backend.removeChannel(_rtChannel));
       _syncLoop?.cancel();
     });
 
     return ActiveRoomViewState(rooms: ref.read(sessionBusProvider).activeRooms);
+  }
+
+  Future<void> _hydrateAndSubscribeSessions() async {
+    final backend = ref.read(supabaseBackendProvider);
+    if (!backend.isReady) return;
+    final bus = ref.read(sessionBusProvider);
+    final remote = await backend.fetchLiveSessions();
+    if (!ref.mounted) return;
+    if (remote != null) {
+      remote.forEach(bus.upsertRemoteRoom);
+    }
+    _rtChannel ??= backend.subscribeToLiveSessions((room) {
+      if (!ref.mounted) return;
+      if (state.joinedSessionId == room.id &&
+          (room.hostUid == 'me' || room.state.djUid == 'me')) {
+        return;
+      }
+      bus.upsertRemoteRoom(room);
+    });
   }
 
   /// Joins [sessionId], wires `.info/serverTimeOffset` sync, and starts tick loop.
@@ -217,6 +243,9 @@ class SessionsController extends Notifier<ActiveRoomViewState> {
       sourceId: state.localSourceId,
     );
     await joinRoom(room.id);
+    unawaited(
+      ref.read(supabaseBackendProvider).syncLiveSession(room, force: true),
+    );
     return room;
   }
 

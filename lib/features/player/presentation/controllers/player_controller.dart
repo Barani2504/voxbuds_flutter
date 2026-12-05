@@ -320,6 +320,9 @@ class PlayerController extends Notifier<PlayerState> {
         autoPlay: false,
       ),
     );
+    if (!isFlutterTestEnv) {
+      unawaited(_hydrateFromBackend());
+    }
 
     return PlayerState(
       currentSong: initialSong,
@@ -342,6 +345,48 @@ class PlayerController extends Notifier<PlayerState> {
       echoesBySong: seededEchoes,
       echoBurstCount: 0,
     );
+  }
+
+  Future<void> _hydrateFromBackend() async {
+    final backend = ref.read(supabaseBackendProvider);
+    if (!backend.isReady) return;
+    final catalog = ref.read(catalogRepositoryProvider);
+
+    final bundle = await backend.fetchDynamicTracks();
+    if (!ref.mounted) return;
+    if (bundle != null && bundle.songs.isNotEmpty) {
+      catalog.registerDynamicTracks(
+        songs: bundle.songs,
+        artists: bundle.artists,
+        albums: bundle.albums,
+      );
+    }
+
+    final userState = await backend.fetchUserState();
+    if (!ref.mounted) return;
+    if (userState != null) {
+      state = state.copyWith(
+        likedIds: userState.likedIds.isNotEmpty
+            ? userState.likedIds
+            : state.likedIds,
+        hiddenIds: userState.hiddenIds,
+        activeDevice: userState.activeDevice,
+      );
+    }
+
+    final remoteEchoes = await backend.fetchTrackEchoes();
+    if (!ref.mounted) return;
+    if (remoteEchoes != null && remoteEchoes.isNotEmpty) {
+      final merged = Map<String, List<EchoMarker>>.from(state.echoesBySong);
+      for (final echo in remoteEchoes) {
+        final list = List<EchoMarker>.from(merged[echo.songId] ?? const []);
+        if (!list.any((e) => e.id == echo.id)) {
+          list.add(echo);
+          merged[echo.songId] = list;
+        }
+      }
+      state = state.copyWith(echoesBySong: merged);
+    }
   }
 
   void _onSnapshot(MusicPlaybackSnapshot snapshot) {
@@ -614,13 +659,20 @@ class PlayerController extends Notifier<PlayerState> {
       likedIds: nextLikes,
       notice: added ? 'Added to Liked Songs' : 'Removed from Liked Songs',
     );
+    unawaited(
+      ref.read(supabaseBackendProvider).syncUserState(likedIds: nextLikes),
+    );
   }
 
   /// Hides [songId] from future autoplay suggestions.
   void hideSong(String songId) {
+    final nextHidden = {...state.hiddenIds, songId};
     state = state.copyWith(
-      hiddenIds: {...state.hiddenIds, songId},
+      hiddenIds: nextHidden,
       notice: 'Hidden. Recommendations will play less like this.',
+    );
+    unawaited(
+      ref.read(supabaseBackendProvider).syncUserState(hiddenIds: nextHidden),
     );
   }
 
@@ -683,6 +735,9 @@ class PlayerController extends Notifier<PlayerState> {
   /// Selects playback output device label.
   void setDevice(String device) {
     state = state.copyWith(activeDevice: device);
+    unawaited(
+      ref.read(supabaseBackendProvider).syncUserState(activeDevice: device),
+    );
   }
 
   /// Toggles cover vs vinyl art presentation.

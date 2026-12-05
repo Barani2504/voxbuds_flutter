@@ -17,6 +17,9 @@ import 'package:voxbuds/features/player/domain/catalog_models.dart';
 import 'package:voxbuds/features/player/domain/catalog_repository.dart';
 import 'package:voxbuds/features/player/presentation/controllers/player_controller.dart';
 import 'package:voxbuds/features/profile/presentation/profile_sheet.dart';
+import 'package:voxbuds/features/sessions/domain/session_models.dart';
+import 'package:voxbuds/features/sessions/presentation/controllers/sessions_controller.dart';
+import 'package:voxbuds/features/social/domain/social_models.dart';
 import 'package:voxbuds/features/social/presentation/controllers/social_controller.dart';
 
 /// Home screen aligned to React `src/k3YYrFysJT8mgHVaPPGGRa.frame`:
@@ -230,7 +233,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     final type = context.voxType;
     final motion = ref.watch(motionLevelProvider);
     final catalog = ref.watch(catalogRepositoryProvider);
-    final social = ref.watch(socialRepositoryProvider);
+    final chatsState = ref.watch(chatsControllerProvider);
+    final activeSessions =
+        ref.watch(activeSessionsProvider).value ?? const <LiveSessionSnapshot>[];
     final playerState = ref.watch(playerControllerProvider);
     final playerController = ref.read(playerControllerProvider.notifier);
     final libraryState = ref.watch(libraryControllerProvider);
@@ -239,6 +244,29 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     final profile = ref.watch(userProfileControllerProvider);
     final liveCatalogAsync = ref.watch(liveCatalogProvider);
     final liveSongs = liveCatalogAsync.value ?? catalog.songs;
+
+    // Derive `From your chats` dynamically from real thread messages!
+    final dynamicChatBridges = <ChatMusicBridgeItem>[];
+    for (final thread in chatsState.threads) {
+      final msgs = chatsState.messagesByChat[thread.id] ?? const <ChatMessage>[];
+      for (final msg in msgs.reversed) {
+        if ((msg.type == ChatMessageType.song && msg.songId != null) ||
+            (msg.type == ChatMessageType.playlist && msg.playlistId != null)) {
+          dynamicChatBridges.add(
+            ChatMusicBridgeItem(
+              chatId: thread.id,
+              senderId: msg.senderId == 'me' ? (thread.friendId ?? 'f1') : msg.senderId,
+              songId: msg.songId,
+              playlistId: msg.playlistId,
+              note: msg.text?.isNotEmpty ?? false ? msg.text! : thread.title,
+              timeLabel: msg.timeLabel,
+            ),
+          );
+          if (dynamicChatBridges.length >= 8) break;
+        }
+      }
+      if (dynamicChatBridges.length >= 8) break;
+    }
 
     final currentSong = playerState.currentSong;
     final currentArtist = catalog.artistById(currentSong.artistId);
@@ -820,10 +848,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 height: 164,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
-                  itemCount: social.fromChatBridges.length,
+                  itemCount: dynamicChatBridges.length,
                   separatorBuilder: (_, _) => const SizedBox(width: 12),
                   itemBuilder: (context, index) {
-                    final bridge = social.fromChatBridges[index];
+                    final bridge = dynamicChatBridges[index];
                     final sender = catalog.friendById(bridge.senderId);
                     final song = bridge.songId != null
                         ? catalog.songById(bridge.songId!)
@@ -1104,7 +1132,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 onAction: () => context.go('/sessions'),
               ),
               const SizedBox(height: 8),
-              for (final room in social.liveNowRooms)
+              for (final room in activeSessions)
                 InkWell(
                   borderRadius: BorderRadius.circular(16),
                   onTap: () => context.push('/vox-room?id=${room.id}'),
@@ -1130,7 +1158,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                             children: [
                               Text(room.title, style: type.bodyStrong),
                               Text(
-                                '${room.modeLabel} · ${catalog.friendById(room.hostId).name}',
+                                '${room.mode.label} · ${room.hostParticipant?.name ?? catalog.friendById(room.hostUid).name}',
                                 style: type.caption,
                               ),
                             ],

@@ -1,12 +1,14 @@
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:vox_motion/vox_motion.dart';
 
-/// Environment configuration loaded from `--dart-define` overrides and `.env`.
+/// Environment & dynamic remote key configuration loaded from `--dart-define`,
+/// `.env`, and Supabase `vox_app_config`.
 ///
 /// Precedence for each setting:
-/// 1. Compile-time `--dart-define` (e.g. `--dart-define=SUPABASE_ANON_KEY=...`)
-/// 2. Runtime `.env` asset loaded via `flutter_dotenv`
-/// 3. Built-in fallback for public defaults ([defaultSupabaseUrl])
+/// 1. Runtime test overrides (`setTestOverrides`)
+/// 2. Compile-time `--dart-define`
+/// 3. Local `.env` asset loaded via `flutter_dotenv`
+/// 4. Remote keys synced from Supabase `vox_app_config`
 abstract final class VoxEnv {
   /// Configured Supabase backend project URL.
   static const String defaultSupabaseUrl =
@@ -18,12 +20,16 @@ abstract final class VoxEnv {
   static const String _defineSupabaseAnonKey = String.fromEnvironment(
     'SUPABASE_ANON_KEY',
   );
+  static const String _defineYoutubeApiKey = String.fromEnvironment(
+    'YOUTUBE_API_KEY',
+  );
   static const String _defineJamendoClientId = String.fromEnvironment(
     'JAMENDO_CLIENT_ID',
   );
 
   static bool _loaded = false;
   static Map<String, String> _overrides = const {};
+  static Map<String, String> _remoteConfig = const {};
 
   /// Loads `.env` once at startup. Safe in headless tests and offline boots.
   static Future<void> load({String fileName = '.env'}) async {
@@ -39,14 +45,28 @@ abstract final class VoxEnv {
     _loaded = true;
   }
 
+  /// Stores keys synced from Supabase `vox_app_config` for runtime catalog lookups.
+  static void setRemoteConfig(Map<String, String> values) {
+    _remoteConfig = Map<String, String>.unmodifiable(values);
+  }
+
+  /// Returns non-empty client keys ready to import into Supabase `vox_app_config`.
+  static Map<String, String> exportKeysForBackend() {
+    final out = <String, String>{};
+    if (youtubeApiKey.isNotEmpty) out['YOUTUBE_API_KEY'] = youtubeApiKey;
+    if (jamendoClientId.isNotEmpty) out['JAMENDO_CLIENT_ID'] = jamendoClientId;
+    return out;
+  }
+
   /// Injects in-memory overrides for unit tests without touching disk assets.
   static void setTestOverrides(Map<String, String> values) {
     _overrides = Map<String, String>.unmodifiable(values);
   }
 
-  /// Clears test overrides.
+  /// Clears test & remote overrides.
   static void clearTestOverrides() {
     _overrides = const {};
+    _remoteConfig = const {};
   }
 
   /// Parses raw `.env` text into key-value pairs (useful for diagnostics/tests).
@@ -79,6 +99,11 @@ abstract final class VoxEnv {
         return envValue.trim();
       }
     }
+
+    final remoteValue = _remoteConfig[key];
+    if (remoteValue != null && remoteValue.isNotEmpty) {
+      return remoteValue.trim();
+    }
     return fallback;
   }
 
@@ -92,7 +117,12 @@ abstract final class VoxEnv {
       ? _defineSupabaseAnonKey.trim()
       : _read('SUPABASE_ANON_KEY');
 
-  /// Optional Jamendo client ID from `.env` or `--dart-define`.
+  /// Optional YouTube Data API v3 key from `.env`, `--dart-define`, or Supabase.
+  static String get youtubeApiKey => _defineYoutubeApiKey.isNotEmpty
+      ? _defineYoutubeApiKey.trim()
+      : _read('YOUTUBE_API_KEY');
+
+  /// Optional Jamendo client ID from `.env`, `--dart-define`, or Supabase.
   static String get jamendoClientId => _defineJamendoClientId.isNotEmpty
       ? _defineJamendoClientId.trim()
       : _read('JAMENDO_CLIENT_ID');

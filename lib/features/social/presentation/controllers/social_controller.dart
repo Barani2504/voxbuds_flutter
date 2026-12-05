@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:vox_motion/vox_motion.dart';
 import 'package:voxbuds/core/backend/supabase_backend_service.dart';
 import 'package:voxbuds/core/theme/crew_identity.dart';
@@ -68,6 +69,9 @@ class UserProfileController extends Notifier<UserProfileState> {
   @override
   UserProfileState build() {
     final social = ref.read(socialRepositoryProvider);
+    if (!isFlutterTestEnv) {
+      unawaited(_hydrateProfile());
+    }
     return UserProfileState(
       displayName: social.myName,
       username: social.myUsername,
@@ -75,6 +79,22 @@ class UserProfileController extends Notifier<UserProfileState> {
       crew: CrewIdentity.forUserId('me'),
       inviteCode: social.myInviteCode,
       onboardingComplete: true,
+    );
+  }
+
+  Future<void> _hydrateProfile() async {
+    final backend = ref.read(supabaseBackendProvider);
+    if (!backend.isReady) return;
+    final remote = await backend.fetchProfile();
+    if (!ref.mounted || remote == null) return;
+    state = state.copyWith(
+      displayName: remote.displayName,
+      username: remote.username,
+      bio: remote.bio,
+      crew: remote.crew,
+      inviteCode: remote.inviteCode.isNotEmpty
+          ? remote.inviteCode
+          : state.inviteCode,
     );
   }
 
@@ -231,20 +251,27 @@ final chatsControllerProvider = NotifierProvider<ChatsController, ChatsState>(
 /// Messaging & contacts controller.
 class ChatsController extends Notifier<ChatsState> {
   final List<Timer> _pendingTimers = <Timer>[];
+  RealtimeChannel? _rtChannel;
 
   @override
   ChatsState build() {
     final social = ref.read(socialRepositoryProvider);
+    final backend = ref.read(supabaseBackendProvider);
     ref.onDispose(() {
       for (final timer in _pendingTimers) {
         timer.cancel();
       }
       _pendingTimers.clear();
+      unawaited(backend.removeChannel(_rtChannel));
     });
 
     final initialMessages = <String, List<ChatMessage>>{};
     for (final thread in social.initialThreads) {
       initialMessages[thread.id] = social.messagesForChat(thread.id);
+    }
+
+    if (!isFlutterTestEnv) {
+      unawaited(_hydrateAndSubscribeChats());
     }
 
     return ChatsState(
@@ -263,6 +290,89 @@ class ChatsController extends Notifier<ChatsState> {
     );
   }
 
+  Future<void> _hydrateAndSubscribeChats() async {
+    final backend = ref.read(supabaseBackendProvider);
+    if (!backend.isReady) return;
+
+    final remoteThreads = await backend.fetchChatThreads();
+    final remoteMessages = await backend.fetchAllChatMessages();
+    final remoteFriendships = await backend.fetchFriendships();
+    if (!ref.mounted) return;
+
+    if (remoteThreads != null && remoteThreads.isNotEmpty) {
+      final mergedMap = Map<String, List<ChatMessage>>.from(
+        state.messagesByChat,
+      );
+      if (remoteMessages != null) {
+        for (final entry in remoteMessages.entries) {
+          mergedMap[entry.key] = entry.value;
+        }
+      }
+      state = state.copyWith(threads: remoteThreads, messagesByChat: mergedMap);
+    } else if (remoteMessages != null && remoteMessages.isNotEmpty) {
+      state = state.copyWith(
+        messagesByChat: {...state.messagesByChat, ...remoteMessages},
+      );
+    }
+
+    if (remoteFriendships != null && remoteFriendships.isNotEmpty) {
+      state = state.copyWith(
+        incomingRequests: [
+          for (final f in remoteFriendships)
+            if (f.kind == 'incoming') f.item,
+        ],
+        sentRequests: [
+          for (final f in remoteFriendships)
+            if (f.kind == 'sent') f.item,
+        ],
+        suggestedFriends: [
+          for (final f in remoteFriendships)
+            if (f.kind == 'suggested') f.item,
+        ],
+        blockedUsers: [
+          for (final f in remoteFriendships)
+            if (f.kind == 'blocked') f.item,
+        ],
+      );
+    }
+
+    _rtChannel ??= backend.subscribeToChatMessages((threadId, message) {
+      if (!ref.mounted) return;
+      final list = List<ChatMessage>.from(
+        state.messagesByChat[threadId] ?? const <ChatMessage>[],
+      );
+      final idx = list.indexWhere((m) => m.id == message.id);
+      if (idx >= 0) {
+        list[idx] = message;
+      } else {
+        list.add(message);
+      }
+      final preview = switch (message.type) {
+        ChatMessageType.song => message.text ?? 'Shared a song',
+        ChatMessageType.voice =>
+          'Voice note, ${message.voiceDurationSeconds ?? 6}s',
+        _ => message.text ?? 'Message',
+      };
+      state = state.copyWith(
+        messagesByChat: {...state.messagesByChat, threadId: list},
+        threads: state.threads
+            .map(
+              (t) => t.id == threadId
+                  ? t.copyWith(previewText: preview, timeLabel: message.timeLabel)
+                  : t,
+            )
+            .toList(),
+      );
+    });
+  }
+
+  void _syncThreads(Iterable<ChatThread> threads) {
+    final backend = ref.read(supabaseBackendProvider);
+    for (final t in threads) {
+      unawaited(backend.syncChatThread(t));
+    }
+  }
+
   /// Selects a filter pill on Chats.
   void setFilter(ChatsFilter filter) {
     state = state.copyWith(filter: filter);
@@ -275,11 +385,11 @@ class ChatsController extends Notifier<ChatsState> {
 
   /// Marks all messages read in [chatId].
   void markRead(String chatId) {
-    state = state.copyWith(
-      threads: state.threads
-          .map((t) => t.id == chatId ? t.copyWith(unreadCount: 0) : t)
-          .toList(),
-    );
+    final nextThreads = state.threads
+        .map((t) => t.id == chatId ? t.copyWith(unreadCount: 0) : t)
+        .toList();
+    state = state.copyWith(threads: nextThreads);
+    _syncThreads(nextThreads.where((t) => t.id == chatId));
   }
 
   /// Toggles selection for multi-select actions.
@@ -296,43 +406,40 @@ class ChatsController extends Notifier<ChatsState> {
 
   /// Pins/unpins selected chats.
   void togglePinThreads(Set<String> ids) {
-    state = state.copyWith(
-      threads: state.threads
-          .map((t) => ids.contains(t.id) ? t.copyWith(pinned: !t.pinned) : t)
-          .toList(),
-      selectedThreadIds: const {},
-    );
+    final nextThreads = state.threads
+        .map((t) => ids.contains(t.id) ? t.copyWith(pinned: !t.pinned) : t)
+        .toList();
+    state = state.copyWith(threads: nextThreads, selectedThreadIds: const {});
+    _syncThreads(nextThreads.where((t) => ids.contains(t.id)));
   }
 
   /// Mutes/unmutes a thread or selection.
   void toggleMuteThreads(Set<String> ids) {
-    state = state.copyWith(
-      threads: state.threads
-          .map((t) => ids.contains(t.id) ? t.copyWith(muted: !t.muted) : t)
-          .toList(),
-      selectedThreadIds: const {},
-    );
+    final nextThreads = state.threads
+        .map((t) => ids.contains(t.id) ? t.copyWith(muted: !t.muted) : t)
+        .toList();
+    state = state.copyWith(threads: nextThreads, selectedThreadIds: const {});
+    _syncThreads(nextThreads.where((t) => ids.contains(t.id)));
   }
 
   /// Archives or unarchives threads.
   void toggleArchiveThreads(Set<String> ids) {
-    state = state.copyWith(
-      threads: state.threads
-          .map(
-            (t) => ids.contains(t.id) ? t.copyWith(archived: !t.archived) : t,
-          )
-          .toList(),
-      selectedThreadIds: const {},
-    );
+    final nextThreads = state.threads
+        .map(
+          (t) => ids.contains(t.id) ? t.copyWith(archived: !t.archived) : t,
+        )
+        .toList();
+    state = state.copyWith(threads: nextThreads, selectedThreadIds: const {});
+    _syncThreads(nextThreads.where((t) => ids.contains(t.id)));
   }
 
   /// Updates disappearing message TTL policy for [chatId].
   void setDisappearingPolicy(String chatId, DisappearingPolicy policy) {
-    state = state.copyWith(
-      threads: state.threads
-          .map((t) => t.id == chatId ? t.copyWith(disappearing: policy) : t)
-          .toList(),
-    );
+    final nextThreads = state.threads
+        .map((t) => t.id == chatId ? t.copyWith(disappearing: policy) : t)
+        .toList();
+    state = state.copyWith(threads: nextThreads);
+    _syncThreads(nextThreads.where((t) => t.id == chatId));
   }
 
   /// Saves draft text for [chatId].
@@ -375,18 +482,20 @@ class ChatsController extends Notifier<ChatsState> {
       _ => text ?? 'Message',
     };
 
+    final nextThreads = state.threads
+        .map(
+          (t) => t.id == chatId
+              ? t.copyWith(previewText: preview, timeLabel: 'Now')
+              : t,
+        )
+        .toList();
+
     state = state.copyWith(
       messagesByChat: {
         ...state.messagesByChat,
         chatId: [...existing, message],
       },
-      threads: state.threads
-          .map(
-            (t) => t.id == chatId
-                ? t.copyWith(previewText: preview, timeLabel: 'Now')
-                : t,
-          )
-          .toList(),
+      threads: nextThreads,
     );
 
     void scheduleTick(EchoTickState nextTick, int ms) {
@@ -410,11 +519,9 @@ class ChatsController extends Notifier<ChatsState> {
     scheduleTick(EchoTickState.sent, 350);
     scheduleTick(EchoTickState.delivered, 750);
     scheduleTick(EchoTickState.read, 1200);
-    unawaited(
-      ref
-          .read(supabaseBackendProvider)
-          .syncChatMessage(threadId: chatId, message: message),
-    );
+    final backend = ref.read(supabaseBackendProvider);
+    unawaited(backend.syncChatMessage(threadId: chatId, message: message));
+    _syncThreads(nextThreads.where((t) => t.id == chatId));
     return id;
   }
 
@@ -422,75 +529,101 @@ class ChatsController extends Notifier<ChatsState> {
   void toggleReaction(String chatId, String messageId, String emoji) {
     final list = state.messagesByChat[chatId];
     if (list == null) return;
+    ChatMessage? updatedMsg;
+    final nextList = list.map((m) {
+      if (m.id != messageId) return m;
+      updatedMsg = m.copyWith(reactions: [...m.reactions, emoji]);
+      return updatedMsg!;
+    }).toList();
     state = state.copyWith(
-      messagesByChat: {
-        ...state.messagesByChat,
-        chatId: list.map((m) {
-          if (m.id != messageId) return m;
-          return m.copyWith(reactions: [...m.reactions, emoji]);
-        }).toList(),
-      },
+      messagesByChat: {...state.messagesByChat, chatId: nextList},
     );
+    if (updatedMsg != null) {
+      unawaited(
+        ref
+            .read(supabaseBackendProvider)
+            .syncChatMessage(threadId: chatId, message: updatedMsg!),
+      );
+    }
   }
 
   /// Stars or unstars a message.
   void toggleStar(String chatId, String messageId) {
     final list = state.messagesByChat[chatId];
     if (list == null) return;
+    ChatMessage? updatedMsg;
+    final nextList = list.map((m) {
+      if (m.id != messageId) return m;
+      updatedMsg = m.copyWith(starred: !m.starred);
+      return updatedMsg!;
+    }).toList();
     state = state.copyWith(
-      messagesByChat: {
-        ...state.messagesByChat,
-        chatId: list
-            .map((m) => m.id == messageId ? m.copyWith(starred: !m.starred) : m)
-            .toList(),
-      },
+      messagesByChat: {...state.messagesByChat, chatId: nextList},
     );
+    if (updatedMsg != null) {
+      unawaited(
+        ref
+            .read(supabaseBackendProvider)
+            .syncChatMessage(threadId: chatId, message: updatedMsg!),
+      );
+    }
   }
 
   /// Marks a best-effort view-once item as opened.
   void openViewOnce(String chatId, String messageId) {
     final list = state.messagesByChat[chatId];
     if (list == null) return;
+    ChatMessage? updatedMsg;
+    final nextList = list.map((m) {
+      if (m.id != messageId) return m;
+      updatedMsg = m.copyWith(viewOnceOpened: true, text: 'Opened');
+      return updatedMsg!;
+    }).toList();
     state = state.copyWith(
-      messagesByChat: {
-        ...state.messagesByChat,
-        chatId: list
-            .map(
-              (m) => m.id == messageId
-                  ? m.copyWith(viewOnceOpened: true, text: 'Opened')
-                  : m,
-            )
-            .toList(),
-      },
+      messagesByChat: {...state.messagesByChat, chatId: nextList},
     );
+    if (updatedMsg != null) {
+      unawaited(
+        ref
+            .read(supabaseBackendProvider)
+            .syncChatMessage(threadId: chatId, message: updatedMsg!),
+      );
+    }
   }
 
   /// Casts a vote on an inline poll message.
   void votePoll(String chatId, String messageId, int optionIndex) {
     final list = state.messagesByChat[chatId];
     if (list == null) return;
+    ChatMessage? updatedMsg;
+    final nextList = list.map((m) {
+      if (m.id != messageId || optionIndex >= m.pollOptions.length) {
+        return m;
+      }
+      final updated = <ChatPollOption>[];
+      for (var i = 0; i < m.pollOptions.length; i++) {
+        final opt = m.pollOptions[i];
+        final cleaned = opt.voterIds.where((id) => id != 'me').toList();
+        updated.add(
+          ChatPollOption(
+            label: opt.label,
+            voterIds: i == optionIndex ? [...cleaned, 'me'] : cleaned,
+          ),
+        );
+      }
+      updatedMsg = m.copyWith(pollOptions: updated);
+      return updatedMsg!;
+    }).toList();
     state = state.copyWith(
-      messagesByChat: {
-        ...state.messagesByChat,
-        chatId: list.map((m) {
-          if (m.id != messageId || optionIndex >= m.pollOptions.length) {
-            return m;
-          }
-          final updated = <ChatPollOption>[];
-          for (var i = 0; i < m.pollOptions.length; i++) {
-            final opt = m.pollOptions[i];
-            final cleaned = opt.voterIds.where((id) => id != 'me').toList();
-            updated.add(
-              ChatPollOption(
-                label: opt.label,
-                voterIds: i == optionIndex ? [...cleaned, 'me'] : cleaned,
-              ),
-            );
-          }
-          return m.copyWith(pollOptions: updated);
-        }).toList(),
-      },
+      messagesByChat: {...state.messagesByChat, chatId: nextList},
     );
+    if (updatedMsg != null) {
+      unawaited(
+        ref
+            .read(supabaseBackendProvider)
+            .syncChatMessage(threadId: chatId, message: updatedMsg!),
+      );
+    }
   }
 
   /// Records an in-app UGC report for moderation review.
@@ -501,6 +634,11 @@ class ChatsController extends Notifier<ChatsState> {
         '$targetDescription: $reason',
       ],
     );
+    unawaited(
+      ref
+          .read(supabaseBackendProvider)
+          .submitReport(targetDescription: targetDescription, reason: reason),
+    );
   }
 
   /// Blocks a friend or thread contact.
@@ -510,6 +648,13 @@ class ChatsController extends Notifier<ChatsState> {
       blockedUsers: [...state.blockedUsers, user],
       threads: state.threads.where((t) => t.friendId != user.id).toList(),
     );
+    unawaited(
+      ref
+          .read(supabaseBackendProvider)
+          .syncFriendship(
+            RemoteFriendshipRecord(id: user.id, kind: 'blocked', item: user),
+          ),
+    );
   }
 
   /// Unblocks a user.
@@ -517,15 +662,32 @@ class ChatsController extends Notifier<ChatsState> {
     state = state.copyWith(
       blockedUsers: state.blockedUsers.where((b) => b.id != userId).toList(),
     );
+    unawaited(ref.read(supabaseBackendProvider).deleteFriendship(userId));
   }
 
   /// Accepts an incoming friend request.
   void acceptRequest(String requestId) {
+    final accepted = state.incomingRequests
+        .where((r) => r.id == requestId)
+        .firstOrNull;
     state = state.copyWith(
       incomingRequests: state.incomingRequests
           .where((r) => r.id != requestId)
           .toList(),
     );
+    if (accepted != null) {
+      unawaited(
+        ref
+            .read(supabaseBackendProvider)
+            .syncFriendship(
+              RemoteFriendshipRecord(
+                id: accepted.id,
+                kind: 'friend',
+                item: accepted,
+              ),
+            ),
+      );
+    }
   }
 
   /// Declines an incoming friend request.
@@ -535,6 +697,7 @@ class ChatsController extends Notifier<ChatsState> {
           .where((r) => r.id != requestId)
           .toList(),
     );
+    unawaited(ref.read(supabaseBackendProvider).deleteFriendship(requestId));
   }
 
   /// Opts into or declines hashed contact sync gracefully.
@@ -546,6 +709,13 @@ class ChatsController extends Notifier<ChatsState> {
   void sendFriendRequest(FriendRequestItem person) {
     if (state.sentRequests.any((s) => s.id == person.id)) return;
     state = state.copyWith(sentRequests: [...state.sentRequests, person]);
+    unawaited(
+      ref
+          .read(supabaseBackendProvider)
+          .syncFriendship(
+            RemoteFriendshipRecord(id: person.id, kind: 'sent', item: person),
+          ),
+    );
   }
 
   /// Validates and redeems an 8-char unambiguous invite code.
@@ -562,6 +732,17 @@ class ChatsController extends Notifier<ChatsState> {
     );
     state = state.copyWith(
       incomingRequests: [friend, ...state.incomingRequests],
+    );
+    unawaited(
+      ref
+          .read(supabaseBackendProvider)
+          .syncFriendship(
+            RemoteFriendshipRecord(
+              id: friend.id,
+              kind: 'incoming',
+              item: friend,
+            ),
+          ),
     );
     return friend.name;
   }
@@ -633,6 +814,9 @@ final settingsControllerProvider =
 class SettingsController extends Notifier<SettingsState> {
   @override
   SettingsState build() {
+    if (!isFlutterTestEnv) {
+      unawaited(_hydrateSettings());
+    }
     return const SettingsState(
       hapticsEnabled: true,
       lowPowerEnabled: false,
@@ -648,49 +832,116 @@ class SettingsController extends Notifier<SettingsState> {
     );
   }
 
+  Future<void> _hydrateSettings() async {
+    final backend = ref.read(supabaseBackendProvider);
+    if (!backend.isReady) return;
+    final userState = await backend.fetchUserState();
+    if (!ref.mounted || userState == null || userState.settingsJson.isEmpty) {
+      return;
+    }
+    final json = userState.settingsJson;
+    final nextLowPower = json['lowPowerEnabled'] as bool? ?? state.lowPowerEnabled;
+    final nextFocus = json['focusFlowEnabled'] as bool? ?? state.focusFlowEnabled;
+    state = state.copyWith(
+      hapticsEnabled: json['hapticsEnabled'] as bool?,
+      lowPowerEnabled: nextLowPower,
+      focusFlowEnabled: nextFocus,
+      crossfadeSeconds: (json['crossfadeSeconds'] as num?)?.toInt(),
+      gaplessPlayback: json['gaplessPlayback'] as bool?,
+      normalizeVolume: json['normalizeVolume'] as bool?,
+      shareActivity: json['shareActivity'] as bool?,
+      privateSession: json['privateSession'] as bool?,
+      wifiOnlyDownloads: json['wifiOnlyDownloads'] as bool?,
+    );
+    ref.read(motionLevelProvider.notifier).setUserLowPower(nextLowPower);
+    ref.read(motionLevelProvider.notifier).setFocusFlow(nextFocus);
+  }
+
+  void _syncSettings() {
+    unawaited(
+      ref.read(supabaseBackendProvider).syncUserState(
+        settingsJson: {
+          'hapticsEnabled': state.hapticsEnabled,
+          'lowPowerEnabled': state.lowPowerEnabled,
+          'focusFlowEnabled': state.focusFlowEnabled,
+          'crossfadeSeconds': state.crossfadeSeconds,
+          'gaplessPlayback': state.gaplessPlayback,
+          'normalizeVolume': state.normalizeVolume,
+          'shareActivity': state.shareActivity,
+          'privateSession': state.privateSession,
+          'wifiOnlyDownloads': state.wifiOnlyDownloads,
+          'wifiQuality': state.wifiQuality.name,
+          'cellularQuality': state.cellularQuality.name,
+        },
+      ),
+    );
+  }
+
   /// Toggles tactile haptics.
-  void setHaptics(bool value) => state = state.copyWith(hapticsEnabled: value);
+  void setHaptics(bool value) {
+    state = state.copyWith(hapticsEnabled: value);
+    _syncSettings();
+  }
 
   /// Toggles simulated/manual Low Power Mode (`MotionLevel` clamps to Gentle).
   void setLowPower(bool value) {
     state = state.copyWith(lowPowerEnabled: value);
     ref.read(motionLevelProvider.notifier).setUserLowPower(value);
+    _syncSettings();
   }
 
   /// Toggles Focus Flow (`MotionLevel` clamps to Gentle).
   void setFocusFlow(bool value) {
     state = state.copyWith(focusFlowEnabled: value);
     ref.read(motionLevelProvider.notifier).setFocusFlow(value);
+    _syncSettings();
   }
 
   /// Sets crossfade duration in seconds (`0..12`).
-  void setCrossfade(int seconds) =>
-      state = state.copyWith(crossfadeSeconds: seconds.clamp(0, 12));
+  void setCrossfade(int seconds) {
+    state = state.copyWith(crossfadeSeconds: seconds.clamp(0, 12));
+    _syncSettings();
+  }
 
   /// Toggles gapless playback.
-  void setGapless(bool value) => state = state.copyWith(gaplessPlayback: value);
+  void setGapless(bool value) {
+    state = state.copyWith(gaplessPlayback: value);
+    _syncSettings();
+  }
 
   /// Toggles loudness normalization.
-  void setNormalize(bool value) =>
-      state = state.copyWith(normalizeVolume: value);
+  void setNormalize(bool value) {
+    state = state.copyWith(normalizeVolume: value);
+    _syncSettings();
+  }
 
   /// Toggles live listening status sharing.
-  void setShareActivity(bool value) =>
-      state = state.copyWith(shareActivity: value);
+  void setShareActivity(bool value) {
+    state = state.copyWith(shareActivity: value);
+    _syncSettings();
+  }
 
   /// Toggles private 6-hour listening session.
-  void setPrivateSession(bool value) =>
-      state = state.copyWith(privateSession: value);
+  void setPrivateSession(bool value) {
+    state = state.copyWith(privateSession: value);
+    _syncSettings();
+  }
 
   /// Toggles Wi-Fi only downloads.
-  void setWifiOnly(bool value) =>
-      state = state.copyWith(wifiOnlyDownloads: value);
+  void setWifiOnly(bool value) {
+    state = state.copyWith(wifiOnlyDownloads: value);
+    _syncSettings();
+  }
 
   /// Updates Wi-Fi streaming quality tier.
-  void setWifiQuality(AudioQualityTier tier) =>
-      state = state.copyWith(wifiQuality: tier);
+  void setWifiQuality(AudioQualityTier tier) {
+    state = state.copyWith(wifiQuality: tier);
+    _syncSettings();
+  }
 
   /// Updates cellular streaming quality tier.
-  void setCellularQuality(AudioQualityTier tier) =>
-      state = state.copyWith(cellularQuality: tier);
+  void setCellularQuality(AudioQualityTier tier) {
+    state = state.copyWith(cellularQuality: tier);
+    _syncSettings();
+  }
 }

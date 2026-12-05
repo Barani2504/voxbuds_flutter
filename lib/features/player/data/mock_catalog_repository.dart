@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:vox_motion/vox_motion.dart';
+import 'package:voxbuds/core/backend/supabase_backend_service.dart';
+import 'package:voxbuds/core/config/vox_env.dart';
 import 'package:voxbuds/core/theme/crew_identity.dart';
 import 'package:voxbuds/features/player/data/open_music_catalog_service.dart';
 import 'package:voxbuds/features/player/data/vibetube_innertube_service.dart';
@@ -20,7 +22,7 @@ class YoutubeCatalogRepository implements CatalogRepository {
   /// Creates a [YoutubeCatalogRepository].
   const new();
 
-  static const String _ytApiKey = String.fromEnvironment('YOUTUBE_API_KEY');
+  static String get _ytApiKey => VoxEnv.youtubeApiKey;
   static const String _sourceLabel = 'VibeTube · YouTube Music';
 
   static final Map<String, Song> _dynamicSongs = <String, Song>{};
@@ -128,6 +130,15 @@ class YoutubeCatalogRepository implements CatalogRepository {
     for (final s in songs) {
       _dynamicSongs[s.id] = s;
     }
+    if (!isFlutterTestEnv && SupabaseBackendService.instance.isReady) {
+      unawaited(
+        SupabaseBackendService.instance.syncDynamicTracks(
+          songs: songs,
+          artistsById: _dynamicArtists,
+          albumsById: _dynamicAlbums,
+        ),
+      );
+    }
   }
 
   @override
@@ -168,6 +179,10 @@ class YoutubeCatalogRepository implements CatalogRepository {
             .catchError((_) => const <Song>[]),
         open
             .searchJamendo(trimmed)
+            .then((tracks) => _registerOpenMusicTracks(tracks, genreHint: trimmed))
+            .catchError((_) => const <Song>[]),
+        open
+            .searchItunesTracks(trimmed)
             .then((tracks) => _registerOpenMusicTracks(tracks, genreHint: trimmed))
             .catchError((_) => const <Song>[]),
       ]);
@@ -232,6 +247,15 @@ class YoutubeCatalogRepository implements CatalogRepository {
                 (tracks) => _registerOpenMusicTracks(
                   tracks,
                   genreHint: 'Jamendo',
+                ),
+              )
+              .catchError((_) => const <Song>[]),
+          open
+              .fetchItunesTrending()
+              .then(
+                (tracks) => _registerOpenMusicTracks(
+                  tracks,
+                  genreHint: 'India & Global',
                 ),
               )
               .catchError((_) => const <Song>[]),
@@ -547,20 +571,25 @@ class YoutubeCatalogRepository implements CatalogRepository {
   }
 
   Future<List<Song>> _queryPublicSearchWrapper(String query) async {
-    const mirrors = ['invidious.nerdvpn.de', 'vid.puffyan.us'];
+    const mirrors = [
+      'pipedapi.kavin.rocks',
+      'pipedapi.adminforge.de',
+      'inv.nadeko.net',
+    ];
     for (final host in mirrors) {
       try {
-        final uri = Uri.https(host, '/api/v1/search', {
-          'q': query,
-          'type': 'video',
-        });
-        final res = await http.get(uri).timeout(const Duration(seconds: 3));
+        final isPiped = host.contains('piped');
+        final uri = isPiped
+            ? Uri.https(host, '/search', {'q': query, 'filter': 'music_songs'})
+            : Uri.https(host, '/api/v1/search', {'q': query, 'type': 'video'});
+        final res = await http.get(uri).timeout(const Duration(seconds: 4));
         if (res.statusCode != 200) continue;
 
-        final list = (jsonDecode(res.body) as List<dynamic>)
-            .whereType<Map<String, dynamic>>()
+        final decoded = jsonDecode(res.body);
+        final list = (decoded is Map ? decoded['items'] as List<dynamic>? : decoded as List<dynamic>?)
+            ?.whereType<Map<String, dynamic>>()
             .take(10)
-            .toList();
+            .toList() ?? const [];
         if (list.isEmpty) continue;
 
         final resolvedSongs = <Song>[];
@@ -569,13 +598,23 @@ class YoutubeCatalogRepository implements CatalogRepository {
 
         for (var i = 0; i < list.length; i++) {
           final item = list[i];
-          final videoId = item['videoId'] as String? ?? '';
+          var videoId = item['videoId'] as String? ?? '';
+          if (videoId.isEmpty && item['url'] is String) {
+            final uriVal = Uri.tryParse(item['url'] as String);
+            videoId = uriVal?.queryParameters['v'] ?? '';
+          }
           if (videoId.isEmpty) continue;
 
           final title = (item['title'] as String?) ?? 'Track';
-          final author = (item['author'] as String?) ?? 'YouTube Music';
-          final lengthSeconds = (item['lengthSeconds'] as num?)?.toInt() ?? 210;
-          final views = (item['viewCount'] as num?)?.toInt() ?? 1000000;
+          final author =
+              (item['uploaderName'] ?? item['author']) as String? ??
+              'YouTube Music';
+          final lengthSeconds =
+              ((item['duration'] ?? item['lengthSeconds']) as num?)?.toInt() ??
+              210;
+          final views =
+              ((item['views'] ?? item['viewCount']) as num?)?.toInt() ?? 1000000;
+          final thumbUrl = item['thumbnail'] as String?;
           final crew = CrewIdentity.forUserId(author);
           final artistId = 'yt_a_${author.hashCode.abs()}';
           final albumId = 'yt_al_${videoId.hashCode.abs()}';
@@ -612,7 +651,9 @@ class YoutubeCatalogRepository implements CatalogRepository {
               quality: AudioQualityTier.high,
               bpm: 98 + (i * 9) % 40,
               youtubeVideoId: videoId,
-              thumbnailUrl: 'https://i.ytimg.com/vi/$videoId/hqdefault.jpg',
+              thumbnailUrl: thumbUrl?.isNotEmpty ?? false
+                  ? thumbUrl
+                  : 'https://i.ytimg.com/vi/$videoId/hqdefault.jpg',
               license: _sourceLabel,
             ),
           );
