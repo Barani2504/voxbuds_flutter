@@ -60,6 +60,7 @@ def test_03_signup_password_strength_and_registration(
     )
 
     # 2. Enter fortified password & complete registration
+    page.scroll_to_top(2)
     page.enter_text_field("Password", qa_user["password"], fallback_index=3)
     assert page.is_visible("Fortified", timeout=4.0), "Expected Fortified strength badge."
     page.screenshot("04d_fortified_password_meter")

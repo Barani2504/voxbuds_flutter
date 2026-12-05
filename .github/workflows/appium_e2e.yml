@@ -59,37 +59,24 @@ jobs:
           node -v
           mkdir -p "$PWD/.appium_cli" "$PWD/.appium_home"
           npm install --no-audit --no-fund --prefix "$PWD/.appium_cli" appium
-          echo "$PWD/.appium_cli/node_modules/.bin" >> "$GITHUB_PATH"
-          echo "APPIUM_HOME=$PWD/.appium_home" >> "$GITHUB_ENV"
           export PATH="$PWD/.appium_cli/node_modules/.bin:$PATH"
           export APPIUM_HOME="$PWD/.appium_home"
           appium --version
           appium driver install uiautomator2
           appium driver list --installed
 
-      - name: Install Python Appium QA dependencies
-        run: python -m pip install --upgrade pip && pip install -r qa/appium/requirements.txt
-
-      - name: Verify Python POM & test syntax
-        run: python -m compileall -q qa/appium
+      - name: Create Python QA virtualenv & install Appium dependencies
+        run: |
+          python -m venv "$PWD/.qa_venv"
+          "$PWD/.qa_venv/bin/python" -m pip install --upgrade pip
+          "$PWD/.qa_venv/bin/pip" install -r qa/appium/requirements.txt
+          "$PWD/.qa_venv/bin/python" -m compileall -q qa/appium
 
       - name: Enable KVM for Android Emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-
-      - name: Start CI Supabase E2E Backend Server
-        run: |
-          mkdir -p qa/appium/reports/screenshots qa/appium/reports/allure-results
-          nohup python qa/appium/mock_server/supabase_e2e_server.py > qa/appium/reports/supabase-e2e-server.log 2>&1 &
-          for i in $(seq 1 20); do
-            if curl -fsS http://127.0.0.1:54321/health; then
-              echo "Backend server ready."
-              break
-            fi
-            sleep 1
-          done
 
       - name: Run Appium E2E Suite on Android Emulator
         uses: reactivecircus/android-emulator-runner@v2
@@ -104,29 +91,65 @@ jobs:
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: |
-            set -e
-            adb wait-for-device
-            adb reverse tcp:54321 tcp:54321
+            set -euo pipefail
+            mkdir -p "$GITHUB_WORKSPACE/qa/appium/reports/screenshots" "$GITHUB_WORKSPACE/qa/appium/reports/allure-results"
 
-            echo "Starting Appium 2 server..."
-            nohup appium --relaxed-security --port 4723 > qa/appium/reports/appium-server.log 2>&1 &
-            for i in $(seq 1 30); do
-              if curl -fsS http://127.0.0.1:4723/status > /dev/null; then
-                echo "Appium 2 server is up!"
+            echo "Starting CI Supabase E2E backend server..."
+            "$GITHUB_WORKSPACE/.qa_venv/bin/python" "$GITHUB_WORKSPACE/qa/appium/mock_server/supabase_e2e_server.py" \
+              > "$GITHUB_WORKSPACE/qa/appium/reports/supabase-e2e-server.log" 2>&1 &
+            SERVER_PID=$!
+
+            cleanup() {
+              kill "${APPIUM_PID:-}" 2>/dev/null || true
+              kill "${SERVER_PID:-}" 2>/dev/null || true
+            }
+            trap cleanup EXIT
+
+            for i in $(seq 1 20); do
+              if curl -fsS http://127.0.0.1:54321/health > /dev/null; then
+                echo "CI Supabase E2E server is up!"
                 break
               fi
               sleep 1
             done
 
-            export APP_PATH="$PWD/build/app/outputs/flutter-apk/app-dev-debug.apk"
+            adb wait-for-device
+            adb reverse tcp:54321 tcp:54321
+
+            export APPIUM_HOME="$GITHUB_WORKSPACE/.appium_home"
+            APPIUM_BIN="$GITHUB_WORKSPACE/.appium_cli/node_modules/.bin/appium"
+            PYTEST_BIN="$GITHUB_WORKSPACE/.qa_venv/bin/pytest"
+
+            echo "Starting Appium server ($APPIUM_BIN)..."
+            "$APPIUM_BIN" --relaxed-security --port 4723 \
+              > "$GITHUB_WORKSPACE/qa/appium/reports/appium-server.log" 2>&1 &
+            APPIUM_PID=$!
+
+            APPIUM_READY=0
+            for i in $(seq 1 45); do
+              if curl -fsS http://127.0.0.1:4723/status > /dev/null; then
+                echo "Appium server is up!"
+                APPIUM_READY=1
+                break
+              fi
+              sleep 1
+            done
+
+            if [ "$APPIUM_READY" -ne 1 ]; then
+              echo "::error::Appium failed to listen on port 4723."
+              cat "$GITHUB_WORKSPACE/qa/appium/reports/appium-server.log" || true
+              exit 1
+            fi
+
+            export APP_PATH="$GITHUB_WORKSPACE/build/app/outputs/flutter-apk/app-dev-debug.apk"
             export APP_PACKAGE="com.voxbuds.app.dev"
             export APP_ACTIVITY="com.voxbuds.app.MainActivity"
             export ANDROID_DEVICE_NAME="emulator-5554"
             export APPIUM_SERVER_URL="http://127.0.0.1:4723"
             export VOX_QA_BACKEND_URL="http://127.0.0.1:54321"
 
-            cd qa/appium
-            pytest \
+            cd "$GITHUB_WORKSPACE/qa/appium"
+            "$PYTEST_BIN" \
               -v \
               --html=reports/appium-report.html \
               --self-contained-html \
@@ -142,9 +165,9 @@ jobs:
           xml_path = "qa/appium/reports/junit-results.xml"
           if not summary_path:
               raise SystemExit(0)
-          lines = ["## VoxBuds Appium 2 E2E Test Report (Android API 34)\n"]
+          lines = ["## VoxBuds Appium Android E2E Test Report (API 34)\n"]
           if not os.path.exists(xml_path):
-              lines.append("> JUnit XML was not generated (check Appium server / emulator logs artifact).\n")
+              lines.append("> JUnit XML was not generated. Check uploaded `appium-server.log` / `supabase-e2e-server.log` artifact.\n")
           else:
               tree = ET.parse(xml_path)
               root = tree.getroot()
