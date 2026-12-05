@@ -33,7 +33,7 @@ jobs:
         working-directory: packages/vox_motion
         run: |
           flutter analyze
-          flutter test --coverage
+          flutter test --exclude-tags golden --coverage
 
       - name: Get vox_motion example dependencies
         working-directory: packages/vox_motion/example

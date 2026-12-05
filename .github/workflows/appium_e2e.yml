@@ -56,7 +56,13 @@ jobs:
 
       - name: Install Appium 2 & UiAutomator2 driver
         run: |
-          npm install -g appium@2
+          mkdir -p "$PWD/.appium_cli" "$PWD/.appium_home"
+          npm install --no-audit --no-fund --prefix "$PWD/.appium_cli" appium@2
+          echo "$PWD/.appium_cli/node_modules/.bin" >> "$GITHUB_PATH"
+          echo "APPIUM_HOME=$PWD/.appium_home" >> "$GITHUB_ENV"
+          export PATH="$PWD/.appium_cli/node_modules/.bin:$PATH"
+          export APPIUM_HOME="$PWD/.appium_home"
+          appium --version
           appium driver install uiautomator2
           appium driver list --installed
 

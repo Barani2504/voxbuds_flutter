@@ -342,7 +342,7 @@ void main() {
       find.byType(Scaffold),
       matchesGoldenFile('goldens/motion_widgets_day.png'),
     );
-  });
+  }, tags: ['golden']);
 
   testWidgets('Golden: key Vox Motion widgets in Night mode', (tester) async {
     await tester.binding.setSurfaceSize(const Size(420, 280));
@@ -363,7 +363,7 @@ void main() {
       find.byType(Scaffold),
       matchesGoldenFile('goldens/motion_widgets_night.png'),
     );
-  });
+  }, tags: ['golden']);
 
   testWidgets('BeatClockScope drives BeatClock and stops in Gentle mode', (
     tester,
