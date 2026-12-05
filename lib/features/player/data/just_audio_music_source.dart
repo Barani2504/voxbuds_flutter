@@ -338,6 +338,35 @@ class YoutubeMusicSource implements MusicSource {
       }
     }
 
+    final videoId = song.youtubeVideoId;
+    final ytController = _iframeController;
+    // Prefer the YouTube IFrame Player whenever a YouTube track is loaded and
+    // an IFrame controller is mounted, keeping native direct streams as fallback
+    // and playing Audius / Jamendo / iTunes streamUrls via `just_audio`.
+    if (!isFlutterTestEnv && ytController != null && videoId.isNotEmpty) {
+      _usingDirectAudio = false;
+      _isLoadingDirect = false;
+      unawaited(_audioPlayer?.pause());
+      _syncClock(false);
+      try {
+        final startSec = clampedPos.inMilliseconds / 1000.0;
+        if (autoPlay) {
+          await ytController.loadVideoById(
+            videoId: videoId,
+            startSeconds: startSec > 0 ? startSec : null,
+          );
+        } else {
+          await ytController.cueVideoById(
+            videoId: videoId,
+            startSeconds: startSec > 0 ? startSec : null,
+          );
+        }
+        return const Ok(null);
+      } on Object {
+        // Fall through to VibeTube direct audio extraction below if IFrame fails.
+      }
+    }
+
     final directPlayer = _audioPlayer;
     if (!isFlutterTestEnv &&
         directPlayer != null &&
@@ -394,7 +423,6 @@ class YoutubeMusicSource implements MusicSource {
       }
     }
 
-    final videoId = song.youtubeVideoId;
     if (!isFlutterTestEnv &&
         !kIsWeb &&
         directPlayer != null &&
@@ -423,7 +451,7 @@ class YoutubeMusicSource implements MusicSource {
           return const Ok(null);
         }
       } on Object {
-        // Fall through cleanly to YouTube IFrame controller.
+        // Fall through to error return below.
       } finally {
         if (loadGen == _loadGeneration) {
           _isLoadingDirect = false;
@@ -435,32 +463,6 @@ class YoutubeMusicSource implements MusicSource {
     _isLoadingDirect = false;
     unawaited(_audioPlayer?.pause());
 
-    final ytController = _iframeController;
-    if (ytController != null && videoId.isNotEmpty) {
-      _syncClock(false);
-      try {
-        final startSec = clampedPos.inMilliseconds / 1000.0;
-        if (autoPlay) {
-          await ytController.loadVideoById(
-            videoId: videoId,
-            startSeconds: startSec > 0 ? startSec : null,
-          );
-        } else {
-          await ytController.cueVideoById(
-            videoId: videoId,
-            startSeconds: startSec > 0 ? startSec : null,
-          );
-        }
-      } on Object catch (error) {
-        return Err(
-          UnexpectedVoxError(
-            'Could not load YouTube stream for ${song.title}: $error',
-          ),
-        );
-      }
-      return const Ok(null);
-    }
-
     if (!isFlutterTestEnv && !kIsWeb && videoId.isNotEmpty) {
       _syncClock(false);
       _emit(_snapshot.copyWith(playing: false));
@@ -471,7 +473,7 @@ class YoutubeMusicSource implements MusicSource {
       );
     }
 
-    _syncClock(autoPlay && ytController == null);
+    _syncClock(autoPlay && _iframeController == null);
     return const Ok(null);
   }
 

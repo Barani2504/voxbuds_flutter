@@ -32,7 +32,9 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
   Future<void> _showNewChatSheet() async {
     final colors = context.voxColors;
     final type = context.voxType;
-    final catalog = ref.read(catalogRepositoryProvider);
+    final chatsState = ref.read(chatsControllerProvider);
+    final chatsController = ref.read(chatsControllerProvider.notifier);
+    final people = chatsState.suggestedFriends;
 
     await showModalBottomSheet<void>(
       context: context,
@@ -77,25 +79,37 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
                     },
                   ),
                   const SizedBox(height: 8),
-                  Text('Your Buds', style: type.caption),
+                  Text('Registered Listeners', style: type.caption),
                   const SizedBox(height: 8),
-                  for (final f in catalog.friends.take(4))
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      minTileHeight: 50,
-                      leading: VoxAvatar(
-                        name: f.name,
-                        color: f.crew.color,
-                        size: 38,
-                        online: f.online,
+                  if (people.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Text(
+                        'No other listeners registered in backend yet. Share your Sound Sigil or invite a friend.',
+                        style: type.caption.copyWith(color: colors.muted),
                       ),
-                      title: Text(f.name, style: type.bodyStrong),
-                      subtitle: Text('@${f.username}', style: type.caption),
-                      onTap: () {
-                        Navigator.of(sheetContext).pop();
-                        unawaited(context.push('/chats/thread/c1'));
-                      },
-                    ),
+                    )
+                  else
+                    for (final f in people.take(5))
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        minTileHeight: 50,
+                        leading: VoxAvatar(
+                          name: f.name,
+                          color: f.crew.color,
+                          size: 38,
+                          online: true,
+                        ),
+                        title: Text(f.name, style: type.bodyStrong),
+                        subtitle: Text('@${f.username}', style: type.caption),
+                        onTap: () {
+                          final thread = chatsController.openOrCreateDmThread(
+                            f,
+                          );
+                          Navigator.of(sheetContext).pop();
+                          unawaited(context.push('/chats/thread/${thread.id}'));
+                        },
+                      ),
                 ],
               ),
             ),

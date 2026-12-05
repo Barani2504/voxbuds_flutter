@@ -238,7 +238,7 @@ class _ContactsScreenState extends ConsumerState<ContactsScreen> {
                         (
                           Icons.group_outlined,
                           'New group',
-                          () => unawaited(context.push('/chats/thread/c2')),
+                          () => unawaited(context.push('/chats')),
                         ),
                         (
                           Icons.workspaces_outline,

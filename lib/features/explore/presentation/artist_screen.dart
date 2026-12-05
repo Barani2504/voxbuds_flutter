@@ -90,7 +90,7 @@ class _ArtistScreenState extends ConsumerState<ArtistScreen> {
         .take(6)
         .toList();
     final playingThis =
-        playerState.playing && playerState.currentSong.artistId == artist.id;
+        playerState.playing && playerState.currentSong?.artistId == artist.id;
 
     return Scaffold(
       backgroundColor: colors.bg,

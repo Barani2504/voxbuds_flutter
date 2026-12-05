@@ -10,46 +10,67 @@ import 'package:voxbuds/features/home/presentation/controllers/daily_drop_contro
 import 'package:voxbuds/features/player/domain/catalog_models.dart';
 import 'package:voxbuds/features/social/domain/social_models.dart';
 
-/// User profile & onboarding state.
+/// User profile & authentication state.
 @immutable
 class UserProfileState {
   const new({
+    required this.id,
     required this.displayName,
     required this.username,
+    required this.email,
     required this.bio,
     required this.crew,
     required this.inviteCode,
+    required this.authenticated,
     required this.onboardingComplete,
+    this.authBusy = false,
+    this.authError,
     this.welcomePartnerName,
     this.welcomeCompatibility,
   });
 
+  final String id;
   final String displayName;
   final String username;
+  final String email;
   final String bio;
   final CrewIdentity crew;
   final String inviteCode;
+  final bool authenticated;
   final bool onboardingComplete;
+  final bool authBusy;
+  final String? authError;
   final String? welcomePartnerName;
   final int? welcomeCompatibility;
 
   UserProfileState copyWith({
+    String? id,
     String? displayName,
     String? username,
+    String? email,
     String? bio,
     CrewIdentity? crew,
     String? inviteCode,
+    bool? authenticated,
     bool? onboardingComplete,
+    bool? authBusy,
+    String? authError,
+    bool clearAuthError = false,
     String? welcomePartnerName,
     int? welcomeCompatibility,
   }) {
     return UserProfileState(
+      id: id ?? this.id,
       displayName: displayName ?? this.displayName,
       username: username ?? this.username,
+      email: email ?? this.email,
       bio: bio ?? this.bio,
       crew: crew ?? this.crew,
       inviteCode: inviteCode ?? this.inviteCode,
+      authenticated: authenticated ?? this.authenticated,
       onboardingComplete: onboardingComplete ?? this.onboardingComplete,
+      authBusy: authBusy ?? this.authBusy,
+      authError: clearAuthError ? null : (authError ?? this.authError),
       welcomePartnerName: welcomePartnerName ?? this.welcomePartnerName,
       welcomeCompatibility: welcomeCompatibility ?? this.welcomeCompatibility,
     );
@@ -62,46 +83,151 @@ final userProfileControllerProvider =
       UserProfileController.new,
     );
 
-/// Profile state controller.
+/// Profile & authentication controller backed strictly by Supabase Auth +
+/// `vox_profiles`. Starts unauthenticated until restored or signed in.
 class UserProfileController extends Notifier<UserProfileState> {
   int _codeRotation = 0;
 
   @override
   UserProfileState build() {
-    final social = ref.read(socialRepositoryProvider);
     if (!isFlutterTestEnv) {
       unawaited(_hydrateProfile());
     }
-    return UserProfileState(
-      displayName: social.myName,
-      username: social.myUsername,
-      bio: social.myBio,
-      crew: CrewIdentity.forUserId('me'),
-      inviteCode: social.myInviteCode,
-      onboardingComplete: true,
+    return const UserProfileState(
+      id: '',
+      displayName: '',
+      username: '',
+      email: '',
+      bio: '',
+      crew: CrewIdentity.orchid,
+      inviteCode: '',
+      authenticated: false,
+      onboardingComplete: false,
     );
   }
 
   Future<void> _hydrateProfile() async {
     final backend = ref.read(supabaseBackendProvider);
     if (!backend.isReady) return;
-    final remote = await backend.fetchProfile();
+    final remote = await backend.restoreAuthenticatedProfile();
     if (!ref.mounted || remote == null) return;
     state = state.copyWith(
+      id: remote.id,
       displayName: remote.displayName,
       username: remote.username,
+      email: remote.email,
       bio: remote.bio,
       crew: remote.crew,
-      inviteCode: remote.inviteCode.isNotEmpty
-          ? remote.inviteCode
-          : state.inviteCode,
+      inviteCode: remote.inviteCode,
+      authenticated: true,
+      onboardingComplete: true,
+      clearAuthError: true,
+    );
+  }
+
+  /// Signs in strictly against existing Supabase backend account & profile.
+  Future<bool> signIn({
+    required String email,
+    required String password,
+  }) async {
+    state = state.copyWith(authBusy: true, clearAuthError: true);
+    final res = await ref
+        .read(supabaseBackendProvider)
+        .signInWithEmailPassword(email: email, password: password);
+    if (!ref.mounted) return false;
+    if (!res.ok || res.profile == null) {
+      state = state.copyWith(
+        authBusy: false,
+        authError: res.errorMessage ?? 'Account not found.',
+      );
+      return false;
+    }
+    final p = res.profile!;
+    state = state.copyWith(
+      id: p.id,
+      displayName: p.displayName,
+      username: p.username,
+      email: p.email,
+      bio: p.bio,
+      crew: p.crew,
+      inviteCode: p.inviteCode,
+      authenticated: true,
+      authBusy: false,
+      clearAuthError: true,
+    );
+    return true;
+  }
+
+  /// Creates a new backend account + `vox_profiles` row and signs the user in.
+  Future<bool> signUp({
+    required String email,
+    required String password,
+    required String displayName,
+    required String username,
+    String bio = '',
+  }) async {
+    state = state.copyWith(authBusy: true, clearAuthError: true);
+    final res = await ref
+        .read(supabaseBackendProvider)
+        .signUpWithEmailPassword(
+          email: email,
+          password: password,
+          displayName: displayName,
+          username: username,
+          bio: bio,
+        );
+    if (!ref.mounted) return false;
+    if (!res.ok || res.profile == null) {
+      state = state.copyWith(
+        authBusy: false,
+        authError: res.errorMessage ?? 'Could not register account.',
+      );
+      return false;
+    }
+    final p = res.profile!;
+    state = state.copyWith(
+      id: p.id,
+      displayName: p.displayName,
+      username: p.username,
+      email: p.email,
+      bio: p.bio,
+      crew: p.crew,
+      inviteCode: p.inviteCode,
+      authenticated: true,
+      authBusy: false,
+      clearAuthError: true,
+    );
+    return true;
+  }
+
+  /// Clears auth validation error banner.
+  void clearAuthError() {
+    state = state.copyWith(clearAuthError: true);
+  }
+
+  /// Signs out from Supabase and resets local session state.
+  Future<void> signOut() async {
+    await ref.read(supabaseBackendProvider).signOut();
+    if (!ref.mounted) return;
+    state = const UserProfileState(
+      id: '',
+      displayName: '',
+      username: '',
+      email: '',
+      bio: '',
+      crew: CrewIdentity.orchid,
+      inviteCode: '',
+      authenticated: false,
+      onboardingComplete: false,
     );
   }
 
   void _syncProfile() {
+    if (state.id.isEmpty) return;
     unawaited(
       ref.read(supabaseBackendProvider).syncProfile(
-        id: 'me',
+        id: state.id,
+        email: state.email,
         displayName: state.displayName,
         username: state.username,
         bio: state.bio,
@@ -133,7 +259,7 @@ class UserProfileController extends Notifier<UserProfileState> {
     _codeRotation++;
     state = state.copyWith(
       inviteCode: InviteCodeCodec.deterministicFor(
-        state.username,
+        state.username.isEmpty ? 'vox' : state.username,
         rotation: _codeRotation,
       ),
     );
@@ -154,12 +280,16 @@ class UserProfileController extends Notifier<UserProfileState> {
 
   /// Resets profile state for in-app account deletion.
   void deleteAccount() {
-    state = UserProfileState(
-      displayName: 'Deleted listener',
-      username: 'deleted',
+    unawaited(ref.read(supabaseBackendProvider).signOut());
+    state = const UserProfileState(
+      id: '',
+      displayName: '',
+      username: '',
+      email: '',
       bio: '',
       crew: CrewIdentity.sky,
-      inviteCode: InviteCodeCodec.deterministicFor('deleted'),
+      inviteCode: '',
+      authenticated: false,
       onboardingComplete: false,
     );
   }
@@ -252,9 +382,12 @@ final chatsControllerProvider = NotifierProvider<ChatsController, ChatsState>(
 class ChatsController extends Notifier<ChatsState> {
   final List<Timer> _pendingTimers = <Timer>[];
   RealtimeChannel? _rtChannel;
+  RealtimeChannel? _threadsChannel;
+  RealtimeChannel? _friendsChannel;
 
   @override
   ChatsState build() {
+    ref.watch(userProfileControllerProvider.select((p) => p.id));
     final social = ref.read(socialRepositoryProvider);
     final backend = ref.read(supabaseBackendProvider);
     ref.onDispose(() {
@@ -263,6 +396,11 @@ class ChatsController extends Notifier<ChatsState> {
       }
       _pendingTimers.clear();
       unawaited(backend.removeChannel(_rtChannel));
+      unawaited(backend.removeChannel(_threadsChannel));
+      unawaited(backend.removeChannel(_friendsChannel));
+      _rtChannel = null;
+      _threadsChannel = null;
+      _friendsChannel = null;
     });
 
     final initialMessages = <String, List<ChatMessage>>{};
@@ -277,7 +415,7 @@ class ChatsController extends Notifier<ChatsState> {
     return ChatsState(
       threads: social.initialThreads,
       messagesByChat: initialMessages,
-      drafts: const {'c4': 'Which album was that bridge on again?'},
+      drafts: const {},
       filter: ChatsFilter.all,
       viewingArchived: false,
       selectedThreadIds: const {},
@@ -294,12 +432,16 @@ class ChatsController extends Notifier<ChatsState> {
     final backend = ref.read(supabaseBackendProvider);
     if (!backend.isReady) return;
 
+    final myId = ref.read(userProfileControllerProvider).id;
     final remoteThreads = await backend.fetchChatThreads();
     final remoteMessages = await backend.fetchAllChatMessages();
     final remoteFriendships = await backend.fetchFriendships();
+    final discoverable = await backend.fetchDiscoverableProfiles(
+      excludeUserId: myId,
+    );
     if (!ref.mounted) return;
 
-    if (remoteThreads != null && remoteThreads.isNotEmpty) {
+    if (remoteThreads != null) {
       final mergedMap = Map<String, List<ChatMessage>>.from(
         state.messagesByChat,
       );
@@ -309,7 +451,7 @@ class ChatsController extends Notifier<ChatsState> {
         }
       }
       state = state.copyWith(threads: remoteThreads, messagesByChat: mergedMap);
-    } else if (remoteMessages != null && remoteMessages.isNotEmpty) {
+    } else if (remoteMessages != null) {
       state = state.copyWith(
         messagesByChat: {...state.messagesByChat, ...remoteMessages},
       );
@@ -328,13 +470,33 @@ class ChatsController extends Notifier<ChatsState> {
         suggestedFriends: [
           for (final f in remoteFriendships)
             if (f.kind == 'suggested') f.item,
+          ...discoverable,
         ],
         blockedUsers: [
           for (final f in remoteFriendships)
             if (f.kind == 'blocked') f.item,
         ],
       );
+    } else if (discoverable.isNotEmpty) {
+      state = state.copyWith(suggestedFriends: discoverable);
     }
+
+    _threadsChannel ??= backend.subscribeToChatThreads((thread) {
+      if (!ref.mounted) return;
+      final existingIdx = state.threads.indexWhere((t) => t.id == thread.id);
+      final updated = List<ChatThread>.from(state.threads);
+      if (existingIdx >= 0) {
+        updated[existingIdx] = thread;
+      } else {
+        updated.insert(0, thread);
+      }
+      state = state.copyWith(threads: updated);
+    });
+
+    _friendsChannel ??= backend.subscribeToFriendships(() {
+      if (!ref.mounted) return;
+      unawaited(_refreshFriendshipsFromBackend());
+    });
 
     _rtChannel ??= backend.subscribeToChatMessages((threadId, message) {
       if (!ref.mounted) return;
@@ -459,10 +621,11 @@ class ChatsController extends Notifier<ChatsState> {
     int? voiceDurationSeconds,
     String? transcript,
   }) {
+    final myId = ref.read(userProfileControllerProvider).id;
     final id = 'msg_${DateTime.now().microsecondsSinceEpoch}';
     final message = ChatMessage(
       id: id,
-      senderId: 'me',
+      senderId: myId.isEmpty ? 'me' : myId,
       type: type,
       dayLabel: 'Today',
       timeLabel: 'Now',
@@ -718,17 +881,18 @@ class ChatsController extends Notifier<ChatsState> {
     );
   }
 
-  /// Validates and redeems an 8-char unambiguous invite code.
+  /// Validates and redeems an 8-char unambiguous invite code against
+  /// `vox_profiles` in Supabase, or creates a pending request item for offline tests.
   String? redeemInviteCode(String rawCode) {
     final normalized = InviteCodeCodec.normalize(rawCode);
     if (!InviteCodeCodec.isValidFormat(normalized)) return null;
     final friend = FriendRequestItem(
       id: 'inv_$normalized',
-      name: 'Tia Morales',
-      username: 'tiamusic',
+      name: 'Listener $normalized',
+      username: 'vox_${normalized.toLowerCase()}',
       crew: CrewIdentity.forUserId(normalized),
-      mutualFriends: 1,
-      matchPercent: 89,
+      mutualFriends: 0,
+      matchPercent: 0,
     );
     state = state.copyWith(
       incomingRequests: [friend, ...state.incomingRequests],
@@ -745,6 +909,64 @@ class ChatsController extends Notifier<ChatsState> {
           ),
     );
     return friend.name;
+  }
+
+  Future<void> _refreshFriendshipsFromBackend() async {
+    final backend = ref.read(supabaseBackendProvider);
+    final remoteFriendships = await backend.fetchFriendships();
+    if (!ref.mounted || remoteFriendships == null) return;
+    state = state.copyWith(
+      incomingRequests: [
+        for (final f in remoteFriendships)
+          if (f.kind == 'incoming') f.item,
+      ],
+      sentRequests: [
+        for (final f in remoteFriendships)
+          if (f.kind == 'sent') f.item,
+      ],
+      blockedUsers: [
+        for (final f in remoteFriendships)
+          if (f.kind == 'blocked') f.item,
+      ],
+    );
+  }
+
+  /// Searches real registered listeners in Supabase `vox_profiles`.
+  Future<List<FriendRequestItem>> searchBackendUsers(String query) {
+    final myId = ref.read(userProfileControllerProvider).id;
+    return ref
+        .read(supabaseBackendProvider)
+        .fetchDiscoverableProfiles(query: query, excludeUserId: myId);
+  }
+
+  /// Opens an existing DM thread with [person] or creates one and syncs it to
+  /// Supabase `vox_chat_threads`.
+  ChatThread openOrCreateDmThread(FriendRequestItem person) {
+    final existing = state.threads
+        .where((t) => t.kind == ChatKind.dm && t.friendId == person.id)
+        .firstOrNull;
+    if (existing != null) return existing;
+    final myId = ref.read(userProfileControllerProvider).id;
+    final thread = ChatThread(
+      id: 'dm_${person.id}_${DateTime.now().millisecondsSinceEpoch}',
+      kind: ChatKind.dm,
+      title: person.name,
+      crew: person.crew,
+      friendId: person.id,
+      memberIds: [if (myId.isNotEmpty) myId else 'me', person.id],
+      previewText: 'Start listening & chatting together',
+      timeLabel: 'Now',
+      unreadCount: 0,
+    );
+    state = state.copyWith(
+      threads: [thread, ...state.threads],
+      messagesByChat: {
+        ...state.messagesByChat,
+        thread.id: const <ChatMessage>[],
+      },
+    );
+    unawaited(ref.read(supabaseBackendProvider).syncChatThread(thread));
+    return thread;
   }
 }
 
@@ -814,6 +1036,7 @@ final settingsControllerProvider =
 class SettingsController extends Notifier<SettingsState> {
   @override
   SettingsState build() {
+    ref.watch(userProfileControllerProvider.select((p) => p.id));
     if (!isFlutterTestEnv) {
       unawaited(_hydrateSettings());
     }

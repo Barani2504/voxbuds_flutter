@@ -120,6 +120,7 @@ class SessionsController extends Notifier<ActiveRoomViewState> {
 
   @override
   ActiveRoomViewState build() {
+    ref.watch(userProfileControllerProvider.select((p) => p.id));
     final repo = ref.read(sessionRepositoryProvider);
     final backend = ref.read(supabaseBackendProvider);
 
@@ -135,6 +136,7 @@ class SessionsController extends Notifier<ActiveRoomViewState> {
       unawaited(_listSub?.cancel());
       unawaited(_roomSub?.cancel());
       unawaited(backend.removeChannel(_rtChannel));
+      _rtChannel = null;
       _syncLoop?.cancel();
     });
 
@@ -233,7 +235,7 @@ class SessionsController extends Notifier<ActiveRoomViewState> {
   }) async {
     final repo = ref.read(sessionRepositoryProvider);
     final profile = ref.read(userProfileControllerProvider);
-    final currentSongId = ref.read(playerControllerProvider).currentSong.id;
+    final currentSongId = ref.read(playerControllerProvider).currentSong?.id ?? '';
     final room = await repo.createSession(
       title: title,
       mode: mode,

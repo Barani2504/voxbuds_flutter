@@ -318,7 +318,7 @@ class SettingsScreen extends ConsumerWidget {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      '${motion.effectiveLevel.name[0].toUpperCase()}${motion.effectiveLevel.name.substring(1)}: the orb breathes with ${playerState.currentSong.title} at ${playerState.currentSong.bpm} BPM.',
+                      '${motion.effectiveLevel.name[0].toUpperCase()}${motion.effectiveLevel.name.substring(1)}: the orb breathes with ${playerState.currentSong?.title ?? 'your active track'} at ${playerState.currentSong?.bpm ?? 118} BPM.',
                       style: type.caption.copyWith(color: colors.muted),
                     ),
                   ),

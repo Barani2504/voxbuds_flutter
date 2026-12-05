@@ -13,6 +13,7 @@ create table if not exists public.vox_app_config (
 create table if not exists public.vox_profiles (
   id text primary key,
   auth_uid uuid references auth.users (id) on delete set null,
+  email text not null default '',
   display_name text not null,
   username text not null,
   bio text not null default '',
@@ -20,6 +21,9 @@ create table if not exists public.vox_profiles (
   invite_code text not null,
   updated_at timestamptz not null default now()
 );
+
+alter table public.vox_profiles
+  add column if not exists email text not null default '';
 
 create table if not exists public.vox_tracks (
   id text primary key,
@@ -216,6 +220,7 @@ declare
   rt_tbl text;
 begin
   foreach rt_tbl in array array[
+    'vox_profiles',
     'vox_chat_threads',
     'vox_chat_messages',
     'vox_friendships',

@@ -13,10 +13,13 @@ import 'package:voxbuds/features/sessions/domain/session_sync_engine.dart';
 /// - Per-client `.info/serverTimeOffset` skew and optional packet delay.
 /// - RTDB `onDisconnect()` presence cleanup & deterministic `hostUid` migration.
 class InMemorySessionBus {
-  /// Creates a seeded [InMemorySessionBus] matching `MockSocialRepository`.
-  new({int Function()? clockNowMs})
+  /// Creates an [InMemorySessionBus]. Production starts empty unless
+  /// [seedDefaults] is passed explicitly in multi-device simulation tests.
+  new({int Function()? clockNowMs, bool seedDefaults = false})
     : _clockNowMs = clockNowMs ?? _defaultClockNowMs {
-    _seedDefaults();
+    if (seedDefaults) {
+      _seedDefaults();
+    }
   }
 
   static int _defaultClockNowMs() => DateTime.now().millisecondsSinceEpoch;

@@ -4,9 +4,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:voxbuds/app.dart';
 import 'package:voxbuds/features/home/presentation/controllers/daily_drop_controller.dart';
 import 'package:voxbuds/features/onboarding/presentation/onboarding_screen.dart';
-import 'package:voxbuds/features/player/data/mock_catalog_repository.dart';
 import 'package:voxbuds/features/social/domain/social_models.dart';
 import 'package:voxbuds/features/social/presentation/controllers/social_controller.dart';
+
+import 'helpers/test_fixtures.dart';
 
 void main() {
   test('InviteCodeCodec uses 8 unambiguous characters', () {
@@ -18,7 +19,7 @@ void main() {
   });
 
   test('DailyDropController enforces quiet hours and locks friend drops until posted', () {
-    final container = ProviderContainer();
+    final container = ProviderContainer(overrides: voxTestOverrides());
     addTearDown(container.dispose);
 
     final initial = container.read(dailyDropControllerProvider);
@@ -27,7 +28,7 @@ void main() {
     expect(dispatch.hour, greaterThanOrEqualTo(8));
     expect(dispatch.hour, lessThan(22));
 
-    const catalog = YoutubeCatalogRepository();
+    const catalog = TestCatalogRepository();
     container
         .read(dailyDropControllerProvider.notifier)
         .postDrop(catalog.songById('s2'), note: 'Night drive');
@@ -41,7 +42,7 @@ void main() {
   test(
     'ChatsController updates disappearing TTL, poll votes, and blocks contacts',
     () {
-      final container = ProviderContainer();
+      final container = ProviderContainer(overrides: voxTestOverrides());
       addTearDown(container.dispose);
 
       final notifier = container.read(chatsControllerProvider.notifier)
@@ -77,7 +78,9 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(412, 892));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
-    await tester.pumpWidget(const ProviderScope(child: VoxBudsApp()));
+    await tester.pumpWidget(
+      ProviderScope(overrides: voxTestOverrides(), child: const VoxBudsApp()),
+    );
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Maya Chen, Sol de Noche'), findsNothing);
@@ -94,7 +97,9 @@ void main() {
       await tester.binding.setSurfaceSize(const Size(412, 892));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
-      await tester.pumpWidget(const ProviderScope(child: VoxBudsApp()));
+      await tester.pumpWidget(
+        ProviderScope(overrides: voxTestOverrides(), child: const VoxBudsApp()),
+      );
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Chats'));
@@ -112,7 +117,7 @@ void main() {
   );
 
   testWidgets(
-    'Onboarding invite code flow lands in Welcome Session with compatibility score',
+    'Onboarding invite code flow validates email/password & strong criteria',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(412, 892));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -126,14 +131,13 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Pick 5 songs for taste match'));
+      expect(find.text('Create your account'), findsOneWidget);
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Password'),
+        'weak',
+      );
       await tester.pumpAndSettle();
-      expect(find.textContaining('Pick up to 5 tracks'), findsOneWidget);
-
-      await tester.tap(find.text('Finish setup'));
-      await tester.pumpAndSettle();
-      expect(find.text('Welcome Session ready'), findsOneWidget);
-      expect(find.textContaining('% match with Tia Morales'), findsOneWidget);
+      expect(find.text('Weak'), findsOneWidget);
     },
   );
 }

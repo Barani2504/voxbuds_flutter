@@ -91,15 +91,20 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     final playerController = ref.read(playerControllerProvider.notifier);
     final libraryState = ref.watch(libraryControllerProvider);
 
+    final playerState = ref.watch(playerControllerProvider);
     final publicPlaylists = libraryState.playlists
         .where(
-          (p) => p.ownerId == 'me' && p.privacy != PlaylistPrivacy.privateOnly,
+          (p) =>
+              (p.ownerId == profile.id || p.ownerId == 'me') &&
+              p.privacy != PlaylistPrivacy.privateOnly,
         )
         .toList();
-    final minutes = _yearPeriod ? '31,820' : '2,140';
-    final topArtistIds = _yearPeriod
-        ? const ['a4', 'a1', 'a2', 'a5']
-        : const ['a1', 'a4', 'a10', 'a2'];
+    final playedMinutes = playerState.likedIds.length * 4 + libraryState.playlists.length * 12;
+    final minutes = _yearPeriod ? '${playedMinutes * 6}' : '$playedMinutes';
+    final topArtists = catalog.artists.take(4).toList();
+    final topGenre = topArtists.isNotEmpty ? topArtists.first.genre : 'Live Discovery';
+    final mostPlayed = playerState.currentSong?.title ??
+        (catalog.songs.isNotEmpty ? catalog.songs.first.title : 'No tracks yet');
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final motion = ref.watch(motionLevelProvider);
@@ -282,12 +287,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       children: [
                         const TextSpan(text: 'Top genre '),
                         TextSpan(
-                          text: 'Synth-pop',
+                          text: topGenre,
                           style: type.bodyStrong.copyWith(fontSize: 13),
                         ),
                         const TextSpan(text: '\nMost-played song '),
                         TextSpan(
-                          text: 'Midnight Frequencies',
+                          text: mostPlayed,
                           style: type.bodyStrong.copyWith(fontSize: 13),
                         ),
                       ],
@@ -296,10 +301,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   const SizedBox(height: 16),
                   Text('Top artists', style: type.caption),
                   const SizedBox(height: 8),
-                  for (var i = 0; i < topArtistIds.length; i++)
+                  for (var i = 0; i < topArtists.length; i++)
                     Builder(
                       builder: (context) {
-                        final artist = catalog.artistById(topArtistIds[i]);
+                        final artist = topArtists[i];
                         return Padding(
                           padding: const EdgeInsets.symmetric(vertical: 5),
                           child: Row(

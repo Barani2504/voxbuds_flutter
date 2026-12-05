@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:vox_motion/vox_motion.dart';
 import 'package:voxbuds/core/backend/supabase_backend_service.dart';
 import 'package:voxbuds/core/error/vox_error.dart';
-import 'package:voxbuds/core/theme/crew_identity.dart';
 import 'package:voxbuds/features/home/data/vox_home_widget_bridge.dart';
 import 'package:voxbuds/features/player/data/dominant_color_extractor.dart';
 import 'package:voxbuds/features/player/data/just_audio_music_source.dart';
@@ -15,6 +14,7 @@ import 'package:voxbuds/features/player/domain/catalog_models.dart';
 import 'package:voxbuds/features/player/domain/catalog_repository.dart';
 import 'package:voxbuds/features/player/domain/echo_marker.dart';
 import 'package:voxbuds/features/player/domain/music_source.dart';
+import 'package:voxbuds/features/social/presentation/controllers/social_controller.dart';
 import 'package:youtube_player_iframe/youtube_player_iframe.dart' as yt;
 
 /// Cover presentation style in `NowPlaying`.
@@ -42,9 +42,12 @@ final FutureProvider<String> currentTrackArtworkProvider =
       final song = ref.watch(
         playerControllerProvider.select((s) => s.currentSong),
       );
-      final artist = ref.read(catalogRepositoryProvider).artistById(song.artistId);
+      if (song == null || song.title.isEmpty) return '';
+      final artist = ref
+          .read(catalogRepositoryProvider)
+          .artistById(song.artistId);
       final fallbackUrl = song.effectiveThumbnailUrl;
-      if (isFlutterTestEnv || song.title.isEmpty) return fallbackUrl;
+      if (isFlutterTestEnv) return fallbackUrl;
 
       final isAlreadyAlbumArt =
           fallbackUrl.isNotEmpty && !fallbackUrl.contains('i.ytimg.com');
@@ -108,8 +111,11 @@ class PlayerState {
     this.notice,
   });
 
-  /// Active track.
-  final Song currentSong;
+  /// Active track, or `null` when nothing is loaded yet.
+  final Song? currentSong;
+
+  /// Whether a track is currently loaded.
+  bool get hasSong => currentSong != null;
 
   /// Whether audio is currently playing.
   final bool playing;
@@ -176,14 +182,18 @@ class PlayerState {
 
   /// Normalized progress in `0.0..1.0`.
   double get progress {
-    if (currentSong.durationSeconds <= 0) return 0;
-    return (position.inMilliseconds / (currentSong.durationSeconds * 1000))
+    final song = currentSong;
+    if (song == null || song.durationSeconds <= 0) return 0;
+    return (position.inMilliseconds / (song.durationSeconds * 1000))
         .clamp(0.0, 1.0);
   }
 
   /// Echo markers visible on [currentSong] for [activeCircleId].
   List<EchoMarker> get visibleEchoes {
-    final all = echoesBySong[currentSong.id] ?? const <EchoMarker>[];
+    final song = currentSong;
+    if (song == null) return const [];
+    final all = echoesBySong[song.id] ?? const <EchoMarker>[];
+    if (activeCircleId.isEmpty) return all;
     return all.where((e) => e.circleId == activeCircleId).toList();
   }
 
@@ -192,12 +202,13 @@ class PlayerState {
 
   /// Recommended autoplay tracks excluding the current artist & active context.
   List<Song> autoplaySuggestions(List<Song> catalogSongs) {
+    final song = currentSong;
     final contextIds = contextQueue.map((s) => s.id).toSet();
     return catalogSongs
         .where(
           (s) =>
-              s.id != currentSong.id &&
-              s.artistId != currentSong.artistId &&
+              (song == null ||
+                  (s.id != song.id && s.artistId != song.artistId)) &&
               !contextIds.contains(s.id) &&
               !hiddenIds.contains(s.id),
         )
@@ -208,6 +219,7 @@ class PlayerState {
   /// Returns a copy with updated fields.
   PlayerState copyWith({
     Song? currentSong,
+    bool clearCurrentSong = false,
     bool? playing,
     Duration? position,
     List<Song>? userQueue,
@@ -234,7 +246,7 @@ class PlayerState {
     bool clearNotice = false,
   }) {
     return PlayerState(
-      currentSong: currentSong ?? this.currentSong,
+      currentSong: clearCurrentSong ? null : (currentSong ?? this.currentSong),
       playing: playing ?? this.playing,
       position: position ?? this.position,
       userQueue: userQueue ?? this.userQueue,
@@ -278,7 +290,22 @@ class PlayerController extends Notifier<PlayerState> {
 
   @override
   PlayerState build() {
-    final catalog = ref.read(catalogRepositoryProvider);
+    ref.listen(userProfileControllerProvider.select((p) => p.id), (_, nextId) {
+      if (nextId.isEmpty) {
+        state = state.copyWith(likedIds: const {}, hiddenIds: const {});
+      } else if (!isFlutterTestEnv) {
+        unawaited(_hydrateFromBackend());
+      }
+    });
+    if (!isFlutterTestEnv) {
+      ref.listen<AsyncValue<List<Song>>>(liveCatalogProvider, (_, next) {
+        final list = next.value;
+        if (list != null && list.isNotEmpty) {
+          unawaited(primeFromCatalogIfEmpty(list));
+        }
+      });
+    }
+
     final source = ref.read(musicSourceProvider);
     if (source is YoutubeMusicSource) {
       source
@@ -290,21 +317,6 @@ class PlayerController extends Notifier<PlayerState> {
         };
     }
 
-    final initialPlaylist = catalog.playlistById('p1');
-    final initialSong = catalog.songById('s1');
-    final initialContext = initialPlaylist.songIds
-        .where((id) => id != initialSong.id)
-        .map(catalog.songById)
-        .toList();
-
-    final seededEchoes = <String, List<EchoMarker>>{};
-    for (final song in catalog.songs) {
-      final list = catalog.echoesForSong(song.id);
-      if (list.isNotEmpty) {
-        seededEchoes[song.id] = list;
-      }
-    }
-
     unawaited(_sub?.cancel());
     _sub = source.stateStream.listen(_onSnapshot);
     ref.onDispose(() {
@@ -312,39 +324,49 @@ class PlayerController extends Notifier<PlayerState> {
       _sub = null;
     });
 
-    // Seed source position without auto-starting noisy timers in widget tests.
-    unawaited(
-      source.loadTrack(
-        initialSong,
-        initialPosition: const Duration(seconds: 75),
-        autoPlay: false,
-      ),
-    );
     if (!isFlutterTestEnv) {
       unawaited(_hydrateFromBackend());
     }
 
-    return PlayerState(
-      currentSong: initialSong,
+    return const PlayerState(
+      currentSong: null,
       playing: false,
-      position: const Duration(seconds: 75),
-      userQueue: [catalog.songById('s10'), catalog.songById('s13')],
-      contextQueue: initialContext,
-      contextName: initialPlaylist.title,
+      position: Duration.zero,
+      userQueue: [],
+      contextQueue: [],
+      contextName: '',
       autoplay: true,
-      likedIds: const {'s1', 's4', 's10', 's16', 's25', 's29', 's18'},
-      hiddenIds: const {},
+      likedIds: {},
+      hiddenIds: {},
       shuffle: ShuffleMode.off,
       repeat: VoxRepeatMode.off,
       quality: AudioQualityTier.lossless,
       speed: 1,
-      activeDevice: 'This phone',
+      activeDevice: 'This device',
       scrubbing: false,
       artStyle: PlayerArtStyle.cover,
-      activeCircleId: 'c1',
-      echoesBySong: seededEchoes,
+      activeCircleId: '',
+      echoesBySong: {},
       echoBurstCount: 0,
     );
+  }
+
+  /// Primes the first live API track without auto-playing when nothing is loaded yet.
+  Future<void> primeFromCatalogIfEmpty(List<Song> tracks) async {
+    if (state.currentSong != null || tracks.isEmpty) return;
+    final first = tracks.first;
+    final rest = tracks.skip(1).take(12).toList();
+    state = state.copyWith(
+      currentSong: first,
+      position: Duration.zero,
+      contextQueue: rest,
+      contextName: 'Live Discovery',
+    );
+    _syncBeatSource();
+    _syncHomeWidgetIfNeeded();
+    await ref
+        .read(musicSourceProvider)
+        .loadTrack(first, autoPlay: false);
   }
 
   Future<void> _hydrateFromBackend() async {
@@ -360,6 +382,9 @@ class PlayerController extends Notifier<PlayerState> {
         artists: bundle.artists,
         albums: bundle.albums,
       );
+      if (state.currentSong == null) {
+        await primeFromCatalogIfEmpty(bundle.songs);
+      }
     }
 
     final userState = await backend.fetchUserState();
@@ -429,40 +454,51 @@ class PlayerController extends Notifier<PlayerState> {
   }
 
   void _syncBeatSource() {
-    final seed = int.tryParse(state.currentSong.id.replaceFirst('s', '')) ?? 1;
+    final song = state.currentSong;
+    if (song == null) return;
+    final seed = song.id.hashCode.abs() % 97 + 1;
     ref
         .read(beatSourceProvider.notifier)
         .setTrack(
-          bpm: state.currentSong.bpm,
+          bpm: song.bpm,
           playing: state.playing,
           seed: seed,
         );
   }
 
   void _syncHomeWidgetIfNeeded() {
-    if (_lastSyncedWidgetSongId == state.currentSong.id &&
+    final song = state.currentSong;
+    if (song == null) return;
+    if (_lastSyncedWidgetSongId == song.id &&
         _lastSyncedWidgetPlaying == state.playing) {
       return;
     }
-    _lastSyncedWidgetSongId = state.currentSong.id;
+    _lastSyncedWidgetSongId = song.id;
     _lastSyncedWidgetPlaying = state.playing;
     final artist = ref
         .read(catalogRepositoryProvider)
-        .artistById(state.currentSong.artistId);
+        .artistById(song.artistId);
     unawaited(
       ref
           .read(voxHomeWidgetBridgeProvider)
           .syncState(
-            trackTitle: state.currentSong.title,
+            trackTitle: song.title,
             artistName: artist.name,
             playing: state.playing,
-            livePulseLabel: '2 rooms live • Your crew',
+            livePulseLabel: 'VoxBuds Live',
           ),
     );
   }
 
   /// Toggles play/pause.
   Future<void> togglePlay() async {
+    if (state.currentSong == null) {
+      final songs = ref.read(catalogRepositoryProvider).songs;
+      if (songs.isNotEmpty) {
+        await playSong(songs.first, contextIds: songs.map((s) => s.id).toList());
+      }
+      return;
+    }
     final source = ref.read(musicSourceProvider);
     final nextPlaying = !state.playing;
     state = state.copyWith(playing: nextPlaying);
@@ -509,7 +545,7 @@ class PlayerController extends Notifier<PlayerState> {
     _syncHomeWidgetIfNeeded();
     final result = await ref.read(musicSourceProvider).loadTrack(song);
     if (result case Err(:final error)) {
-      if (state.currentSong.id == song.id) {
+      if (state.currentSong?.id == song.id) {
         state = state.copyWith(
           playing: false,
           notice: error.message,
@@ -522,9 +558,10 @@ class PlayerController extends Notifier<PlayerState> {
 
   /// Seeks to normalized progress (`0.0..1.0`).
   Future<void> seekProgress(double normalized) async {
+    final song = state.currentSong;
+    if (song == null) return;
     final clamped = normalized.clamp(0.0, 0.999);
-    final targetMs = (clamped * state.currentSong.durationSeconds * 1000)
-        .round();
+    final targetMs = (clamped * song.durationSeconds * 1000).round();
     final target = Duration(milliseconds: targetMs);
     _lastPositionSec = target.inSeconds;
     state = state.copyWith(position: target);
@@ -556,20 +593,23 @@ class PlayerController extends Notifier<PlayerState> {
       final previous = state.currentSong;
       final upcoming = state.contextQueue.first;
       final rest = state.contextQueue.sublist(1);
-      final nextQueue = state.repeat == VoxRepeatMode.all
+      final nextQueue = state.repeat == VoxRepeatMode.all && previous != null
           ? [...rest, previous]
           : rest;
       state = state.copyWith(contextQueue: nextQueue);
       await playSong(upcoming);
       return;
     }
+    final activeSong = state.currentSong;
     if (state.autoplay) {
-      if (!isFlutterTestEnv && state.currentSong.youtubeVideoId.isNotEmpty) {
+      if (!isFlutterTestEnv &&
+          activeSong != null &&
+          activeSong.youtubeVideoId.isNotEmpty) {
         final related = await catalog.fetchRelatedSongs(
-          state.currentSong.youtubeVideoId,
+          activeSong.youtubeVideoId,
         );
         final fresh = related
-            .where((s) => s.id != state.currentSong.id && !state.hiddenIds.contains(s.id))
+            .where((s) => s.id != activeSong.id && !state.hiddenIds.contains(s.id))
             .toList();
         if (fresh.isNotEmpty) {
           await playSong(
@@ -583,9 +623,11 @@ class PlayerController extends Notifier<PlayerState> {
       final suggestions = state.autoplaySuggestions(catalog.songs);
       final upcoming = suggestions.isNotEmpty
           ? suggestions.first
-          : catalog.songs.first;
-      await playSong(upcoming);
-      return;
+          : (catalog.songs.isNotEmpty ? catalog.songs.first : null);
+      if (upcoming != null) {
+        await playSong(upcoming);
+        return;
+      }
     }
     state = state.copyWith(playing: false, position: Duration.zero);
     _syncBeatSource();
@@ -594,16 +636,22 @@ class PlayerController extends Notifier<PlayerState> {
 
   /// Restarts current track if past 8% or moves to previous track.
   Future<void> prev() async {
+    final activeSong = state.currentSong;
+    if (activeSong == null) return;
     if (state.progress > 0.08) {
       await seekProgress(0);
       return;
     }
     final catalog = ref.read(catalogRepositoryProvider);
     final songs = catalog.songs;
-    final idx = songs.indexWhere((s) => s.id == state.currentSong.id);
+    if (songs.isEmpty) {
+      await seekProgress(0);
+      return;
+    }
+    final idx = songs.indexWhere((s) => s.id == activeSong.id);
     final prevSong = idx <= 0 ? songs.last : songs[idx - 1];
     state = state.copyWith(
-      contextQueue: [state.currentSong, ...state.contextQueue],
+      contextQueue: [activeSong, ...state.contextQueue],
     );
     await playSong(prevSong);
   }
@@ -758,13 +806,18 @@ class PlayerController extends Notifier<PlayerState> {
     String? emoji,
     int? voiceDurationSeconds,
   }) {
+    final profile = ref.read(userProfileControllerProvider);
+    final authorId = profile.id.isEmpty ? 'me' : profile.id;
+    final authorName = profile.displayName.isEmpty
+        ? 'Listener'
+        : profile.displayName;
     final marker = EchoMarker(
       id: 'echo_${DateTime.now().microsecondsSinceEpoch}',
       songId: songId,
       atSeconds: atSeconds,
-      authorId: 'me',
-      authorName: 'Ari Vance',
-      crew: CrewIdentity.forUserId('me'),
+      authorId: authorId,
+      authorName: authorName,
+      crew: profile.crew,
       kind: kind,
       circleId: state.activeCircleId,
       text: text,

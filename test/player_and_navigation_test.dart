@@ -22,6 +22,8 @@ import 'package:voxbuds/features/player/domain/catalog_models.dart';
 import 'package:voxbuds/features/player/domain/echo_marker.dart';
 import 'package:voxbuds/features/player/presentation/controllers/player_controller.dart';
 
+import 'helpers/test_fixtures.dart';
+
 void main() {
   test('extractDominantArgbIsolate picks dominant pigment blended cleanly', () {
     final pixels = Uint8List(32 * 32 * 4);
@@ -44,7 +46,7 @@ void main() {
   });
 
   test('smartShuffleSongs avoids consecutive tracks from same artist', () {
-    const catalog = YoutubeCatalogRepository();
+    const catalog = TestCatalogRepository();
     final sample = [
       catalog.songById('s1'),
       catalog.songById('s2'),
@@ -259,16 +261,16 @@ void main() {
   test(
     'PlayerController enforces userQueue priority and circle-scoped Echoes',
     () async {
-      final container = ProviderContainer();
+      final container = ProviderContainer(overrides: voxTestOverrides());
       addTearDown(container.dispose);
 
       final initial = container.read(playerControllerProvider);
-      expect(initial.currentSong.id, 's1');
+      expect(initial.currentSong?.id, 's1');
       expect(initial.userQueue.first.id, 's10');
 
       final notifier = container.read(playerControllerProvider.notifier);
       await notifier.next();
-      expect(container.read(playerControllerProvider).currentSong.id, 's10');
+      expect(container.read(playerControllerProvider).currentSong?.id, 's10');
 
       notifier.addEcho(
         songId: 's10',
@@ -291,7 +293,9 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(412, 892));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
-    await tester.pumpWidget(const ProviderScope(child: VoxBudsApp()));
+    await tester.pumpWidget(
+      ProviderScope(overrides: voxTestOverrides(), child: const VoxBudsApp()),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('Home'), findsOneWidget);
@@ -385,8 +389,9 @@ void main() {
     });
 
     await tester.pumpWidget(
-      const ProviderScope(
-        child: MaterialApp(home: ArtistScreen(artistId: 'a1')),
+      ProviderScope(
+        overrides: voxTestOverrides(),
+        child: const MaterialApp(home: ArtistScreen(artistId: 'a1')),
       ),
     );
     await tester.pumpAndSettle();
@@ -395,8 +400,9 @@ void main() {
     expect(find.text('Popular'), findsOneWidget);
 
     await tester.pumpWidget(
-      const ProviderScope(
-        child: MaterialApp(home: CreatePlaylistScreen()),
+      ProviderScope(
+        overrides: voxTestOverrides(),
+        child: const MaterialApp(home: CreatePlaylistScreen()),
       ),
     );
     await tester.pumpAndSettle();
@@ -415,7 +421,9 @@ void main() {
       tester.view.resetDevicePixelRatio();
     });
 
-    await tester.pumpWidget(const ProviderScope(child: VoxBudsApp()));
+    await tester.pumpWidget(
+      ProviderScope(overrides: voxTestOverrides(), child: const VoxBudsApp()),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('Your playlists'), findsOneWidget);

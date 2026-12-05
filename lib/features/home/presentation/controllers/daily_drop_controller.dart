@@ -9,6 +9,7 @@ import 'package:voxbuds/features/player/domain/catalog_models.dart';
 import 'package:voxbuds/features/player/presentation/controllers/player_controller.dart';
 import 'package:voxbuds/features/social/data/mock_social_repository.dart';
 import 'package:voxbuds/features/social/domain/social_models.dart';
+import 'package:voxbuds/features/social/presentation/controllers/social_controller.dart';
 
 /// Shared social repository provider (swappable with Firestore in Phase 4/5).
 final socialRepositoryProvider = Provider<SocialRepository>(
@@ -133,6 +134,7 @@ class DailyDropController extends Notifier<DailyDropState> {
 
   @override
   DailyDropState build() {
+    ref.watch(userProfileControllerProvider.select((p) => p.id));
     final social = ref.read(socialRepositoryProvider);
     ref.onDispose(() {
       _countdownTimer?.cancel();
@@ -145,12 +147,12 @@ class DailyDropController extends Notifier<DailyDropState> {
     return DailyDropState(
       windowActive: true,
       secondsRemaining: 120,
-      streakDays: 6,
+      streakDays: 0,
       windowStartHour: 11,
       windowEndHour: 20,
       quietHoursEnabled: true,
       muted: false,
-      weeklySongIds: const ['s1', 's10', 's4', 's13', 's18', 's25', 's11'],
+      weeklySongIds: const [],
       friendDrops: social.friendDailyDrops,
     );
   }
@@ -213,7 +215,10 @@ class DailyDropController extends Notifier<DailyDropState> {
     _countdownTimer?.cancel();
     _countdownTimer = null;
     final cleanNote = note?.trim().isEmpty ?? true ? null : note!.trim();
-    final updatedWeek = [...state.weeklySongIds.skip(1), song.id];
+    final combined = [...state.weeklySongIds, song.id];
+    final updatedWeek = combined.length > 7
+        ? combined.sublist(combined.length - 7)
+        : combined;
     state = state.copyWith(
       windowActive: false,
       secondsRemaining: 0,

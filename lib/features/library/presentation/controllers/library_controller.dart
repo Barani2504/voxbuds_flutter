@@ -7,6 +7,7 @@ import 'package:voxbuds/core/backend/supabase_backend_service.dart';
 import 'package:voxbuds/core/theme/crew_identity.dart';
 import 'package:voxbuds/features/player/domain/catalog_models.dart';
 import 'package:voxbuds/features/player/presentation/controllers/player_controller.dart';
+import 'package:voxbuds/features/social/presentation/controllers/social_controller.dart';
 
 /// Filter category in the Library tab.
 enum LibraryTabFilter {
@@ -126,9 +127,10 @@ final libraryControllerProvider =
 class LibraryController extends Notifier<LibraryState> {
   @override
   LibraryState build() {
+    ref.watch(userProfileControllerProvider.select((p) => p.id));
     final catalog = ref.read(catalogRepositoryProvider);
     if (!isFlutterTestEnv) {
-      unawaited(_hydrateFromBackend(catalog.playlists));
+      unawaited(_hydrateFromBackend());
     }
     return LibraryState(
       playlists: catalog.playlists,
@@ -138,20 +140,12 @@ class LibraryController extends Notifier<LibraryState> {
     );
   }
 
-  Future<void> _hydrateFromBackend(List<Playlist> starter) async {
+  Future<void> _hydrateFromBackend() async {
     final backend = ref.read(supabaseBackendProvider);
     if (!backend.isReady) return;
-    var remote = await backend.fetchPlaylists();
+    final remote = await backend.fetchPlaylists();
     if (!ref.mounted) return;
-    if (remote == null || remote.isEmpty) {
-      await backend.seedStarterDataIfEmpty(starterPlaylists: starter);
-      for (final playlist in starter) {
-        await backend.syncPlaylist(playlist);
-      }
-      remote = await backend.fetchPlaylists();
-      if (!ref.mounted) return;
-    }
-    if (remote != null && remote.isNotEmpty) {
+    if (remote != null) {
       state = state.copyWith(playlists: remote);
     }
   }
@@ -223,19 +217,20 @@ class LibraryController extends Notifier<LibraryState> {
     required PlaylistPrivacy privacy,
     required List<CrewIdentity> crewColors,
     required int shapeIndex,
+    List<String> initialSongIds = const [],
   }) {
     final cleanTitle = title.trim().isEmpty ? 'My playlist' : title.trim();
+    final myId = ref.read(userProfileControllerProvider).id;
+    final ownerId = myId.isEmpty ? 'me' : myId;
     final created = Playlist(
       id: 'p_custom_${DateTime.now().millisecondsSinceEpoch}',
       title: cleanTitle,
       description: 'Created by you · ${privacy.label}',
       crewColors: crewColors,
       shapeIndex: shapeIndex,
-      songIds: const ['s1', 's10'],
-      ownerId: 'me',
-      collaboratorIds: privacy == PlaylistPrivacy.friendsOnly
-          ? const ['f1', 'f2']
-          : const [],
+      songIds: initialSongIds,
+      ownerId: ownerId,
+      collaboratorIds: const [],
       privacy: privacy,
       updatedLabel: 'just now',
     );

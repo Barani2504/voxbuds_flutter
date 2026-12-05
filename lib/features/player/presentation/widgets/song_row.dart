@@ -57,7 +57,7 @@ class SongRow extends ConsumerWidget {
 
     final artist = catalog.artistById(song.artistId);
     final album = catalog.albumById(song.albumId);
-    final isCurrent = playerState.currentSong.id == song.id;
+    final isCurrent = playerState.currentSong?.id == song.id;
     final isLiked = playerState.isLiked(song.id);
 
     final subtitle = showAlbum ? '${artist.name} · ${album.title}' : artist.name;

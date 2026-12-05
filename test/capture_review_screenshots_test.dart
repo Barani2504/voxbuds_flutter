@@ -22,6 +22,8 @@ import 'package:voxbuds/features/sessions/presentation/vox_room_screen.dart';
 import 'package:voxbuds/features/settings/presentation/settings_screen.dart';
 import 'package:voxbuds/features/system_states/presentation/system_states_screen.dart';
 
+import 'helpers/test_fixtures.dart';
+
 bool _fontsLoaded = false;
 
 Future<void> _loadVoxTestFonts() async {
@@ -93,6 +95,7 @@ Future<void> _pumpAndCaptureStandalone(
       key: boundaryKey,
       child: ProviderScope(
         key: UniqueKey(),
+        overrides: voxTestOverrides(),
         child: MaterialApp(theme: VoxTheme.night(), home: child),
       ),
     ),
@@ -111,7 +114,10 @@ void main() {
       await tester.pumpWidget(
         RepaintBoundary(
           key: boundaryKey,
-          child: const ProviderScope(child: VoxBudsApp()),
+          child: ProviderScope(
+            overrides: voxTestOverrides(),
+            child: const VoxBudsApp(),
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -264,7 +270,7 @@ void main() {
   ) async {
     await _setupMobileViewport(tester);
     final boundaryKey = GlobalKey();
-    final container = ProviderContainer();
+    final container = ProviderContainer(overrides: voxTestOverrides());
     addTearDown(container.dispose);
     container.read(themeModeControllerProvider.notifier).themeMode =
         ThemeMode.light;

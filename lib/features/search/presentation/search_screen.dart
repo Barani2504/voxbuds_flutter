@@ -687,6 +687,7 @@ class _SearchMiniPlayer extends ConsumerWidget {
     final playerState = ref.watch(playerControllerProvider);
     final controller = ref.read(playerControllerProvider.notifier);
     final song = playerState.currentSong;
+    if (song == null) return const SizedBox.shrink();
     final artist = catalog.artistById(song.artistId);
     final coverUrl =
         ref.watch(currentTrackArtworkProvider).value ??

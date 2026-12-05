@@ -637,13 +637,13 @@ class _DesktopPlayerDock extends ConsumerWidget {
     final controller = ref.read(playerControllerProvider.notifier);
     final catalog = ref.watch(catalogRepositoryProvider);
     final song = state.currentSong;
-    final artist = catalog.artistById(song.artistId);
-    final album = catalog.albumById(song.albumId);
+    final artist = catalog.artistById(song?.artistId ?? '');
+    final album = catalog.albumById(song?.albumId ?? '');
     final coverUrl =
         ref.watch(currentTrackArtworkProvider).value ??
-        song.effectiveThumbnailUrl;
+        song?.effectiveThumbnailUrl;
     final progress = state.progress.clamp(0.0, 1.0);
-    final posSeconds = (progress * song.durationSeconds).round();
+    final posSeconds = (progress * (song?.durationSeconds ?? 0)).round();
 
     return VoxGlass.surface(
       borderRadius: 24,
@@ -677,13 +677,13 @@ class _DesktopPlayerDock extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            song.title,
+                            song?.title ?? 'Pick a song to play',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: type.bodyStrong.copyWith(color: colors.ink),
                           ),
                           Text(
-                            artist.name,
+                            song == null ? 'Live API Catalog' : artist.name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: type.caption,
@@ -817,7 +817,7 @@ class _DesktopPlayerDock extends ConsumerWidget {
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        formatTrackSeconds(song.durationSeconds),
+                        formatTrackSeconds(song?.durationSeconds ?? 0),
                         style: type.numeric.copyWith(
                           fontSize: 11,
                           color: colors.faint,
@@ -850,7 +850,9 @@ class _DesktopPlayerDock extends ConsumerWidget {
                           ),
                         ),
                         child: Text(
-                          song.quality.label.toUpperCase(),
+                          (song?.quality ?? AudioQualityTier.high)
+                              .label
+                              .toUpperCase(),
                           style: type.caption.copyWith(
                             fontSize: 10,
                             fontWeight: FontWeight.w700,
@@ -952,11 +954,11 @@ class _DesktopRightPanel extends ConsumerWidget {
     final catalog = ref.watch(catalogRepositoryProvider);
     final chats = ref.watch(chatsControllerProvider).threads;
     final song = state.currentSong;
-    final artist = catalog.artistById(song.artistId);
-    final album = catalog.albumById(song.albumId);
+    final artist = catalog.artistById(song?.artistId ?? '');
+    final album = catalog.albumById(song?.albumId ?? '');
     final coverUrl =
         ref.watch(currentTrackArtworkProvider).value ??
-        song.effectiveThumbnailUrl;
+        song?.effectiveThumbnailUrl;
     final upNext = [...state.userQueue, ...state.contextQueue].take(4).toList();
     final listeningFriends = catalog.friends
         .where((f) => f.online && f.listeningSongId != null)
@@ -1005,16 +1007,19 @@ class _DesktopRightPanel extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            song.title,
+                            song?.title ?? 'No track selected',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: type.sectionTitle,
                           ),
                           PressSquish(
-                            onTap: () =>
-                                context.push('/artist/${artist.id}'),
+                            onTap: song == null
+                                ? null
+                                : () => context.push('/artist/${artist.id}'),
                             child: Text(
-                              artist.name,
+                              song == null
+                                  ? 'Pick any song from Home or Search'
+                                  : artist.name,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: type.body.copyWith(
@@ -1027,8 +1032,10 @@ class _DesktopRightPanel extends ConsumerWidget {
                       ),
                     ),
                     VoxHeartButton(
-                      liked: state.isLiked(song.id),
-                      onToggle: () => controller.toggleLike(song.id),
+                      liked: song != null && state.isLiked(song.id),
+                      onToggle: song == null
+                          ? () {}
+                          : () => controller.toggleLike(song.id),
                     ),
                   ],
                 ),

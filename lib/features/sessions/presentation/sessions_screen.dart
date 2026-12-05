@@ -114,24 +114,27 @@ class _SessionsScreenState extends ConsumerState<SessionsScreen> {
                         Row(
                           children: [
                             for (var i = 0; i < 4; i++)
-                              Padding(
-                                padding: const EdgeInsets.only(right: 6),
-                                child: PresenceOrb(
-                                  name: i == 0
-                                      ? profile.displayName
-                                      : catalog.friends[i - 1].name,
-                                  crewColor: i == 0
-                                      ? profile.crew.color
-                                      : catalog.friends[i - 1].crew.color,
-                                  labelColor: const Color(0xFF0B0B12),
-                                  size: 36,
-                                  seed: i,
+                              if (i == 0 || i - 1 < catalog.friends.length)
+                                Padding(
+                                  padding: const EdgeInsets.only(right: 6),
+                                  child: PresenceOrb(
+                                    name: i == 0
+                                        ? (profile.displayName.isEmpty
+                                              ? 'You'
+                                              : profile.displayName)
+                                        : catalog.friends[i - 1].name,
+                                    crewColor: i == 0
+                                        ? profile.crew.color
+                                        : catalog.friends[i - 1].crew.color,
+                                    labelColor: const Color(0xFF0B0B12),
+                                    size: 36,
+                                    seed: i,
+                                  ),
                                 ),
-                              ),
                             const SizedBox(width: 6),
                             Expanded(
                               child: Text(
-                                'Road Trip crew · 4 online',
+                                '${roomState.rooms.length} live sessions open',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: type.caption,
@@ -144,7 +147,22 @@ class _SessionsScreenState extends ConsumerState<SessionsScreen> {
                           label: 'Start Pass the Aux',
                           expand: true,
                           height: 48,
-                          onPressed: () => context.push('/vox-room?id=sl3'),
+                          onPressed: () {
+                            if (roomState.rooms.isNotEmpty) {
+                              unawaited(
+                                context.push(
+                                  '/vox-room?id=${roomState.rooms.first.id}',
+                                ),
+                              );
+                            } else {
+                              unawaited(
+                                _openCreateSheet(
+                                  context,
+                                  initialMode: SessionMode.passTheAux,
+                                ),
+                              );
+                            }
+                          },
                         ),
                       ],
                     ),
@@ -164,7 +182,7 @@ class _SessionsScreenState extends ConsumerState<SessionsScreen> {
                     icon: Icons.headphones_outlined,
                     title: 'Sync Room',
                     subtitle: 'Same song, same second, everyone',
-                    onTap: () => context.push('/vox-room?id=sl2'),
+                    onTap: () => unawaited(_openCreateSheet(context)),
                   ),
                   Divider(color: colors.line, height: 1),
                   _OtherSessionRow(

@@ -7,6 +7,8 @@ import 'package:voxbuds/core/flavors/app_flavor.dart';
 import 'package:voxbuds/core/l10n/generated/app_localizations.dart';
 import 'package:voxbuds/core/l10n/supported_locales.dart';
 
+import 'helpers/test_fixtures.dart';
+
 void main() {
   test(
     'AppFlavor exposes distinct applicationIds for dev, staging, and prod',
@@ -72,7 +74,10 @@ void main() {
   ) async {
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [appFlavorProvider.overrideWithValue(AppFlavor.dev)],
+        overrides: [
+          ...voxTestOverrides(),
+          appFlavorProvider.overrideWithValue(AppFlavor.dev),
+        ],
         child: const VoxBudsApp(),
       ),
     );
@@ -87,7 +92,10 @@ void main() {
 
   testWidgets('VoxBudsApp switches to Hindi locale cleanly', (tester) async {
     await tester.pumpWidget(
-      const ProviderScope(child: VoxBudsApp(locale: Locale('hi'))),
+      ProviderScope(
+        overrides: voxTestOverrides(),
+        child: const VoxBudsApp(locale: Locale('hi')),
+      ),
     );
     await tester.pump(const Duration(milliseconds: 450));
 

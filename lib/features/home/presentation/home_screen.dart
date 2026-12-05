@@ -269,11 +269,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     }
 
     final currentSong = playerState.currentSong;
-    final currentArtist = catalog.artistById(currentSong.artistId);
-    final currentAlbum = catalog.albumById(currentSong.albumId);
+    final currentArtist = catalog.artistById(currentSong?.artistId ?? '');
+    final currentAlbum = catalog.albumById(currentSong?.albumId ?? '');
     final heroCoverUrl =
         ref.watch(currentTrackArtworkProvider).value ??
-        currentSong.effectiveThumbnailUrl;
+        currentSong?.effectiveThumbnailUrl ??
+        '';
     final arcPoints =
         sessionArcPresets[_selectedArc] ?? sessionArcPresets.values.first;
     final moodAccent = moodRampColor(motion.mood);
@@ -522,13 +523,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                                     ),
                                     const SizedBox(height: 2),
                                     Text(
-                                      currentSong.title,
+                                      currentSong?.title ?? 'Pick any track',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: type.title.copyWith(fontSize: 20),
                                     ),
                                     Text(
-                                      '${currentArtist.name} · ${playerState.contextName}',
+                                      currentSong == null
+                                          ? 'VibeTube · Audius · Jamendo · iTunes'
+                                          : '${currentArtist.name} · ${playerState.contextName}',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: type.caption,
@@ -569,7 +572,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                                         ),
                                         const SizedBox(width: 8),
                                         Text(
-                                          '${formatTrackSeconds(playerState.position.inSeconds)} / ${formatTrackSeconds(currentSong.durationSeconds)}',
+                                          '${formatTrackSeconds(playerState.position.inSeconds)} / ${formatTrackSeconds(currentSong?.durationSeconds ?? 0)}',
                                           style: type.caption.copyWith(
                                             fontSize: 11,
                                             color: colors.faint,
@@ -1044,7 +1047,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 dropState: dropState,
                 currentSong: currentSong,
                 catalog: catalog,
-                onShareCurrent: () => dropController.postDrop(currentSong),
+                onShareCurrent: currentSong == null
+                    ? null
+                    : () => dropController.postDrop(currentSong),
                 onPickSong: _showPickDailyDropSheet,
                 onOpenRecap: _showWeeklyRecapDialog,
                 onPlaySong: (song) {
@@ -1054,74 +1059,91 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               ),
               const SizedBox(height: 24),
 
-              // Made for you
+              // Made for you (generated dynamically from live API catalog)
               const VoxSectionHeader(
                 title: 'Made for you',
-                subtitle: 'Updated with your circle',
+                subtitle: 'Updated from live streams',
                 actionLabel: null,
               ),
               const SizedBox(height: 10),
-              for (final mix in _dailyMixSeeds)
-                Container(
-                  margin: const EdgeInsets.only(bottom: 10),
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: colors.surface,
-                    borderRadius: BorderRadius.circular(22),
-                    border: Border.all(color: colors.line),
+              if (liveSongs.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: Text(
+                    'Search or play songs to generate personalized mixes.',
+                    style: type.caption.copyWith(color: colors.muted),
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          SonicFingerprintArt(
-                            seedId: mix.id,
-                            size: 54,
-                            radius: 12,
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(mix.title, style: type.bodyStrong),
-                                Text(mix.blurb, style: type.caption),
-                              ],
+                )
+              else
+                for (final mix in _buildLiveMixes(liveSongs, catalog))
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: colors.surface,
+                      borderRadius: BorderRadius.circular(22),
+                      border: Border.all(color: colors.line),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            SonicFingerprintArt(
+                              seedId: mix.id,
+                              imageUrl: mix.songs.first.effectiveThumbnailUrl,
+                              size: 54,
+                              radius: 12,
                             ),
-                          ),
-                          IconButton(
-                            tooltip: 'Why this mix',
-                            onPressed: () => setState(
-                              () => _expandedMixId = _expandedMixId == mix.id
-                                  ? null
-                                  : mix.id,
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(mix.title, style: type.bodyStrong),
+                                  Text(
+                                    mix.blurb,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: type.caption,
+                                  ),
+                                ],
+                              ),
                             ),
-                            icon: Icon(Icons.info_outline, color: colors.muted),
-                          ),
-                          VoxInkButton(
-                            label: 'Play',
-                            height: 38,
-                            onPressed: () {
-                              unawaited(
-                                playerController.playSong(
-                                  catalog.songById(mix.songIds.first),
-                                  contextIds: mix.songIds,
-                                  contextName: mix.title,
-                                ),
-                              );
-                              unawaited(context.push('/now-playing'));
-                            },
-                          ),
+                            IconButton(
+                              tooltip: 'Why this mix',
+                              onPressed: () => setState(
+                                () => _expandedMixId = _expandedMixId == mix.id
+                                    ? null
+                                    : mix.id,
+                              ),
+                              icon: Icon(Icons.info_outline, color: colors.muted),
+                            ),
+                            VoxInkButton(
+                              label: 'Play',
+                              height: 38,
+                              onPressed: () {
+                                unawaited(
+                                  playerController.playSong(
+                                    mix.songs.first,
+                                    contextIds: mix.songs
+                                        .map((s) => s.id)
+                                        .toList(),
+                                    contextName: mix.title,
+                                  ),
+                                );
+                                unawaited(context.push('/now-playing'));
+                              },
+                            ),
+                          ],
+                        ),
+                        if (_expandedMixId == mix.id) ...[
+                          const SizedBox(height: 8),
+                          Text(mix.reason, style: type.caption),
                         ],
-                      ),
-                      if (_expandedMixId == mix.id) ...[
-                        const SizedBox(height: 8),
-                        Text(mix.reason, style: type.caption),
                       ],
-                    ],
+                    ),
                   ),
-                ),
               const SizedBox(height: 20),
 
               // Live now
@@ -1193,9 +1215,9 @@ class _DailyDropCard extends StatelessWidget {
   });
 
   final DailyDropState dropState;
-  final Song currentSong;
+  final Song? currentSong;
   final CatalogRepository catalog;
-  final VoidCallback onShareCurrent;
+  final VoidCallback? onShareCurrent;
   final VoidCallback onPickSong;
   final VoidCallback onOpenRecap;
   final ValueChanged<Song> onPlaySong;
@@ -1256,13 +1278,14 @@ class _DailyDropCard extends StatelessWidget {
               spacing: 10,
               runSpacing: 8,
               children: [
-                VoxAuroraButton(
-                  label: 'Share "${currentSong.title}"',
-                  height: 42,
-                  onPressed: onShareCurrent,
-                ),
+                if (currentSong != null && onShareCurrent != null)
+                  VoxAuroraButton(
+                    label: 'Share "${currentSong!.title}"',
+                    height: 42,
+                    onPressed: onShareCurrent,
+                  ),
                 VoxGlassButton(
-                  label: 'Pick another song',
+                  label: currentSong == null ? 'Pick a song' : 'Pick another song',
                   height: 42,
                   onPressed: onPickSong,
                 ),
@@ -1318,36 +1341,50 @@ class _DailyDropCard extends StatelessWidget {
   }
 }
 
-class _DailyMixSeed {
+class _LiveMix {
   const new({
     required this.id,
     required this.title,
     required this.blurb,
     required this.reason,
-    required this.songIds,
+    required this.songs,
   });
 
   final String id;
   final String title;
   final String blurb;
   final String reason;
-  final List<String> songIds;
+  final List<Song> songs;
 }
 
-const List<_DailyMixSeed> _dailyMixSeeds = [
-  _DailyMixSeed(
-    id: 'm1',
-    title: 'Daily Mix 1',
-    blurb: 'Nova Lux, Neon Saints, Orbit Theory',
-    reason:
-        'Built from your late-night synth rotation and Mood Compass energy.',
-    songIds: ['s1', 's25', 's27', 's2'],
-  ),
-  _DailyMixSeed(
-    id: 'm2',
-    title: 'Daily Mix 2',
-    blurb: 'Kairo Blue, Rhea Monroe, Juno Reyes',
-    reason: 'Tuned to warm low-end vocals and medium-tempo R&B cuts.',
-    songIds: ['s4', 's29', 's15', 's5'],
-  ),
-];
+List<_LiveMix> _buildLiveMixes(
+  List<Song> feedSongs,
+  CatalogRepository catalog,
+) {
+  final firstSlice = feedSongs.take(6).toList();
+  final secondSlice = feedSongs.skip(6).take(6).toList();
+  String blurbFor(List<Song> list) => list
+      .take(3)
+      .map((s) => catalog.artistById(s.artistId).name)
+      .where((name) => name.isNotEmpty)
+      .join(', ');
+
+  return [
+    if (firstSlice.isNotEmpty)
+      _LiveMix(
+        id: 'live_mix_1',
+        title: 'Live Discovery Mix',
+        blurb: blurbFor(firstSlice),
+        reason: 'Assembled live from VibeTube, Audius, Jamendo & iTunes.',
+        songs: firstSlice,
+      ),
+    if (secondSlice.isNotEmpty)
+      _LiveMix(
+        id: 'live_mix_2',
+        title: 'Afterglow Radar',
+        blurb: blurbFor(secondSlice),
+        reason: 'Trending global & Indian tracks tuned to your Mood Compass.',
+        songs: secondSlice,
+      ),
+  ];
+}

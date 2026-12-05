@@ -44,9 +44,101 @@ class _LyricsScreenState extends ConsumerState<LyricsScreen> {
     final motion = ref.watch(motionLevelProvider);
 
     final song = state.currentSong;
+    if (song == null) {
+      return Scaffold(
+        backgroundColor: colors.bg,
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          leading: IconButton(
+            tooltip: 'Back to player',
+            onPressed: () => context.pop(),
+            icon: Icon(Icons.keyboard_arrow_down, color: colors.ink, size: 28),
+          ),
+          title: Text('Lyrics', style: type.bodyStrong),
+        ),
+        body: Center(
+          child: Text(
+            'Play a track to view lyrics.',
+            style: type.body.copyWith(color: colors.muted),
+          ),
+        ),
+      );
+    }
     final artist = catalog.artistById(song.artistId);
     final album = catalog.albumById(song.albumId);
     final lines = catalog.lyricsForSong(song.id);
+    if (lines.isEmpty) {
+      return Scaffold(
+        backgroundColor: colors.bg,
+        body: VoxMeshBackground(
+          palette: album.crewColors.map((c) => c.color).toList(),
+          child: SafeArea(
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 8, 12, 8),
+                  child: Row(
+                    children: [
+                      IconButton(
+                        tooltip: 'Back to player',
+                        onPressed: () => context.pop(),
+                        icon: Icon(
+                          Icons.keyboard_arrow_down,
+                          color: colors.ink,
+                          size: 28,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      SonicFingerprintArt(
+                        seedId: album.id,
+                        imageUrl: song.effectiveThumbnailUrl,
+                        size: 42,
+                        radius: 10,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              song.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: type.bodyStrong.copyWith(color: colors.ink),
+                            ),
+                            Text(
+                              artist.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: type.caption.copyWith(color: colors.muted),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Spacer(),
+                Icon(Icons.lyrics_outlined, size: 44, color: colors.muted),
+                const SizedBox(height: 12),
+                Text('Lyrics unavailable', style: type.title),
+                const SizedBox(height: 6),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 32),
+                  child: Text(
+                    'Timed lyrics are only shown when supplied by the active stream source.',
+                    textAlign: TextAlign.center,
+                    style: type.body.copyWith(color: colors.muted),
+                  ),
+                ),
+                const Spacer(),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     final moodColor = moodRampColor(motion.mood);
 
     final localSeconds = state.position.inSeconds % 78;

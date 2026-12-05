@@ -33,14 +33,23 @@ abstract interface class CatalogRepository {
   /// Initial Echo markers for [songId] scoped to [circleId] (or all user circles when `null`).
   List<EchoMarker> echoesForSong(String songId, {String? circleId});
 
-  /// Lookup helpers.
+  /// Lookup helpers (safe neutral fallback when id is not yet in dynamic cache).
   Song songById(String id);
+
+  /// Returns `null` when [id] is not present in dynamic catalog cache.
+  Song? findSongById(String id);
 
   /// Looks up an artist by id.
   Artist artistById(String id);
 
+  /// Returns `null` when [id] is not present in dynamic catalog cache.
+  Artist? findArtistById(String id);
+
   /// Looks up an album by id.
   Album albumById(String id);
+
+  /// Returns `null` when [id] is not present in dynamic catalog cache.
+  Album? findAlbumById(String id);
 
   /// Looks up a playlist by id.
   Playlist playlistById(String id);
@@ -48,8 +57,11 @@ abstract interface class CatalogRepository {
   /// Looks up a friend summary by id.
   CatalogFriend friendById(String id);
 
-  /// Recent Search suggestions.
+  /// Recent Search suggestions recorded from user searches.
   List<String> get recentSearches;
+
+  /// Records a search query in session recent searches.
+  void recordRecentSearch(String query);
 
   /// Trending Search queries.
   List<String> get trendingSearches;

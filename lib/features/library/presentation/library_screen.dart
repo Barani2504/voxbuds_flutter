@@ -13,6 +13,7 @@ import 'package:voxbuds/features/library/presentation/controllers/library_contro
 import 'package:voxbuds/features/player/domain/catalog_repository.dart';
 import 'package:voxbuds/features/player/presentation/controllers/player_controller.dart';
 import 'package:voxbuds/features/profile/presentation/profile_sheet.dart';
+import 'package:voxbuds/features/social/presentation/controllers/social_controller.dart';
 
 /// User Library tab supporting Playlists, Albums, Artists, Podcasts, and
 /// Downloads views with list/grid toggle and sorting.
@@ -30,9 +31,8 @@ class LibraryScreen extends ConsumerWidget {
     final libraryState = ref.watch(libraryControllerProvider);
     final libraryController = ref.read(libraryControllerProvider.notifier);
 
+    final profile = ref.watch(userProfileControllerProvider);
     final items = _buildItems(catalog: catalog, libraryState: libraryState);
-
-    final meCrew = CrewIdentity.forUserId('me');
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -46,8 +46,10 @@ class LibraryScreen extends ConsumerWidget {
                 PressSquish(
                   onTap: () => unawaited(showProfileSheet(context)),
                   child: VoxAvatar(
-                    name: 'Ari Vance',
-                    color: meCrew.color,
+                    name: profile.displayName.isEmpty
+                        ? 'You'
+                        : profile.displayName,
+                    color: profile.crew.color,
                     size: 36,
                   ),
                 ),

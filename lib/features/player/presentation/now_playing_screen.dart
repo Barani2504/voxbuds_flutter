@@ -385,9 +385,50 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen> {
     final motion = ref.watch(motionLevelProvider);
 
     final song = state.currentSong;
+    if (song == null) {
+      return Scaffold(
+        backgroundColor: colors.bg,
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          leading: IconButton(
+            tooltip: 'Close player',
+            onPressed: () => context.pop(),
+            icon: Icon(Icons.keyboard_arrow_down, color: colors.ink, size: 28),
+          ),
+          title: Text('Now Playing', style: type.bodyStrong),
+        ),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.music_note_rounded, size: 48, color: colors.muted),
+                const SizedBox(height: 12),
+                Text('No track selected', style: type.title),
+                const SizedBox(height: 6),
+                Text(
+                  'Search or pick any track from Home to start listening.',
+                  textAlign: TextAlign.center,
+                  style: type.body.copyWith(color: colors.muted),
+                ),
+                const SizedBox(height: 16),
+                VoxInkButton(
+                  label: 'Browse music',
+                  onPressed: () => context
+                    ..pop()
+                    ..go('/search'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     final artist = catalog.artistById(song.artistId);
     final album = catalog.albumById(song.albumId);
-    final seed = int.tryParse(song.id.replaceFirst('s', '')) ?? 1;
+    final seed = song.id.hashCode.abs() % 97 + 1;
     final listeningFriends = catalog.friends
         .where((f) => f.online)
         .take(3)

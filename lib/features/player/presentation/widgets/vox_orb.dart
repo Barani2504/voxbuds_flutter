@@ -82,9 +82,10 @@ class _VoxOrbState extends ConsumerState<VoxOrb>
     });
     unawaited(HapticFeedback.mediumImpact());
     _feelTimer?.cancel();
-    if (!motion.isStill && player.playing) {
-      final div = BeatMath.safeBeatDivisor(player.currentSong.bpm);
-      final intervalMs = ((60000 / player.currentSong.bpm) * div).round();
+    final song = player.currentSong;
+    if (song != null && !motion.isStill && player.playing) {
+      final div = BeatMath.safeBeatDivisor(song.bpm);
+      final intervalMs = ((60000 / song.bpm) * div).round();
       _feelTimer = Timer.periodic(Duration(milliseconds: intervalMs), (_) {
         if (!mounted || !_feeling) return;
         setState(() => _feelBurstTrigger++);
@@ -114,10 +115,11 @@ class _VoxOrbState extends ConsumerState<VoxOrb>
     final catalog = ref.watch(catalogRepositoryProvider);
     final dropBus = ref.watch(dropBusProvider);
     final clock = BeatClockScope.maybeOf(context);
-    final album = catalog.albumById(playerState.currentSong.albumId);
+    final song = playerState.currentSong;
+    final album = catalog.albumById(song?.albumId ?? '');
     final orbImageUrl =
         ref.watch(currentTrackArtworkProvider).value ??
-        playerState.currentSong.effectiveThumbnailUrl;
+        song?.effectiveThumbnailUrl;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -155,7 +157,7 @@ class _VoxOrbState extends ConsumerState<VoxOrb>
                       Positioned(
                         bottom: 0,
                         child: Text(
-                          'Feeling ${playerState.currentSong.bpm} BPM',
+                          'Feeling ${song?.bpm ?? 118} BPM',
                           style: type.caption.copyWith(color: colors.ink),
                         ),
                       ),
@@ -187,7 +189,7 @@ class _VoxOrbState extends ConsumerState<VoxOrb>
                             ),
                           ),
                           Text(
-                            '${playerState.currentSong.bpm} BPM',
+                            '${song?.bpm ?? 118} BPM',
                             style: type.caption.copyWith(color: colors.muted),
                           ),
                         ],
@@ -205,20 +207,22 @@ class _VoxOrbState extends ConsumerState<VoxOrb>
                   orbX: _x,
                   orbY: _y,
                   dockRight: _dockRight,
-                  isLiked: playerState.isLiked(playerState.currentSong.id),
+                  isLiked: song != null && playerState.isLiked(song.id),
                   onAction: (actionIndex) {
                     setState(() => _panelOpen = false);
                     switch (actionIndex) {
                       case 0:
-                        playerController.toggleLike(playerState.currentSong.id);
+                        if (song != null) {
+                          playerController.toggleLike(song.id);
+                        }
                       case 1:
                         unawaited(playerController.next());
                       case 2:
                         widget.onOpenQueue();
                       default:
-                        unawaited(
-                          showSongMenuSheet(context, playerState.currentSong),
-                        );
+                        if (song != null) {
+                          unawaited(showSongMenuSheet(context, song));
+                        }
                     }
                   },
                 ),
@@ -270,7 +274,7 @@ class _VoxOrbState extends ConsumerState<VoxOrb>
                 child: Semantics(
                   button: true,
                   label:
-                      'Vox Orb, ${playerState.currentSong.title}. Tap to open player, hold to feel the beat.',
+                      'Vox Orb, ${song?.title ?? 'Ready to play'}. Tap to open player, hold to feel the beat.',
                   child: KeyedSubtree(
                     key: dropBus.orbKey,
                     child: _OrbCircleBody(

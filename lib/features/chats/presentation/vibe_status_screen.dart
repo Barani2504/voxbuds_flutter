@@ -469,6 +469,7 @@ class _VibeStatusScreenState extends ConsumerState<VibeStatusScreen>
     final type = context.voxType;
     final playerState = ref.watch(playerControllerProvider);
     final playerController = ref.read(playerControllerProvider.notifier);
+    final currentSong = playerState.currentSong;
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(32),
@@ -476,7 +477,8 @@ class _VibeStatusScreenState extends ConsumerState<VibeStatusScreen>
         fit: StackFit.expand,
         children: [
           SonicFingerprintArt(
-            seedId: playerState.currentSong.albumId,
+            seedId: currentSong?.albumId ?? 'mood',
+            imageUrl: currentSong?.effectiveThumbnailUrl,
             size: 600,
             radius: 0,
           ),
@@ -524,14 +526,15 @@ class _VibeStatusScreenState extends ConsumerState<VibeStatusScreen>
               const Spacer(),
               if (_composeKind == 'Song') ...[
                 SonicFingerprintArt(
-                  seedId: playerState.currentSong.albumId,
+                  seedId: currentSong?.albumId ?? 'mood',
+                  imageUrl: currentSong?.effectiveThumbnailUrl,
                   size: 196,
                   radius: 26,
                   showShadow: true,
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  playerState.currentSong.title,
+                  currentSong?.title ?? 'No track playing',
                   style: type.title.copyWith(color: Colors.white),
                 ),
                 Text(

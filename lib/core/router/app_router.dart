@@ -22,17 +22,40 @@ import 'package:voxbuds/features/sessions/presentation/sessions_screen.dart';
 import 'package:voxbuds/features/sessions/presentation/vox_room_screen.dart';
 import 'package:voxbuds/features/settings/presentation/settings_screen.dart';
 import 'package:voxbuds/features/shell/presentation/vox_shell.dart';
+import 'package:voxbuds/features/social/presentation/controllers/social_controller.dart';
 import 'package:voxbuds/features/system_states/presentation/system_states_screen.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'voxRoot');
 
 /// Application `GoRouter` wiring the 5-tab React-aligned shell
 /// (`Home | Explore | Chats | Library | Sessions`), deep links (`/i/:code`),
-/// Vibe Status viewer/composer (`/vibe-status/:who`), and pushed full-screen routes.
+/// Vibe Status viewer/composer (`/vibe-status/:who`), auth guard (`/onboarding`),
+/// and pushed full-screen routes.
 final appRouterProvider = Provider<GoRouter>((ref) {
+  final refreshNotifier = ValueNotifier<int>(0);
+  ref.listen<(bool, bool)>(
+    userProfileControllerProvider.select(
+      (p) => (p.authenticated, p.onboardingComplete),
+    ),
+    (_, _) => refreshNotifier.value++,
+  );
+
   final router = GoRouter(
     navigatorKey: _rootNavigatorKey,
     initialLocation: '/home',
+    refreshListenable: refreshNotifier,
+    redirect: (context, state) {
+      final profile = ref.read(userProfileControllerProvider);
+      final path = state.uri.path;
+      final onAuthRoute = path == '/onboarding' || path.startsWith('/i/');
+      if (!profile.authenticated) {
+        return onAuthRoute ? null : '/onboarding';
+      }
+      if (profile.onboardingComplete && path == '/onboarding') {
+        return '/home';
+      }
+      return null;
+    },
     routes: [
       GoRoute(
         parentNavigatorKey: _rootNavigatorKey,
@@ -78,7 +101,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                     parentNavigatorKey: _rootNavigatorKey,
                     path: 'thread/:chatId',
                     builder: (context, state) => ConversationScreen(
-                      chatId: state.pathParameters['chatId'] ?? 'c1',
+                      chatId: state.pathParameters['chatId'] ?? '',
                     ),
                   ),
                 ],
@@ -182,7 +205,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: _rootNavigatorKey,
         path: '/vox-room',
         builder: (context, state) =>
-            VoxRoomScreen(sessionId: state.uri.queryParameters['id'] ?? 'sl2'),
+            VoxRoomScreen(sessionId: state.uri.queryParameters['id'] ?? ''),
       ),
       GoRoute(
         parentNavigatorKey: _rootNavigatorKey,
@@ -191,6 +214,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
     ],
   );
-  ref.onDispose(router.dispose);
+  ref.onDispose(() {
+    router.dispose();
+    refreshNotifier.dispose();
+  });
   return router;
 });

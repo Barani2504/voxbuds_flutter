@@ -73,6 +73,12 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
 
   void _dropCurrentSong() {
     final currentSong = ref.read(playerControllerProvider).currentSong;
+    if (currentSong == null) {
+      ref
+          .read(playerControllerProvider.notifier)
+          .notify('Play a song first to drop it in chat.');
+      return;
+    }
     final currentSec = ref.read(playerControllerProvider).position.inSeconds;
     final bus = ref.read(dropBusProvider);
     final senderCrew = ref.read(userProfileControllerProvider).crew;
@@ -700,50 +706,52 @@ class _ConversationScreenState extends ConsumerState<ConversationScreen> {
               ),
 
             // Drop what's playing pill above composer matching React
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
-              child: PressSquish(
-                onTap: _dropCurrentSong,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 7,
-                  ),
-                  decoration: BoxDecoration(
-                    color: colors.surface.withValues(alpha: 0.90),
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: colors.line),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SonicFingerprintArt(
-                        seedId: playerState.currentSong.albumId,
-                        imageUrl: playerState.currentSong.effectiveThumbnailUrl,
-                        size: 20,
-                        radius: 99,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Drop what’s playing · ',
-                        style: type.caption.copyWith(
-                          color: colors.ink,
-                          fontWeight: FontWeight.w600,
+            if (playerState.currentSong != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
+                child: PressSquish(
+                  onTap: _dropCurrentSong,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 7,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colors.surface.withValues(alpha: 0.90),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: colors.line),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SonicFingerprintArt(
+                          seedId: playerState.currentSong!.albumId,
+                          imageUrl:
+                              playerState.currentSong!.effectiveThumbnailUrl,
+                          size: 20,
+                          radius: 99,
                         ),
-                      ),
-                      Flexible(
-                        child: Text(
-                          playerState.currentSong.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: type.caption.copyWith(color: colors.muted),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Drop what’s playing · ',
+                          style: type.caption.copyWith(
+                            color: colors.ink,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
-                      ),
-                    ],
+                        Flexible(
+                          child: Text(
+                            playerState.currentSong!.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: type.caption.copyWith(color: colors.muted),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
 
             // Frosted Composer bar
             VoxGlass.surface(
@@ -869,11 +877,14 @@ class _ChatBubbleRow extends ConsumerWidget {
     final catalog = ref.watch(catalogRepositoryProvider);
     final playerController = ref.read(playerControllerProvider.notifier);
 
-    final isMine = message.senderId == 'me';
+    final myProfile = ref.watch(userProfileControllerProvider);
+    final isMine =
+        message.senderId == 'me' ||
+        (myProfile.id.isNotEmpty && message.senderId == myProfile.id);
     final sender = isMine ? null : catalog.friendById(message.senderId);
     final senderCrew = isMine
-        ? ref.watch(userProfileControllerProvider).crew
-        : sender!.crew;
+        ? myProfile.crew
+        : CrewIdentity.forUserId(message.senderId);
     final textColor = isMine ? Colors.white : colors.ink;
     final mutedTextColor = isMine
         ? Colors.white.withValues(alpha: 0.78)

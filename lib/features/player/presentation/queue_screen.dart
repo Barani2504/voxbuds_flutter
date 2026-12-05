@@ -28,8 +28,8 @@ class QueueScreen extends ConsumerWidget {
     final controller = ref.read(playerControllerProvider.notifier);
 
     final current = state.currentSong;
-    final artist = catalog.artistById(current.artistId);
-    final album = catalog.albumById(current.albumId);
+    final artist = catalog.artistById(current?.artistId ?? '');
+    final album = catalog.albumById(current?.albumId ?? '');
     final autoplayTracks = state.autoplaySuggestions(catalog.songs);
     final onErrorLabel = VoxContrast.bestLabelOn(
       colors.error,
@@ -90,7 +90,7 @@ class QueueScreen extends ConsumerWidget {
                             .map((c) => c.color)
                             .toList(),
                         shapeIndex: album.shapeIndex,
-                        imageUrl: current.effectiveThumbnailUrl,
+                        imageUrl: current?.effectiveThumbnailUrl,
                         size: 56,
                         radius: 12,
                       ),
@@ -100,10 +100,13 @@ class QueueScreen extends ConsumerWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             VoxGradientText(
-                              current.title,
+                              current?.title ?? 'No track selected',
                               style: type.bodyStrong.copyWith(fontSize: 16),
                             ),
-                            Text(artist.name, style: type.caption),
+                            Text(
+                              current == null ? 'Queue is empty' : artist.name,
+                              style: type.caption,
+                            ),
                           ],
                         ),
                       ),
@@ -113,7 +116,7 @@ class QueueScreen extends ConsumerWidget {
                       ),
                       const SizedBox(width: 12),
                       Text(
-                        formatTrackSeconds(current.durationSeconds),
+                        formatTrackSeconds(current?.durationSeconds ?? 0),
                         style: type.caption.copyWith(color: colors.faint),
                       ),
                     ],

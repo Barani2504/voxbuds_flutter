@@ -156,7 +156,7 @@ class _ProfileSheetContent extends ConsumerWidget {
                           ),
                           const SizedBox(height: 18),
                           Text('Vox Journal', style: type.bodyStrong),
-                          Text('Today, 2 notes', style: type.caption),
+                          Text('Synced notes', style: type.caption),
                         ],
                       ),
                     ),
@@ -207,6 +207,25 @@ class _ProfileSheetContent extends ConsumerWidget {
                     .read(themeModeControllerProvider.notifier)
                     .toggleDayNight(brightness);
                 Navigator.of(context).pop();
+              },
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              minTileHeight: 52,
+              leading: Icon(Icons.logout_rounded, color: colors.error),
+              title: Text(
+                'Sign out',
+                style: type.bodyStrong.copyWith(color: colors.error),
+              ),
+              subtitle: Text(
+                'Switch or verify another backend account',
+                style: type.caption,
+              ),
+              onTap: () {
+                Navigator.of(context).pop();
+                unawaited(
+                  ref.read(userProfileControllerProvider.notifier).signOut(),
+                );
               },
             ),
           ],

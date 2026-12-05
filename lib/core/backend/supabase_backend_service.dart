@@ -8,10 +8,23 @@ import 'package:voxbuds/core/config/vox_env.dart';
 import 'package:voxbuds/core/theme/crew_identity.dart';
 import 'package:voxbuds/features/player/domain/catalog_models.dart';
 import 'package:voxbuds/features/player/domain/echo_marker.dart';
-import 'package:voxbuds/features/sessions/data/in_memory_session_bus.dart';
 import 'package:voxbuds/features/sessions/domain/session_models.dart';
-import 'package:voxbuds/features/social/data/mock_social_repository.dart';
 import 'package:voxbuds/features/social/domain/social_models.dart';
+
+/// Authentication response returned by [SupabaseBackendService] sign-in/up.
+@immutable
+class VoxAuthResult {
+  /// Creates a [VoxAuthResult].
+  const new({
+    required this.ok,
+    this.profile,
+    this.errorMessage,
+  });
+
+  final bool ok;
+  final RemoteProfileRecord? profile;
+  final String? errorMessage;
+}
 
 /// Shared [SupabaseBackendService] provider injected into controllers.
 final supabaseBackendProvider = Provider<SupabaseBackendService>(
@@ -26,6 +39,7 @@ class RemoteProfileRecord {
     required this.id,
     required this.displayName,
     required this.username,
+    required this.email,
     required this.bio,
     required this.crew,
     required this.inviteCode,
@@ -34,6 +48,7 @@ class RemoteProfileRecord {
   final String id;
   final String displayName;
   final String username;
+  final String email;
   final String bio;
   final CrewIdentity crew;
   final String inviteCode;
@@ -93,8 +108,8 @@ class RemoteTracksBundle {
 }
 
 /// Complete Supabase backend service managing startup `.env` key import,
-/// remote key hydration, idempotent starter seeding, CRUD persistence across
-/// all features, and Supabase Realtime subscriptions.
+/// remote key hydration, real email/password auth + profile verification,
+/// CRUD persistence across all features, and Supabase Realtime subscriptions.
 class SupabaseBackendService {
   new _();
 
@@ -102,7 +117,6 @@ class SupabaseBackendService {
   static final SupabaseBackendService instance = SupabaseBackendService._();
 
   bool _initialized = false;
-  bool _seededChecked = false;
   DateTime _lastSessionSyncAt = DateTime.fromMillisecondsSinceEpoch(0);
 
   /// Active project URL resolved from `.env` or `--dart-define`.
@@ -110,6 +124,9 @@ class SupabaseBackendService {
 
   /// `true` once [Supabase.initialize] succeeded with a non-empty anon key.
   bool get isReady => _initialized && VoxEnv.isSupabaseConfigured;
+
+  /// Currently authenticated Supabase user id, or empty when signed out.
+  String get currentUserId => client?.auth.currentUser?.id ?? '';
 
   /// Active [SupabaseClient] when [isReady] is `true`, otherwise `null`.
   SupabaseClient? get client {
@@ -123,8 +140,8 @@ class SupabaseBackendService {
 
   /// Initializes Supabase if `SUPABASE_URL` and `SUPABASE_ANON_KEY` are set.
   ///
-  /// Imports `.env` keys to `vox_app_config`, pulls shared remote config keys,
-  /// and seeds starter backend rows if the project database is empty.
+  /// Imports `.env` keys to `vox_app_config` and pulls shared remote keys.
+  /// Does NOT create anonymous sessions or seed static data.
   Future<void> initializeIfConfigured() async {
     if (isFlutterTestEnv || !VoxEnv.isSupabaseConfigured) {
       return;
@@ -141,13 +158,11 @@ class SupabaseBackendService {
         return;
       }
     }
-    await _ensureAnonymousSession();
     final envKeys = VoxEnv.exportKeysForBackend();
     if (envKeys.isNotEmpty) {
       await importKeysToBackend(envKeys);
     }
     await pullAppConfigKeys();
-    await seedStarterDataIfEmpty();
   }
 
   /// Re-initializes Supabase after `.env` or runtime configuration updates.
@@ -156,13 +171,146 @@ class SupabaseBackendService {
     return isReady;
   }
 
-  Future<void> _ensureAnonymousSession() async {
+  // ---------------------------------------------------------------------------
+  // Authentication (`auth.users` + verified `vox_profiles`)
+  // ---------------------------------------------------------------------------
+
+  /// Restores an existing Supabase authenticated session and verifies the
+  /// corresponding profile row exists in `vox_profiles`.
+  Future<RemoteProfileRecord?> restoreAuthenticatedProfile() async {
     final sb = client;
-    if (sb == null || sb.auth.currentSession != null) return;
+    if (sb == null) return null;
+    final user = sb.auth.currentUser;
+    if (user == null || user.isAnonymous) return null;
+    return await fetchProfileByAuthUid(user.id) ??
+        await fetchProfile(id: user.id);
+  }
+
+  /// Signs in with [email] and [password], rejecting accounts that do not
+  /// exist in Supabase Auth or have no matching `vox_profiles` record.
+  Future<VoxAuthResult> signInWithEmailPassword({
+    required String email,
+    required String password,
+  }) async {
+    final sb = client;
+    if (sb == null) {
+      return const VoxAuthResult(
+        ok: false,
+        errorMessage:
+            'Backend not connected. Configure SUPABASE_ANON_KEY in .env or Settings.',
+      );
+    }
+    final normalizedEmail = email.trim().toLowerCase();
     try {
-      await sb.auth.signInAnonymously();
-    } on Object {
-      // Anonymous auth may be disabled; anon-key RLS policies handle access.
+      final response = await sb.auth.signInWithPassword(
+        email: normalizedEmail,
+        password: password,
+      );
+      final user = response.user;
+      if (user == null) {
+        return const VoxAuthResult(
+          ok: false,
+          errorMessage: 'Account not found in backend.',
+        );
+      }
+      var profile =
+          await fetchProfileByAuthUid(user.id) ??
+          await fetchProfile(id: user.id);
+      if (profile == null) {
+        // Check if an account row was keyed by email before linking auth_uid.
+        final byEmail = await sb
+            .from('vox_profiles')
+            .select()
+            .eq('email', normalizedEmail)
+            .maybeSingle();
+        if (byEmail == null) {
+          await sb.auth.signOut();
+          return const VoxAuthResult(
+            ok: false,
+            errorMessage: 'User profile does not exist in backend.',
+          );
+        }
+        profile = _profileFromRow(byEmail);
+      }
+      return VoxAuthResult(ok: true, profile: profile);
+    } on AuthException catch (e) {
+      return VoxAuthResult(ok: false, errorMessage: e.message);
+    } on Object catch (e) {
+      return VoxAuthResult(ok: false, errorMessage: 'Sign in failed: $e');
+    }
+  }
+
+  /// Creates a new Supabase Auth user and persists their `vox_profiles` row.
+  Future<VoxAuthResult> signUpWithEmailPassword({
+    required String email,
+    required String password,
+    required String displayName,
+    required String username,
+    String bio = '',
+  }) async {
+    final sb = client;
+    if (sb == null) {
+      return const VoxAuthResult(
+        ok: false,
+        errorMessage:
+            'Backend not connected. Configure SUPABASE_ANON_KEY in .env or Settings.',
+      );
+    }
+    final normalizedEmail = email.trim().toLowerCase();
+    final cleanUsername = username.trim().replaceAll('@', '').toLowerCase();
+    try {
+      final response = await sb.auth.signUp(
+        email: normalizedEmail,
+        password: password,
+        data: {
+          'display_name': displayName.trim(),
+          'username': cleanUsername,
+        },
+      );
+      final user = response.user;
+      if (user == null) {
+        return const VoxAuthResult(
+          ok: false,
+          errorMessage: 'Could not create user in backend.',
+        );
+      }
+      final inviteCode =
+          'vox-${cleanUsername.isEmpty ? user.id.substring(0, 6) : cleanUsername}-${user.id.substring(0, 4)}';
+      final crew = CrewIdentity.forUserId(user.id);
+      await syncProfile(
+        id: user.id,
+        email: normalizedEmail,
+        displayName: displayName.trim(),
+        username: cleanUsername,
+        bio: bio.trim(),
+        crewId: crew.name,
+        inviteCode: inviteCode,
+      );
+      final profile = RemoteProfileRecord(
+        id: user.id,
+        displayName: displayName.trim(),
+        username: cleanUsername,
+        email: normalizedEmail,
+        bio: bio.trim(),
+        crew: crew,
+        inviteCode: inviteCode,
+      );
+      return VoxAuthResult(ok: true, profile: profile);
+    } on AuthException catch (e) {
+      return VoxAuthResult(ok: false, errorMessage: e.message);
+    } on Object catch (e) {
+      return VoxAuthResult(ok: false, errorMessage: 'Sign up failed: $e');
+    }
+  }
+
+  /// Signs out the current Supabase Auth session.
+  Future<void> signOut() async {
+    final sb = client;
+    if (sb == null) return;
+    try {
+      await sb.auth.signOut();
+    } on Object catch (error) {
+      debugPrint('Supabase signOut ignored: $error');
     }
   }
 
@@ -217,118 +365,99 @@ class SupabaseBackendService {
   }
 
   // ---------------------------------------------------------------------------
-  // Starter Seed Import (idempotent when backend tables are empty)
-  // ---------------------------------------------------------------------------
-
-  /// Seeds starter backend rows once when a fresh Supabase project is empty.
-  Future<void> seedStarterDataIfEmpty({
-    List<Playlist> starterPlaylists = const [],
-  }) async {
-    final sb = client;
-    if (sb == null || _seededChecked) return;
-    _seededChecked = true;
-    try {
-      final existingThreads = await sb
-          .from('vox_chat_threads')
-          .select('id')
-          .limit(1);
-      if (existingThreads.isNotEmpty) return;
-
-      const social = MockSocialRepository();
-      await syncProfile(
-        id: 'me',
-        displayName: social.myName,
-        username: social.myUsername,
-        bio: social.myBio,
-        crewId: CrewIdentity.forUserId('me').name,
-        inviteCode: social.myInviteCode,
-      );
-
-      for (final thread in social.initialThreads) {
-        await syncChatThread(thread);
-        for (final msg in social.messagesForChat(thread.id)) {
-          await syncChatMessage(threadId: thread.id, message: msg);
-        }
-      }
-
-      for (final req in social.incomingRequests) {
-        await syncFriendship(
-          RemoteFriendshipRecord(id: req.id, kind: 'incoming', item: req),
-        );
-      }
-      for (final req in social.sentRequests) {
-        await syncFriendship(
-          RemoteFriendshipRecord(id: req.id, kind: 'sent', item: req),
-        );
-      }
-      for (final req in social.suggestedFriends) {
-        await syncFriendship(
-          RemoteFriendshipRecord(id: req.id, kind: 'suggested', item: req),
-        );
-      }
-      for (final blocked in social.initialBlockedUsers) {
-        await syncFriendship(
-          RemoteFriendshipRecord(
-            id: blocked.id,
-            kind: 'blocked',
-            item: blocked,
-          ),
-        );
-      }
-
-      for (final drop in social.friendDailyDrops) {
-        await sb.from('vox_daily_drops').upsert({
-          'id': 'seed_${drop.friendId}',
-          'user_id': drop.friendId,
-          'song_id': drop.songId,
-          'song_title': drop.songId,
-          'artist_name': drop.friendId,
-          'note': drop.note,
-          'dropped_at_label': drop.droppedAtLabel,
-          'within_window': drop.withinWindow,
-        });
-      }
-
-      for (final playlist in starterPlaylists) {
-        await syncPlaylist(playlist);
-      }
-
-      final bus = InMemorySessionBus();
-      for (final room in bus.activeRooms) {
-        await syncLiveSession(room, force: true);
-      }
-      await bus.dispose();
-    } on Object catch (error) {
-      debugPrint('Supabase starter seed skipped: $error');
-    }
-  }
-
-  // ---------------------------------------------------------------------------
   // Profiles (`vox_profiles`)
   // ---------------------------------------------------------------------------
 
-  /// Fetches the primary listener profile (`me`), or `null` if absent.
-  Future<RemoteProfileRecord?> fetchProfile({String id = 'me'}) async {
+  /// Fetches a profile matching `auth_uid` from `vox_profiles`, or `null`.
+  Future<RemoteProfileRecord?> fetchProfileByAuthUid(String authUid) async {
     final sb = client;
-    if (sb == null) return null;
+    if (sb == null || authUid.isEmpty) return null;
     try {
       final row = await sb
           .from('vox_profiles')
           .select()
-          .eq('id', id)
+          .eq('auth_uid', authUid)
           .maybeSingle();
       if (row == null) return null;
-      return RemoteProfileRecord(
-        id: row['id']?.toString() ?? id,
-        displayName: row['display_name']?.toString() ?? 'Ari Vance',
-        username: row['username']?.toString() ?? 'arivox',
-        bio: row['bio']?.toString() ?? '',
-        crew: _crewFromName(row['crew_id']?.toString()),
-        inviteCode: row['invite_code']?.toString() ?? '',
-      );
+      return _profileFromRow(row);
     } on Object {
       return null;
     }
+  }
+
+  /// Fetches a listener profile by primary [id], or `null` if absent.
+  Future<RemoteProfileRecord?> fetchProfile({String id = ''}) async {
+    final sb = client;
+    final targetId = id.isEmpty ? currentUserId : id;
+    if (sb == null || targetId.isEmpty) return null;
+    try {
+      final row = await sb
+          .from('vox_profiles')
+          .select()
+          .eq('id', targetId)
+          .maybeSingle();
+      if (row == null) return null;
+      return _profileFromRow(row);
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Searches discoverable profiles registered in Supabase `vox_profiles`.
+  Future<List<FriendRequestItem>> fetchDiscoverableProfiles({
+    String query = '',
+    String excludeUserId = '',
+  }) async {
+    final sb = client;
+    if (sb == null) return const [];
+    try {
+      final rows = await sb
+          .from('vox_profiles')
+          .select()
+          .order('updated_at', ascending: false)
+          .limit(60);
+      final q = query.trim().toLowerCase();
+      final out = <FriendRequestItem>[];
+      for (final row in rows) {
+        final pid = row['id']?.toString() ?? '';
+        if (pid.isEmpty || pid == excludeUserId || pid == currentUserId) {
+          continue;
+        }
+        final name = row['display_name']?.toString() ?? '';
+        final username = row['username']?.toString() ?? '';
+        if (q.isNotEmpty &&
+            !name.toLowerCase().contains(q) &&
+            !username.toLowerCase().contains(q)) {
+          continue;
+        }
+        out.add(
+          FriendRequestItem(
+            id: pid,
+            name: name.isEmpty ? username : name,
+            username: username,
+            crew: _crewFromName(row['crew_id']?.toString()),
+            mutualFriends: 0,
+            matchPercent: 0,
+          ),
+        );
+      }
+      return out;
+    } on Object {
+      return const [];
+    }
+  }
+
+  RemoteProfileRecord _profileFromRow(Map<String, dynamic> row) {
+    final id = row['id']?.toString() ?? '';
+    return RemoteProfileRecord(
+      id: id,
+      displayName: row['display_name']?.toString() ?? '',
+      username: row['username']?.toString() ?? '',
+      email: row['email']?.toString() ?? '',
+      bio: row['bio']?.toString() ?? '',
+      crew: _crewFromName(row['crew_id']?.toString()),
+      inviteCode: row['invite_code']?.toString() ?? '',
+    );
   }
 
   /// Upserts the signed-in user profile into `vox_profiles`.
@@ -339,13 +468,15 @@ class SupabaseBackendService {
     required String bio,
     required String crewId,
     required String inviteCode,
+    String email = '',
   }) async {
     final sb = client;
-    if (sb == null) return;
+    if (sb == null || id.isEmpty) return;
     try {
       await sb.from('vox_profiles').upsert({
         'id': id,
         'auth_uid': sb.auth.currentUser?.id,
+        if (email.isNotEmpty) 'email': email,
         'display_name': displayName,
         'username': username,
         'bio': bio,
@@ -466,20 +597,21 @@ class SupabaseBackendService {
   }
 
   /// Fetches `vox_user_state` for [userId].
-  Future<RemoteUserStateRecord?> fetchUserState({String userId = 'me'}) async {
+  Future<RemoteUserStateRecord?> fetchUserState({String userId = ''}) async {
     final sb = client;
-    if (sb == null) return null;
+    final uid = userId.isEmpty ? currentUserId : userId;
+    if (sb == null || uid.isEmpty) return null;
     try {
       final row = await sb
           .from('vox_user_state')
           .select()
-          .eq('user_id', userId)
+          .eq('user_id', uid)
           .maybeSingle();
       if (row == null) return null;
       return RemoteUserStateRecord(
         likedIds: _stringList(row['liked_song_ids']).toSet(),
         hiddenIds: _stringList(row['hidden_song_ids']).toSet(),
-        activeDevice: row['active_device']?.toString() ?? 'This phone',
+        activeDevice: row['active_device']?.toString() ?? 'This device',
         settingsJson: _stringDynamicMap(row['settings_json']),
         dailyDropConfigJson: _stringDynamicMap(row['daily_drop_config_json']),
       );
@@ -490,7 +622,7 @@ class SupabaseBackendService {
 
   /// Upserts partial or full fields into `vox_user_state`.
   Future<void> syncUserState({
-    String userId = 'me',
+    String userId = '',
     Set<String>? likedIds,
     Set<String>? hiddenIds,
     String? activeDevice,
@@ -498,10 +630,11 @@ class SupabaseBackendService {
     Map<String, dynamic>? dailyDropConfigJson,
   }) async {
     final sb = client;
-    if (sb == null) return;
+    final uid = userId.isEmpty ? currentUserId : userId;
+    if (sb == null || uid.isEmpty) return;
     try {
       final payload = <String, dynamic>{
-        'user_id': userId,
+        'user_id': uid,
         'updated_at': DateTime.now().toUtc().toIso8601String(),
         if (likedIds != null) 'liked_song_ids': likedIds.toList(),
         if (hiddenIds != null) 'hidden_song_ids': hiddenIds.toList(),
@@ -589,29 +722,8 @@ class SupabaseBackendService {
           .from('vox_chat_threads')
           .select()
           .order('updated_at', ascending: false);
-      if (rows.isEmpty) return null;
-      return rows.map((row) {
-        final kindStr = row['kind']?.toString() ?? 'dm';
-        return ChatThread(
-          id: row['id']?.toString() ?? '',
-          kind: kindStr == 'group' ? ChatKind.group : ChatKind.dm,
-          title: row['title']?.toString() ?? 'Chat',
-          crew: _crewFromName(row['crew_id']?.toString()),
-          friendId: row['friend_id']?.toString(),
-          memberIds: _stringList(row['member_ids']),
-          previewText: row['preview_text']?.toString() ?? '',
-          timeLabel: row['time_label']?.toString() ?? 'Now',
-          unreadCount: (row['unread_count'] as num?)?.toInt() ?? 0,
-          pinned: row['pinned'] as bool? ?? false,
-          muted: row['muted'] as bool? ?? false,
-          archived: row['archived'] as bool? ?? false,
-          favorite: row['favorite'] as bool? ?? false,
-          isLive: row['is_live'] as bool? ?? false,
-          disappearing: _disappearingFromLabel(
-            row['disappearing']?.toString(),
-          ),
-        );
-      }).toList();
+      if (rows.isEmpty) return const [];
+      return rows.map(_chatThreadFromRow).toList();
     } on Object {
       return null;
     }
@@ -708,6 +820,50 @@ class SupabaseBackendService {
     } on Object catch (error) {
       debugPrint('Supabase syncChatMessage ignored: $error');
     }
+  }
+
+  /// Subscribes to live Supabase Realtime updates for `vox_chat_threads`.
+  RealtimeChannel? subscribeToChatThreads(
+    void Function(ChatThread thread) onThreadUpdate,
+  ) {
+    final sb = client;
+    if (sb == null) return null;
+    final channel = sb.channel('vox_chat_threads_stream')
+      ..onPostgresChanges(
+        event: PostgresChangeEvent.all,
+        schema: 'public',
+        table: 'vox_chat_threads',
+        callback: (payload) {
+          final row = payload.newRecord;
+          if (row.isEmpty) return;
+          onThreadUpdate(_chatThreadFromRow(row));
+        },
+      )
+      ..subscribe();
+    return channel;
+  }
+
+  ChatThread _chatThreadFromRow(Map<String, dynamic> row) {
+    final kindStr = row['kind']?.toString() ?? 'dm';
+    return ChatThread(
+      id: row['id']?.toString() ?? '',
+      kind: kindStr == 'group' ? ChatKind.group : ChatKind.dm,
+      title: row['title']?.toString() ?? 'Chat',
+      crew: _crewFromName(row['crew_id']?.toString()),
+      friendId: row['friend_id']?.toString(),
+      memberIds: _stringList(row['member_ids']),
+      previewText: row['preview_text']?.toString() ?? '',
+      timeLabel: row['time_label']?.toString() ?? 'Now',
+      unreadCount: (row['unread_count'] as num?)?.toInt() ?? 0,
+      pinned: row['pinned'] as bool? ?? false,
+      muted: row['muted'] as bool? ?? false,
+      archived: row['archived'] as bool? ?? false,
+      favorite: row['favorite'] as bool? ?? false,
+      isLive: row['is_live'] as bool? ?? false,
+      disappearing: _disappearingFromLabel(
+        row['disappearing']?.toString(),
+      ),
+    );
   }
 
   /// Subscribes to live Supabase Realtime updates for `vox_chat_messages`.
@@ -835,6 +991,23 @@ class SupabaseBackendService {
     } on Object catch (error) {
       debugPrint('Supabase deleteFriendship ignored: $error');
     }
+  }
+
+  /// Subscribes to live Supabase Realtime updates for `vox_friendships`.
+  RealtimeChannel? subscribeToFriendships(
+    void Function() onFriendshipChanged,
+  ) {
+    final sb = client;
+    if (sb == null) return null;
+    final channel = sb.channel('vox_friendships_stream')
+      ..onPostgresChanges(
+        event: PostgresChangeEvent.all,
+        schema: 'public',
+        table: 'vox_friendships',
+        callback: (_) => onFriendshipChanged(),
+      )
+      ..subscribe();
+    return channel;
   }
 
   /// Records a moderation report in `vox_reports`.
@@ -992,20 +1165,20 @@ class SupabaseBackendService {
     ];
 
     return LiveSessionSnapshot(
-      id: row['id']?.toString() ?? 'sl2',
+      id: row['id']?.toString() ?? '',
       title: row['title']?.toString() ?? 'Listening Room',
       mode: SessionMode.fromWire(row['mode']?.toString()),
-      hostUid: row['host_uid']?.toString() ?? 'me',
+      hostUid: row['host_uid']?.toString() ?? '',
       musicSourceId: 'voxbuds_catalog_v1',
-      chatId: row['chat_id']?.toString() ?? 'c2',
+      chatId: row['chat_id']?.toString() ?? '',
       turnDurationMs: 90000,
       state: SessionPlaybackState(
-        trackId: row['current_song_id']?.toString() ?? 's1',
+        trackId: row['current_song_id']?.toString() ?? '',
         positionMs: (row['position_ms'] as num?)?.toInt() ?? 0,
         playing: row['playing'] as bool? ?? false,
         updatedAtServer: (row['host_timestamp_ms'] as num?)?.toInt() ?? 0,
         queue: _stringList(row['queue_ids']),
-        djUid: row['active_dj_uid']?.toString() ?? 'me',
+        djUid: row['active_dj_uid']?.toString() ?? '',
         turnEndsAt: (row['turn_ends_at'] as num?)?.toInt() ?? 0,
       ),
       participants: participants,
@@ -1023,19 +1196,20 @@ class SupabaseBackendService {
   Future<List<DailyDropEntry>?> fetchDailyDrops() async {
     final sb = client;
     if (sb == null) return null;
+    final myId = currentUserId;
     try {
       final rows = await sb
           .from('vox_daily_drops')
           .select()
           .order('created_at', ascending: false)
           .limit(30);
-      if (rows.isEmpty) return null;
+      if (rows.isEmpty) return const [];
       return [
         for (final row in rows)
-          if ((row['user_id']?.toString() ?? '') != 'me')
+          if ((row['user_id']?.toString() ?? '') != myId)
             DailyDropEntry(
-              friendId: row['user_id']?.toString() ?? 'f1',
-              songId: row['song_id']?.toString() ?? 's1',
+              friendId: row['user_id']?.toString() ?? '',
+              songId: row['song_id']?.toString() ?? '',
               note: row['note']?.toString() ?? '',
               droppedAtLabel: row['dropped_at_label']?.toString() ?? 'Today',
               withinWindow: row['within_window'] as bool? ?? true,
@@ -1053,12 +1227,13 @@ class SupabaseBackendService {
     String? note,
   }) async {
     final sb = client;
-    if (sb == null) return;
+    final uid = currentUserId;
+    if (sb == null || uid.isEmpty) return;
     final today = DateTime.now().toUtc().toIso8601String().split('T').first;
     try {
       await sb.from('vox_daily_drops').upsert({
-        'id': 'me_$today',
-        'user_id': 'me',
+        'id': '${uid}_$today',
+        'user_id': uid,
         'song_id': song.id,
         'song_title': song.title,
         'artist_name': artistName,
@@ -1078,7 +1253,7 @@ class SupabaseBackendService {
     if (sb == null) return null;
     try {
       final rows = await sb.from('vox_track_echoes').select();
-      if (rows.isEmpty) return null;
+      if (rows.isEmpty) return const [];
       return rows.map((row) {
         final kindStr = row['kind']?.toString() ?? 'text';
         final kind = switch (kindStr) {
@@ -1086,16 +1261,16 @@ class SupabaseBackendService {
           'voice' => EchoKind.voice,
           _ => EchoKind.text,
         };
-        final authorId = row['author_id']?.toString() ?? 'me';
+        final authorId = row['author_id']?.toString() ?? '';
         return EchoMarker(
           id: row['id']?.toString() ?? '',
-          songId: row['song_id']?.toString() ?? 's1',
+          songId: row['song_id']?.toString() ?? '',
           atSeconds: (row['at_seconds'] as num?)?.toInt() ?? 0,
           authorId: authorId,
-          authorName: row['author_name']?.toString() ?? 'Ari Vance',
+          authorName: row['author_name']?.toString() ?? 'Listener',
           crew: CrewIdentity.forUserId(authorId),
           kind: kind,
-          circleId: row['circle_id']?.toString() ?? 'c1',
+          circleId: row['circle_id']?.toString() ?? '',
           text: row['body']?.toString(),
           emoji: row['emoji']?.toString(),
           voiceDurationSeconds:

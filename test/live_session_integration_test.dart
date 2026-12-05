@@ -10,6 +10,8 @@ import 'package:voxbuds/features/sessions/presentation/controllers/sessions_cont
 import 'package:voxbuds/features/sessions/presentation/sessions_screen.dart';
 import 'package:voxbuds/features/sessions/presentation/vox_room_screen.dart';
 
+import 'helpers/test_fixtures.dart';
+
 void main() {
   group('3-Client Live Session Engine Integration', () {
     test('simulates 3 clients across late join, packet delay, <=250ms speed nudge, and host drop migration', () async {
@@ -207,6 +209,7 @@ void main() {
         });
         await tester.pumpWidget(
           ProviderScope(
+            overrides: voxTestOverrides(),
             child: MaterialApp(
               theme: VoxTheme.night(),
               home: const SessionsScreen(),
@@ -236,6 +239,7 @@ void main() {
         });
         await tester.pumpWidget(
           ProviderScope(
+            overrides: voxTestOverrides(),
             child: MaterialApp(
               theme: VoxTheme.night(),
               home: const VoxRoomScreen(sessionId: 'sl3'),
@@ -251,6 +255,7 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             key: UniqueKey(),
+            overrides: voxTestOverrides(),
             child: MaterialApp(
               theme: VoxTheme.night(),
               home: const VoxRoomScreen(sessionId: 'sl2'),
