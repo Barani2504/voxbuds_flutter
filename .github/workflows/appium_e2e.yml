@@ -13,7 +13,7 @@ permissions:
 jobs:
   appium-e2e:
     name: Appium 2 E2E (Android API 34)
-    runs-on: ubuntu-latest
+    runs-on: macos-latest
     timeout-minutes: 25
 
     steps:
@@ -72,24 +72,16 @@ jobs:
           "$PWD/.qa_venv/bin/pip" install -r qa/appium/requirements.txt
           "$PWD/.qa_venv/bin/python" -m compileall -q qa/appium
 
-      - name: Enable KVM for Android Emulator
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-          sudo chmod 666 /dev/kvm || true
-          ls -la /dev/kvm || true
-
       - name: Run Appium E2E Suite on Android Emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
           target: google_apis
-          arch: x86_64
+          arch: arm64-v8a
           profile: pixel_6
-          ram-size: 4096
+          ram-size: 3072
           heap-size: 512
-          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-snapshot-save -no-window -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: |
             set -euo pipefail
@@ -151,7 +143,7 @@ jobs:
 
             cd "$GITHUB_WORKSPACE/qa/appium"
             set +e
-            timeout 12m "$PYTEST_BIN" \
+            "$PYTEST_BIN" \
               -v \
               --timeout=90 \
               --html=reports/appium-report.html \
