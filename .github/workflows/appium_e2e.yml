@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: appium-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   appium-e2e:
     name: Appium 2 E2E (Android API 34)
@@ -94,76 +98,17 @@ jobs:
           disable-animations: true
           script: |
             set -euo pipefail
-            mkdir -p "$GITHUB_WORKSPACE/qa/appium/reports/screenshots" "$GITHUB_WORKSPACE/qa/appium/reports/allure-results"
-
-            echo "Starting CI Supabase E2E backend server..."
-            "$GITHUB_WORKSPACE/.qa_venv/bin/python" "$GITHUB_WORKSPACE/qa/appium/mock_server/supabase_e2e_server.py" \
-              </dev/null >"$GITHUB_WORKSPACE/qa/appium/reports/supabase-e2e-server.log" 2>&1 &
-            SERVER_PID=$!
-
-            cleanup() {
-              kill -9 "${APPIUM_PID:-}" 2>/dev/null || true
-              kill -9 "${SERVER_PID:-}" 2>/dev/null || true
-            }
-            trap cleanup EXIT
-
-            for i in $(seq 1 20); do
-              if curl -fsS http://127.0.0.1:54321/health > /dev/null; then
-                echo "CI Supabase E2E server is up!"
-                break
-              fi
-              sleep 1
-            done
-
-            adb wait-for-device
-            adb reverse tcp:54321 tcp:54321
-
             export APPIUM_HOME="$GITHUB_WORKSPACE/.appium_home"
-            APPIUM_BIN="$GITHUB_WORKSPACE/.appium_cli/node_modules/.bin/appium"
-            PYTEST_BIN="$GITHUB_WORKSPACE/.qa_venv/bin/pytest"
-
-            echo "Starting Appium server ($APPIUM_BIN)..."
-            "$APPIUM_BIN" --relaxed-security --port 4723 \
-              </dev/null >"$GITHUB_WORKSPACE/qa/appium/reports/appium-server.log" 2>&1 &
-            APPIUM_PID=$!
-
-            APPIUM_READY=0
-            for i in $(seq 1 45); do
-              if curl -fsS http://127.0.0.1:4723/status > /dev/null; then
-                echo "Appium server is up!"
-                APPIUM_READY=1
-                break
-              fi
-              sleep 1
-            done
-
-            if [ "$APPIUM_READY" -ne 1 ]; then
-              echo "::error::Appium failed to listen on port 4723."
-              cat "$GITHUB_WORKSPACE/qa/appium/reports/appium-server.log" || true
-              exit 1
-            fi
-
+            export APPIUM_BIN="$GITHUB_WORKSPACE/.appium_cli/node_modules/.bin/appium"
             export APP_PATH="$GITHUB_WORKSPACE/build/app/outputs/flutter-apk/app-dev-debug.apk"
             export APP_PACKAGE="com.voxbuds.app.dev"
             export APP_ACTIVITY="com.voxbuds.app.MainActivity"
             export ANDROID_DEVICE_NAME="emulator-5554"
             export APPIUM_SERVER_URL="http://127.0.0.1:4723"
             export VOX_QA_BACKEND_URL="http://127.0.0.1:54321"
+            export PYTHONUNBUFFERED=1
 
-            cd "$GITHUB_WORKSPACE/qa/appium"
-            set +e
-            timeout 12m "$PYTEST_BIN" \
-              -v \
-              --timeout=60 \
-              --html=reports/appium-report.html \
-              --self-contained-html \
-              --junitxml=reports/junit-results.xml \
-              --alluredir=reports/allure-results
-            PYTEST_EXIT=$?
-            set -e
-            echo "Pytest finished with exit code $PYTEST_EXIT"
-            ls -la reports reports/screenshots || true
-            exit "$PYTEST_EXIT"
+            "$GITHUB_WORKSPACE/.qa_venv/bin/python" -u "$GITHUB_WORKSPACE/qa/appium/run_ci_e2e.py"
 
       - name: Publish Appium JUnit Summary to GitHub Actions
         if: always()
