@@ -78,9 +78,15 @@ def driver(qa_config: dict[str, str]) -> Generator[webdriver.Remote, None, None]
     options.set_capability("appium:adbExecTimeout", 60000)
     options.set_capability("appium:uiautomator2ServerInstallTimeout", 60000)
     options.set_capability("appium:uiautomator2ServerLaunchTimeout", 60000)
+    options.set_capability("appium:autoLaunch", True)
 
     drv = webdriver.Remote(qa_config["appium_url"], options=options)
-    drv.implicitly_wait(2)
+    # Never mix non-zero implicit wait with explicit WebDriverWait in Appium
+    drv.implicitly_wait(0)
+    try:
+        drv.save_screenshot(str(SCREENSHOTS_DIR / "00_app_launched.png"))
+    except Exception:
+        pass
     yield drv
     try:
         drv.quit()

@@ -24,7 +24,7 @@ SCREENSHOTS_DIR.mkdir(parents=True, exist_ok=True)
 class BasePage:
     """Shared Appium UiAutomator2 helpers tuned for Flutter Accessibility Semantics."""
 
-    def __init__(self, driver: WebDriver, timeout: float = 14.0) -> None:
+    def __init__(self, driver: WebDriver, timeout: float = 9.0) -> None:
         self.driver = driver
         self.timeout = timeout
 
@@ -71,7 +71,7 @@ class BasePage:
             ignored_exceptions=(StaleElementReferenceException,),
         ).until(lambda d: d.find_element(AppiumBy.ACCESSIBILITY_ID, label))
 
-    def is_visible(self, text: str, timeout: float = 3.0) -> bool:
+    def is_visible(self, text: str, timeout: float = 2.0) -> bool:
         try:
             self.wait_for_text(text, timeout=timeout)
             return True
